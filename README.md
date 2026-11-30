@@ -64,13 +64,13 @@ The list is automatically refreshed from GitHub repository metadata.
 - [tradingstrategy-ai/trading-strategy](https://github.com/tradingstrategy-ai/trading-strategy) — Python framework for quantitative financial analysis and trading algorithms on decentralised exchanges `Python` · ⭐ 377 · forks 62 · updated 2026-10-14 · license NOASSERTION
 - [akfamily/akhub](https://github.com/akfamily/akhub) — AKHub：金融与经济数据工具、数据源、量化投研框架和学习资源合集 \| A curated hub of financial data tools, data sources, quant research frameworks and learning resources `N/A` · ⭐ 711 · forks 87 · updated 2026-11-07 · license MIT
 - [Drakkar-Software/OctoBot-Script](https://github.com/Drakkar-Software/OctoBot-Script) — Quant trading framework by OctoBot. Write, backtest & automate Python trading strategies like TradingView Pine Script. Work in progress. `TypeScript` · ⭐ 50 · forks 27 · updated 2026-10-22 · license GPL-3.0
+- [mirror29/inalpha](https://github.com/mirror29/inalpha) — 🦊 Open-source professional quant agent framework. Agents pick the factors working now to time entries, write full strategies, and evolve them in a sandbox — every order through machine approval, the LLM never on the order path. Multi-market, audit-grade. `Python` · ⭐ 54 · forks 17 · updated 2026-11-16 · license AGPL-3.0
 - [horizon-llm/AlphaQuanter](https://github.com/horizon-llm/AlphaQuanter) — [ACL2026] AlphaQuanter: An End-to-End Tool-Orchestrated Agentic Reinforcement Learning Framework for Stock Trading. `Python` · ⭐ 78 · forks 12 · updated 2026-07-03 · license N/A
 - [arteemg/AutoHypothesis](https://github.com/arteemg/AutoHypothesis) — Open-source framework for agentic quantitative finance research. `Python` · ⭐ 74 · forks 15 · updated 2026-04-29 · license N/A
-- [chenzifan1995/gnn-credit-fraud-networks](https://github.com/chenzifan1995/gnn-credit-fraud-networks) — A comprehensive research and engineering framework demonstrating how GNNs can model credit risk and detect fraud in complex financial networks. It includes synthetic data generation, PyTorch Geometric models (GraphSAGE, GAT), training pipelines with PyTorch Lightning, and full CI/testing infrastructure for reproducible AI-finance experiments. `Python` · ⭐ 583 · forks 7 · updated 2025-10-22 · license NOASSERTION
 
 ## Backtesting
 
-- [mementum/backtrader](https://github.com/mementum/backtrader) — Python Backtesting library for trading strategies `Python` · ⭐ 23,830 · forks 5,329 · updated 2024-08-19 · license GPL-3.0
+- [mementum/backtrader](https://github.com/mementum/backtrader) — Python Backtesting library for trading strategies `Python` · ⭐ 23,835 · forks 5,331 · updated 2024-08-19 · license GPL-3.0
 - [QuantConnect/Lean](https://github.com/QuantConnect/Lean) — Lean Algorithmic Trading Engine by QuantConnect (Python, C#) `C#` · ⭐ 22,526 · forks 5,419 · updated 2026-11-13 · license Apache-2.0
 - [quantopian/zipline](https://github.com/quantopian/zipline) — Zipline, a Pythonic Algorithmic Trading Library `Python` · ⭐ 19,894 · forks 0 · updated 2024-02-13 · license Apache-2.0
 - [hummingbot/hummingbot](https://github.com/hummingbot/hummingbot) — Open source software that helps you create and deploy high-frequency crypto trading bots `Python` · ⭐ 18,945 · forks 0 · updated 2026-06-19 · license Apache-2.0
@@ -122,12 +122,12 @@ The list is automatically refreshed from GitHub repository metadata.
 
 - [quantopian/alphalens](https://github.com/quantopian/alphalens) — Performance analysis of predictive (alpha) stock factors `Jupyter Notebook` · ⭐ 4,477 · forks 1,357 · updated 2024-02-12 · license Apache-2.0
 - [RomelTorres/alpha_vantage](https://github.com/RomelTorres/alpha_vantage) — A python wrapper for Alpha Vantage API for financial data. `Python` · ⭐ 4,841 · forks 0 · updated 2026-06-07 · license MIT
-- [VivekPa/AIAlpha](https://github.com/VivekPa/AIAlpha) — Use unsupervised and supervised learning to predict stocks `Python` · ⭐ 1,977 · forks 446 · updated 2020-06-18 · license MIT
+- [VivekPa/AIAlpha](https://github.com/VivekPa/AIAlpha) — Use unsupervised and supervised learning to predict stocks `Python` · ⭐ 1,978 · forks 446 · updated 2020-06-18 · license MIT
 - [QuantaAlpha/QuantaAlpha](https://github.com/QuantaAlpha/QuantaAlpha) — QuantaAlpha transforms how you discover quantitative alpha factors by combining LLM intelligence with evolutionary strategies. Just describe your research direction, and watch as factors are automatically mined, evolved, and validated through self-evolving trajectories. `Python` · ⭐ 1,618 · forks 309 · updated 2026-06-29 · license N/A
 - [ScottfreeLLC/AlphaPy](https://github.com/ScottfreeLLC/AlphaPy) — Python AutoML for Trading Systems and Sports Betting `Python` · ⭐ 1,787 · forks 281 · updated 2026-10-05 · license Apache-2.0
 - [ICT-FinD-Lab/alphagen](https://github.com/ICT-FinD-Lab/alphagen) — Generating sets of formulaic alpha (predictive) stock factors via reinforcement learning. `Python` · ⭐ 1,243 · forks 0 · updated 2026-06-04 · license N/A
 - [alpha-miner/Finance-Python](https://github.com/alpha-miner/Finance-Python) — python tools for Finance with the functionality of indicator calculation, business day calculation and so on. `Python` · ⭐ 915 · forks 147 · updated 2024-01-01 · license MIT
-- [SoYuCry/awesome-quant-interview](https://github.com/SoYuCry/awesome-quant-interview) — 量化金融八股文 \| 55道高频考点 × 详细解答 \| 数学统计 · Python/C++ · 因子与Alpha策略 · 机器学习/深度学习 \| 面试 + 学习两用指南 `N/A` · ⭐ 924 · forks 109 · updated 2026-11-22 · license MIT
+- [SoYuCry/awesome-quant-interview](https://github.com/SoYuCry/awesome-quant-interview) — 量化金融八股文 \| 55道高频考点 × 详细解答 \| 数学统计 · Python/C++ · 因子与Alpha策略 · 机器学习/深度学习 \| 面试 + 学习两用指南 `N/A` · ⭐ 923 · forks 109 · updated 2026-11-22 · license MIT
 - [je-suis-tm/machine-learning](https://github.com/je-suis-tm/machine-learning) — Python machine learning applications in image processing, recommender system, matrix completion, netflix problem and algorithm implementations including Co-clustering, Funk SVD, SVD++, Non-negative Matrix Factorization, Koren Neighborhood Model, Koren Integrated Model, Dawid-Skene, Platt-Burges, Expectation Maximization, Factor Analysis, ISTA, FISTA, ADMM, Gaussian Mixture Model, OPTICS, DBSCAN, Random Forest, Decision Tree, Support Vector Machine, Independent Component Analysis, Latent Semantic Indexing, Principal Component Analysis, Singular Value Decomposition, K Nearest Neighbors, K Means, Naïve Bayes Mixture Model, Gaussian Discriminant Analysis, Newton Method, Coordinate Descent, Gradient Descent, Elastic Net Regression, Ridge Regression, Lasso Regression, Least Squares, Logistic Regression, Linear Regression `Jupyter Notebook` · ⭐ 267 · forks 57 · updated 2022-12-16 · license Apache-2.0
 - [alphavantage/alpha_vantage_mcp](https://github.com/alphavantage/alpha_vantage_mcp) — Alpha Vantage MCP Server `Python` · ⭐ 188 · forks 0 · updated 2026-07-26 · license MIT
 - [VernonOY/alpha-skills](https://github.com/VernonOY/alpha-skills) — Quantitative factor research skills for AI coding assistants `N/A` · ⭐ 122 · forks 23 · updated 2026-04-14 · license Apache-2.0
@@ -135,11 +135,11 @@ The list is automatically refreshed from GitHub repository metadata.
 - [makeev/alphai-tui](https://github.com/makeev/alphai-tui) — Open-source, Bloomberg-style stock dashboard for the terminal: live quotes and candlestick charts next to AI-scored news, SEC Form 4 insider filings and earnings reads from AlphAI. One Rust binary on ratatui. `Rust` · ⭐ 83 · forks 0 · updated 2026-10-19 · license MIT
 - [stefanoviana/deepalpha](https://github.com/stefanoviana/deepalpha) — AI crypto trading bot with deep neural network (84.9% accuracy, 25 coins). BiLSTM + Attention trained on GPU. Bybit, Binance, OKX, Gate.io. Free cloud or self-hosted. `Python` · ⭐ 50 · forks 17 · updated 2026-05-12 · license MIT
 - [ramuza0113-sketch/lumina-ai-hedge-fund](https://github.com/ramuza0113-sketch/lumina-ai-hedge-fund) — Autonomous Multi-Agent Quantitative Hedge Fund Studio powered by LangGraph, Qlib Alpha158, Google TimesFM & 3D Causal Knowledge Graph `Python` · ⭐ 24 · forks 4 · updated 2026-11-15 · license MIT
+- [GSX-Eis/jq-factor-lab](https://github.com/GSX-Eis/jq-factor-lab) — An AI-native quantitative research harness `Python` · ⭐ 22 · forks 3 · updated 2026-11-30 · license Apache-2.0
 - [yupoet/aurumq-rl](https://github.com/yupoet/aurumq-rl) — RL stock selection for China A-share — bundled polars-native factor library (105 Alpha101 + 191 GTJA Alpha191 = 296 factors), board-aware price limits, GPU train + ONNX CPU infer, MIT-licensed. `Python` · ⭐ 21 · forks 0 · updated 2026-07-05 · license NOASSERTION
 - [nuglifeleoji/Factor-Research](https://github.com/nuglifeleoji/Factor-Research) — Advanced Quantitative Factor Research: ML-powered stock return prediction with 72% performance improvement. Features comprehensive alpha factor library, systematic feature selection, and deep learning models (LSTM+ResNet achieving IC=0.06476). `Jupyter Notebook` · ⭐ 423 · forks 62 · updated 2025-08-22 · license N/A
 - [alphanome-ai/sec-parser](https://github.com/alphanome-ai/sec-parser) — Parse SEC EDGAR HTML documents into a tree of elements that correspond to the visual (semantic) structure of the document. `Python` · ⭐ 298 · forks 88 · updated 2026-11-16 · license MIT
 - [AlphaSmartDog/DeepLearningNotes](https://github.com/AlphaSmartDog/DeepLearningNotes) — 机器学习和量化分析学习进行中 `Jupyter Notebook` · ⭐ 379 · forks 0 · updated 2018-02-03 · license MIT
-- [ram-ki/101_formulaic_alphas](https://github.com/ram-ki/101_formulaic_alphas) — Implemention of 101 formulaic alphas using qstrader `Python` · ⭐ 51 · forks 9 · updated 2022-07-11 · license N/A
 
 ## Statistical Arbitrage
 
@@ -227,7 +227,7 @@ The list is automatically refreshed from GitHub repository metadata.
 
 ## Portfolio Optimization
 
-- [PyPortfolio/PyPortfolioOpt](https://github.com/PyPortfolio/PyPortfolioOpt) — Financial portfolio optimization in python, including classical efficient frontier, Black-Litterman, Hierarchical Risk Parity `Jupyter Notebook` · ⭐ 6,188 · forks 1,199 · updated 2026-07-07 · license MIT
+- [PyPortfolio/PyPortfolioOpt](https://github.com/PyPortfolio/PyPortfolioOpt) — Financial portfolio optimization in python, including classical efficient frontier, Black-Litterman, Hierarchical Risk Parity `Jupyter Notebook` · ⭐ 6,190 · forks 1,201 · updated 2026-07-07 · license MIT
 - [dcajasn/Riskfolio-Lib](https://github.com/dcajasn/Riskfolio-Lib) — Portfolio Optimization in Python `C++` · ⭐ 4,561 · forks 728 · updated 2026-10-22 · license BSD-3-Clause
 - [skfolio/skfolio](https://github.com/skfolio/skfolio) — Python library for portfolio optimization built on top of scikit-learn `Python` · ⭐ 2,534 · forks 285 · updated 2026-10-22 · license BSD-3-Clause
 - [jankrepl/deepdow](https://github.com/jankrepl/deepdow) — Portfolio optimization with deep learning. `Python` · ⭐ 1,193 · forks 172 · updated 2024-01-24 · license Apache-2.0
@@ -267,7 +267,7 @@ The list is automatically refreshed from GitHub repository metadata.
 ## Derivatives & Options Pricing
 
 - [dbrojas/optlib](https://github.com/dbrojas/optlib) — A library for financial options pricing written in Python. `Python` · ⭐ 1,630 · forks 0 · updated 2022-11-18 · license MIT
-- [JasGujral/Quantsbin](https://github.com/JasGujral/Quantsbin) — Option pricing and derivatives analytics in Python: Black-Scholes, binomial, Monte Carlo, greeks, strategies `Python` · ⭐ 663 · forks 91 · updated 2026-11-18 · license MIT
+- [JasGujral/Quantsbin](https://github.com/JasGujral/Quantsbin) — Option pricing and derivatives analytics in Python: Black-Scholes, binomial, Monte Carlo, greeks, strategies `Python` · ⭐ 664 · forks 91 · updated 2026-11-18 · license MIT
 - [simonlin1212/global-stock-data](https://github.com/simonlin1212/global-stock-data) — US & HK stock market data for AI coding assistants — zero-auth, official sources. CBOE options with full Greeks + 0DTE flow, FINRA market-wide short volume, SEC EDGAR filing stream, and a free market-wide screener. 13 layers, 30+ endpoints, 11 sources. Every source labeled with its compliance tier. `N/A` · ⭐ 1,228 · forks 0 · updated 2026-07-24 · license Apache-2.0
 - [dedwards25/Python_Option_Pricing](https://github.com/dedwards25/Python_Option_Pricing) — An libary to price financial options written in Python. Includes: Black Scholes, Black 76, Implied Volatility, American, European, Asian, Spread Options `Jupyter Notebook` · ⭐ 851 · forks 0 · updated 2025-05-13 · license MIT
 - [jkirkby3/PROJ_Option_Pricing_Matlab](https://github.com/jkirkby3/PROJ_Option_Pricing_Matlab) — Quant Option Pricing - Exotic/Vanilla: Barrier, Asian, European, American, Parisian, Lookback, Cliquet, Variance Swap, Swing, Forward Starting, Step, Fader `MATLAB` · ⭐ 209 · forks 80 · updated 2024-11-19 · license MIT
@@ -308,7 +308,7 @@ The list is automatically refreshed from GitHub repository metadata.
 ## Execution and HFT
 
 - [nautechsystems/nautilus_trader](https://github.com/nautechsystems/nautilus_trader) — Production-grade Rust-native trading engine with deterministic event-driven architecture `Rust` · ⭐ 24,066 · forks 0 · updated 2026-06-21 · license LGPL-3.0
-- [kungfu-systems/kungfu](https://github.com/kungfu-systems/kungfu) — Your agents don’t hand off the work. Kungfu keeps the same Work moving across Codex, Claude, OpenCode, and your own execution surface. `C++` · ⭐ 4,543 · forks 1,288 · updated 2026-11-24 · license Apache-2.0
+- [kungfu-systems/kungfu](https://github.com/kungfu-systems/kungfu) — Your agents don’t hand off the work. Kungfu keeps the same Work moving across Codex, Claude, OpenCode, and your own execution surface. `C++` · ⭐ 4,542 · forks 1,288 · updated 2026-11-24 · license Apache-2.0
 - [nkaz001/hftbacktest](https://github.com/nkaz001/hftbacktest) — Free, open source, a high frequency trading and market making backtesting and trading bot, which accounts for limit orders, queue positions, and latencies, utilizing full tick data for trades and order books(Level-2 and Level-3), with real-world crypto trading examples for Binance and Bybit `Rust` · ⭐ 4,207 · forks 0 · updated 2025-12-23 · license MIT
 - [rorysroes/SGX-Full-OrderBook-Tick-Data-Trading-Strategy](https://github.com/rorysroes/SGX-Full-OrderBook-Tick-Data-Trading-Strategy) — Providing the solutions for high-frequency trading (HFT) strategies using data science approaches (Machine Learning) on Full Orderbook Tick Data. `Jupyter Notebook` · ⭐ 2,374 · forks 697 · updated 2022-08-27 · license N/A
 - [roq-trading/roq-api](https://github.com/roq-trading/roq-api) — C++ interfaces used to communicate with Roq's market gateways. `C++` · ⭐ 517 · forks 111 · updated 2026-11-13 · license MIT
@@ -360,7 +360,7 @@ _No repositories found in this update._
 ## Machine Learning for Trading
 
 - [firmai/financial-machine-learning](https://github.com/firmai/financial-machine-learning) — A curated list of practical financial machine learning tools and applications. `Python` · ⭐ 8,651 · forks 0 · updated 2025-01-03 · license N/A
-- [grananqvist/Awesome-Quant-Machine-Learning-Trading](https://github.com/grananqvist/Awesome-Quant-Machine-Learning-Trading) — Quant/Algorithm trading resources with an emphasis on Machine Learning `N/A` · ⭐ 4,157 · forks 706 · updated 2025-05-21 · license N/A
+- [grananqvist/Awesome-Quant-Machine-Learning-Trading](https://github.com/grananqvist/Awesome-Quant-Machine-Learning-Trading) — Quant/Algorithm trading resources with an emphasis on Machine Learning `N/A` · ⭐ 4,158 · forks 706 · updated 2025-05-21 · license N/A
 - [hudson-and-thames/mlfinlab](https://github.com/hudson-and-thames/mlfinlab) — MlFinLab helps portfolio managers and traders who want to leverage the power of machine learning by providing reproducible, interpretable, and easy to use tools. `Python` · ⭐ 4,839 · forks 0 · updated 2023-10-02 · license NOASSERTION
 - [PacktPublishing/Hands-On-Machine-Learning-for-Algorithmic-Trading](https://github.com/PacktPublishing/Hands-On-Machine-Learning-for-Algorithmic-Trading) — Hands-On Machine Learning for Algorithmic Trading, published by Packt `Jupyter Notebook` · ⭐ 1,941 · forks 684 · updated 2023-01-18 · license MIT
 - [edtechre/pybroker](https://github.com/edtechre/pybroker) — Algorithmic Trading in Python with Machine Learning `Python` · ⭐ 3,430 · forks 0 · updated 2026-05-11 · license NOASSERTION
@@ -382,8 +382,8 @@ _No repositories found in this update._
 
 ## Reinforcement Learning for Trading
 
-- [AI4Finance-Foundation/FinRL](https://github.com/AI4Finance-Foundation/FinRL) — FinRL®: Financial Reinforcement Learning. 🔥 `Jupyter Notebook` · ⭐ 17,201 · forks 3,667 · updated 2026-11-27 · license MIT
-- [AI4Finance-Foundation/FinRL-Trading](https://github.com/AI4Finance-Foundation/FinRL-Trading) — FinRL-X: An AI-Native Modular Infrastructure for Quantitative Trading `Python` · ⭐ 3,983 · forks 1,146 · updated 2026-09-18 · license Apache-2.0
+- [AI4Finance-Foundation/FinRL](https://github.com/AI4Finance-Foundation/FinRL) — FinRL®: Financial Reinforcement Learning. 🔥 `Jupyter Notebook` · ⭐ 17,213 · forks 3,668 · updated 2026-11-27 · license MIT
+- [AI4Finance-Foundation/FinRL-Trading](https://github.com/AI4Finance-Foundation/FinRL-Trading) — FinRL-X: An AI-Native Modular Infrastructure for Quantitative Trading `Python` · ⭐ 3,985 · forks 1,147 · updated 2026-09-18 · license Apache-2.0
 - [tensortrade-org/tensortrade](https://github.com/tensortrade-org/tensortrade) — An open source reinforcement learning framework for training, evaluating, and deploying robust trading agents. `Python` · ⭐ 6,350 · forks 0 · updated 2026-02-19 · license Apache-2.0
 - [ZhengyaoJiang/PGPortfolio](https://github.com/ZhengyaoJiang/PGPortfolio) — PGPortfolio: Policy Gradient Portfolio, the source code of "A Deep Reinforcement Learning Framework for the Financial Portfolio Management Problem"(https://arxiv.org/pdf/1706.10059.pdf). `Python` · ⭐ 1,852 · forks 756 · updated 2021-10-09 · license GPL-3.0
 - [TradeMaster-NTU/TradeMaster](https://github.com/TradeMaster-NTU/TradeMaster) — TradeMaster is an open-source platform for quantitative trading empowered by reinforcement learning :fire: :zap: :rainbow: `Jupyter Notebook` · ⭐ 2,789 · forks 0 · updated 2025-06-04 · license Apache-2.0
@@ -419,7 +419,7 @@ _No repositories found in this update._
 - [CryptoSignal/Crypto-Signal](https://github.com/CryptoSignal/Crypto-Signal) — Github.com/CryptoSignal - Trading & Technical Analysis Bot - 4,100+ stars, 1,100+ forks `Python` · ⭐ 5,651 · forks 1,329 · updated 2024-07-07 · license MIT
 - [jesse-ai/jesse](https://github.com/jesse-ai/jesse) — An advanced crypto trading bot written in Python `JavaScript` · ⭐ 8,071 · forks 0 · updated 2026-06-20 · license MIT
 - [JerBouma/FinanceDatabase](https://github.com/JerBouma/FinanceDatabase) — This is a database of 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, Cryptocurrencies and Money Markets. `Python` · ⭐ 7,926 · forks 0 · updated 2026-06-17 · license MIT
-- [wangzhe3224/awesome-systematic-trading](https://github.com/wangzhe3224/awesome-systematic-trading) — A curated list of insanely awesome libraries, packages and resources for systematic trading. Crypto, Stock, Futures, Options, CFDs, FX, and more \| 量化交易 \| 量化投资 `HTML` · ⭐ 5,424 · forks 796 · updated 2026-11-23 · license MIT
+- [wangzhe3224/awesome-systematic-trading](https://github.com/wangzhe3224/awesome-systematic-trading) — A curated list of insanely awesome libraries, packages and resources for systematic trading. Crypto, Stock, Futures, Options, CFDs, FX, and more \| 量化交易 \| 量化投资 `HTML` · ⭐ 5,425 · forks 797 · updated 2026-11-23 · license MIT
 - [Drakkar-Software/OctoBot](https://github.com/Drakkar-Software/OctoBot) — Free open source crypto trading bot to automate AI, Grid, DCA and TradingView strategies on Binance, Hyperliquid and 15+ exchanges, with a simple interface. `Python` · ⭐ 6,089 · forks 0 · updated 2026-06-17 · license GPL-3.0
 - [thrasher-corp/gocryptotrader](https://github.com/thrasher-corp/gocryptotrader) — A cryptocurrency trading bot and framework supporting multiple exchanges written in Golang. `Go` · ⭐ 3,441 · forks 0 · updated 2026-06-18 · license MIT
 - [whittlem/pycryptobot](https://github.com/whittlem/pycryptobot) — Python Crypto Bot (PyCryptoBot) `Python` · ⭐ 2,059 · forks 717 · updated 2026-03-26 · license Apache-2.0
@@ -452,7 +452,7 @@ _No repositories found in this update._
 
 ## Data and Feeds
 
-- [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB) — Open Data Platform for analysts, quants and AI agents. `Python` · ⭐ 75,844 · forks 7,916 · updated 2026-11-29 · license NOASSERTION
+- [openbq-org/OpenBB](https://github.com/openbq-org/OpenBB) — Open Data Platform for analysts, quants and AI agents. `Python` · ⭐ 75,906 · forks 7,926 · updated 2026-11-29 · license NOASSERTION
 - [OpenBB-finance/OpenBB](https://github.com/OpenBB-finance/OpenBB) — Open Data Platform for analysts, quants and AI agents. `Python` · ⭐ 73,671 · forks 0 · updated 2026-09-30 · license NOASSERTION
 - [Fincept-Corporation/FinceptTerminal](https://github.com/Fincept-Corporation/FinceptTerminal) — FinceptTerminal is a modern finance application offering advanced market analytics, investment research, and economic data tools, designed for interactive exploration and data-driven decision-making in a user-friendly environment. `C++` · ⭐ 27,213 · forks 0 · updated 2026-06-13 · license NOASSERTION
 - [Open-Dev-Society/OpenStock](https://github.com/Open-Dev-Society/OpenStock) — OpenStock is an open-source alternative to expensive market platforms. Track real-time prices, set personalized alerts, and explore detailed company insights — built openly, for everyone, forever free. `TypeScript` · ⭐ 20,809 · forks 2,566 · updated 2026-10-20 · license AGPL-3.0
@@ -587,7 +587,7 @@ _No repositories found in this update._
 - [microsoft/RD-Agent](https://github.com/microsoft/RD-Agent) — Research and development (R&D) is crucial for the enhancement of industrial productivity, especially in the AI era, where the core aspects of R&D are mainly focused on data and models. We are committed to automating these high-value generic R&D processes through R&D-Agent, which lets AI drive data-driven AI. 🔗https://aka.ms/RD-Agent-Tech-Report `Python` · ⭐ 13,562 · forks 0 · updated 2026-06-15 · license MIT
 - [HKUDS/Vibe-Trading](https://github.com/HKUDS/Vibe-Trading) — "Vibe-Trading: Your Personal Trading Agent" `Python` · ⭐ 12,834 · forks 0 · updated 2026-06-20 · license MIT
 - [ValueCell-ai/valuecell](https://github.com/ValueCell-ai/valuecell) — ValueCell is a community-driven, multi-agent platform for financial applications. `Python` · ⭐ 10,812 · forks 0 · updated 2026-03-09 · license Apache-2.0
-- [georgezouq/awesome-ai-in-finance](https://github.com/georgezouq/awesome-ai-in-finance) — 🔬 A curated list of awesome LLMs & deep learning strategies & tools in financial market. `N/A` · ⭐ 6,788 · forks 945 · updated 2026-11-12 · license CC0-1.0
+- [georgezouq/awesome-ai-in-finance](https://github.com/georgezouq/awesome-ai-in-finance) — 🔬 A curated list of awesome LLMs & deep learning strategies & tools in financial market. `N/A` · ⭐ 6,790 · forks 948 · updated 2026-11-12 · license CC0-1.0
 - [AI4Finance-Foundation/FinRobot](https://github.com/AI4Finance-Foundation/FinRobot) — FinRobot: An Open-Source AI Agent Platform for Financial Analysis using LLMs 🚀 🚀 🚀 `Jupyter Notebook` · ⭐ 7,336 · forks 0 · updated 2026-05-10 · license Apache-2.0
 - [Hithink-Tech-Org/Financial-API](https://github.com/Hithink-Tech-Org/Financial-API) — 同花顺官方 A股金融数据服务，提供股票实时行情、历史行情、财务报表、指数、板块、涨停等数据，适用于 AI Agent、量化研究和应用开发，支持 API、MCP、CLI 和 Python。Official Tonghuashun (HiThink) A-share financial data service providing real-time and historical stock market data, financial statements, indices, sectors and limit-up data for AI agents, quantitative research and application development. `TypeScript` · ⭐ 4,157 · forks 378 · updated 2026-11-12 · license MIT
 - [LLMQuant/quant-wiki](https://github.com/LLMQuant/quant-wiki) — We are committed to the open-sourcing quantitative knowledge, aiming to bridge the information gap between the domestic and international quantitative finance industries. 我们致力于量化知识的开源与汉化，打破国内外量化金融行业信息差。 `N/A` · ⭐ 3,774 · forks 0 · updated 2026-04-16 · license N/A
@@ -628,16 +628,16 @@ _No repositories found in this update._
 
 ## Source Lists
 
-- [wilsonfreitas/awesome-quant](https://github.com/wilsonfreitas/awesome-quant) — A curated list of insanely awesome libraries, packages and resources for Quants (Quantitative Finance) `Python` · ⭐ 30,974 · forks 4,447 · updated 2026-11-29 · license N/A
-- [paperswithbacktest/awesome-systematic-trading](https://github.com/paperswithbacktest/awesome-systematic-trading) — A curated list of awesome libraries, packages, strategies, books, blogs, tutorials for systematic trading. `Python` · ⭐ 15,946 · forks 1,937 · updated 2026-11-21 · license N/A
-- [je-suis-tm/quant-trading](https://github.com/je-suis-tm/quant-trading) — Python quantitative trading strategies including VIX Calculator, Pattern Recognition, Commodity Trading Advisor, Monte Carlo, Options Straddle, Shooting Star, London Breakout, Heikin-Ashi, Pair Trading, RSI, Bollinger Bands, Parabolic SAR, Dual Thrust, Awesome, MACD `Python` · ⭐ 11,359 · forks 1,982 · updated 2026-06-20 · license Apache-2.0
-- [georgezouq/awesome-ai-in-finance](https://github.com/georgezouq/awesome-ai-in-finance) — 🔬 A curated list of awesome LLMs & deep learning strategies & tools in financial market. `N/A` · ⭐ 6,790 · forks 948 · updated 2026-11-12 · license CC0-1.0
-- [thuquant/awesome-quant](https://github.com/thuquant/awesome-quant) — 中国的Quant相关资源索引 `N/A` · ⭐ 5,747 · forks 1,083 · updated 2026-11-25 · license MIT
-- [wangzhe3224/awesome-systematic-trading](https://github.com/wangzhe3224/awesome-systematic-trading) — A curated list of insanely awesome libraries, packages and resources for systematic trading. Crypto, Stock, Futures, Options, CFDs, FX, and more \| 量化交易 \| 量化投资 `HTML` · ⭐ 5,425 · forks 797 · updated 2026-11-23 · license MIT
-- [grananqvist/Awesome-Quant-Machine-Learning-Trading](https://github.com/grananqvist/Awesome-Quant-Machine-Learning-Trading) — Quant/Algorithm trading resources with an emphasis on Machine Learning `N/A` · ⭐ 4,158 · forks 706 · updated 2025-05-21 · license N/A
+- [wilsonfreitas/awesome-quant](https://github.com/wilsonfreitas/awesome-quant) — A curated list of insanely awesome libraries, packages and resources for Quants (Quantitative Finance) `Python` · ⭐ 30,999 · forks 4,448 · updated 2026-11-30 · license N/A
+- [paperswithbacktest/awesome-systematic-trading](https://github.com/paperswithbacktest/awesome-systematic-trading) — A curated list of awesome libraries, packages, strategies, books, blogs, tutorials for systematic trading. `Python` · ⭐ 15,967 · forks 1,938 · updated 2026-11-21 · license N/A
+- [je-suis-tm/quant-trading](https://github.com/je-suis-tm/quant-trading) — Python quantitative trading strategies including VIX Calculator, Pattern Recognition, Commodity Trading Advisor, Monte Carlo, Options Straddle, Shooting Star, London Breakout, Heikin-Ashi, Pair Trading, RSI, Bollinger Bands, Parabolic SAR, Dual Thrust, Awesome, MACD `Python` · ⭐ 11,363 · forks 1,981 · updated 2026-06-20 · license Apache-2.0
+- [georgezouq/awesome-ai-in-finance](https://github.com/georgezouq/awesome-ai-in-finance) — 🔬 A curated list of awesome LLMs & deep learning strategies & tools in financial market. `N/A` · ⭐ 6,791 · forks 954 · updated 2026-11-12 · license CC0-1.0
+- [thuquant/awesome-quant](https://github.com/thuquant/awesome-quant) — 中国的Quant相关资源索引 `N/A` · ⭐ 5,752 · forks 1,084 · updated 2026-11-25 · license MIT
+- [wangzhe3224/awesome-systematic-trading](https://github.com/wangzhe3224/awesome-systematic-trading) — A curated list of insanely awesome libraries, packages and resources for systematic trading. Crypto, Stock, Futures, Options, CFDs, FX, and more \| 量化交易 \| 量化投资 `HTML` · ⭐ 5,433 · forks 799 · updated 2026-11-23 · license MIT
+- [grananqvist/Awesome-Quant-Machine-Learning-Trading](https://github.com/grananqvist/Awesome-Quant-Machine-Learning-Trading) — Quant/Algorithm trading resources with an emphasis on Machine Learning `N/A` · ⭐ 4,160 · forks 706 · updated 2025-05-21 · license N/A
 - [0voice/Awesome-QuantDev-Learn](https://github.com/0voice/Awesome-QuantDev-Learn) — 本仓库面向所有对量化分析或开发感兴趣的量化交易从业者，提供系统性学习量化开发的技术路线，从数据获取、策略开发、回测系统到实盘部署。 `N/A` · ⭐ 1,232 · forks 166 · updated 2025-07-04 · license NOASSERTION
-- [SoYuCry/awesome-quant-interview](https://github.com/SoYuCry/awesome-quant-interview) — 量化金融八股文 \| 55道高频考点 × 详细解答 \| 数学统计 · Python/C++ · 因子与Alpha策略 · 机器学习/深度学习 \| 面试 + 学习两用指南 `N/A` · ⭐ 923 · forks 109 · updated 2026-11-22 · license MIT
-- [leoncuhk/awesome-quant-ai](https://github.com/leoncuhk/awesome-quant-ai) — A curated list of awesome resources for quantitative investment and trading strategies focusing on artificial intelligence and machine learning applications in finance. `Jupyter Notebook` · ⭐ 676 · forks 160 · updated 2026-11-15 · license Apache-2.0
+- [SoYuCry/awesome-quant-interview](https://github.com/SoYuCry/awesome-quant-interview) — 量化金融八股文 \| 55道高频考点 × 详细解答 \| 数学统计 · Python/C++ · 因子与Alpha策略 · 机器学习/深度学习 \| 面试 + 学习两用指南 `N/A` · ⭐ 925 · forks 109 · updated 2026-11-22 · license MIT
+- [leoncuhk/awesome-quant-ai](https://github.com/leoncuhk/awesome-quant-ai) — A curated list of awesome resources for quantitative investment and trading strategies focusing on artificial intelligence and machine learning applications in finance. `Jupyter Notebook` · ⭐ 679 · forks 162 · updated 2026-11-15 · license Apache-2.0
 - [goex-top/awesome-go-quant](https://github.com/goex-top/awesome-go-quant) — A curated list of insanely awesome libraries for golang, packages and resources for Quants (Quantitative Finance) `N/A` · ⭐ 286 · forks 30 · updated 2026-10-28 · license N/A
 - [Tom-roujiang/Awesome-LLM-Quantitative-Trading-Papers](https://github.com/Tom-roujiang/Awesome-LLM-Quantitative-Trading-Papers) — 🚀 A curated collection of papers focusing on LLM-based quantitative trading. `N/A` · ⭐ 265 · forks 32 · updated 2026-07-24 · license NOASSERTION
 - [learn-crypto-trading/learn-crypto-trading.github.io](https://github.com/learn-crypto-trading/learn-crypto-trading.github.io) — valuable sources for TA, FA, Algorithmic \ Quant Trading `JavaScript` · ⭐ 231 · forks 47 · updated 2023-04-12 · license CC0-1.0
@@ -657,20 +657,20 @@ _No repositories found in this update._
 - [JonusNattapong/Reinforcement-Learning-for-Gold-Trading-Model](https://huggingface.co/JonusNattapong/Reinforcement-Learning-for-Gold-Trading-Model) — reinforcement-learning 🤗 · ❤️ 37 · ⬇️ 60 · updated N/A
 - [BlockDB/MEV-Arbitrage-Paths-Ethereum-And-EVM-Cryptocurrency-Data](https://huggingface.co/datasets/BlockDB/MEV-Arbitrage-Paths-Ethereum-And-EVM-Cryptocurrency-Data) — No description provided. 🤗 · ❤️ 0 · ⬇️ 914 · updated 2026-04-06
 - [BlockDB/MEV-Arbitrage-Opportunities-Ethereum-And-EVM-Cryptocurrency-Data](https://huggingface.co/datasets/BlockDB/MEV-Arbitrage-Opportunities-Ethereum-And-EVM-Cryptocurrency-Data) — No description provided. 🤗 · ❤️ 0 · ⬇️ 913 · updated 2026-04-04
+- [ParallelLLC/algorithmic_trading](https://huggingface.co/ParallelLLC/algorithmic_trading) — reinforcement-learning 🤗 · ❤️ 30 · ⬇️ 44 · updated N/A
+- [gandush/nyse-market-microstructure-32](https://huggingface.co/datasets/gandush/nyse-market-microstructure-32) — No description provided. 🤗 · ❤️ 0 · ⬇️ 389 · updated 2026-10-31
+- [Pltrr/btc15m-market-microstructure](https://huggingface.co/datasets/Pltrr/btc15m-market-microstructure) — No description provided. 🤗 · ❤️ 2 · ⬇️ 200 · updated 2026-08-30
 - [Ace6868/stock-price-prediction-lstm](https://huggingface.co/Ace6868/stock-price-prediction-lstm) — No description provided. 🤗 · ❤️ 0 · ⬇️ 164 · updated N/A
+- [Arthur210/M3-market-microstructure](https://huggingface.co/Arthur210/M3-market-microstructure) — No description provided. 🤗 · ❤️ 2 · ⬇️ 56 · updated N/A
+- [campobertin/financial-algorithmic-trading-function-calling](https://huggingface.co/datasets/campobertin/financial-algorithmic-trading-function-calling) — No description provided. 🤗 · ❤️ 0 · ⬇️ 50 · updated 2026-11-24
 - [guifav/lstm-petr4-stock-prediction](https://huggingface.co/guifav/lstm-petr4-stock-prediction) — time-series-forecasting 🤗 · ❤️ 0 · ⬇️ 38 · updated N/A
 - [salarking/Multi-Agent_Reinforcement_Learning_Trading_System_Models](https://huggingface.co/salarking/Multi-Agent_Reinforcement_Learning_Trading_System_Models) — reinforcement-learning 🤗 · ❤️ 1 · ⬇️ 17 · updated N/A
 - [wangdx25/multi_agent_reinforcement_learning_trading_system_](https://huggingface.co/datasets/wangdx25/multi_agent_reinforcement_learning_trading_system_) — No description provided. 🤗 · ❤️ 0 · ⬇️ 41 · updated 2026-11-12
+- [MOHAMMADAlicharooseh/algorithmic-trading-systems-mohammad-charooseh](https://huggingface.co/MOHAMMADAlicharooseh/algorithmic-trading-systems-mohammad-charooseh) — No description provided. 🤗 · ❤️ 1 · ⬇️ 0 · updated N/A
 - [andreamena/price-prediction-lstm-stock-news](https://huggingface.co/andreamena/price-prediction-lstm-stock-news) — No description provided. 🤗 · ❤️ 0 · ⬇️ 8 · updated N/A
+- [elampu/algorithmic_trading](https://huggingface.co/elampu/algorithmic_trading) — reinforcement-learning 🤗 · ❤️ 0 · ⬇️ 7 · updated N/A
 - [Volko76/stock-prediction-lstm](https://huggingface.co/Volko76/stock-prediction-lstm) — No description provided. 🤗 · ❤️ 0 · ⬇️ 6 · updated N/A
 - [udaypoladi/EarningsCall_Sentiment_Analysis](https://huggingface.co/udaypoladi/EarningsCall_Sentiment_Analysis) — text-classification 🤗 · ❤️ 0 · ⬇️ 3 · updated N/A
-- [vanshith/LSTM_stock_prediction](https://huggingface.co/vanshith/LSTM_stock_prediction) — No description provided. 🤗 · ❤️ 0 · ⬇️ 1 · updated N/A
-- [athiphatss/Xgboost_HSH965_gold_trading_signal](https://huggingface.co/athiphatss/Xgboost_HSH965_gold_trading_signal) — No description provided. 🤗 · ❤️ 0 · ⬇️ 0 · updated N/A
-- [513outlaw/MEV-Arbitrage-Paths-Ethereum-And-EVM-Cryptocurrency-Data](https://huggingface.co/datasets/513outlaw/MEV-Arbitrage-Paths-Ethereum-And-EVM-Cryptocurrency-Data) — No description provided. 🤗 · ❤️ 0 · ⬇️ 0 · updated 2026-11-28
-- [dtstready/ethereum-mev-labels](https://huggingface.co/datasets/dtstready/ethereum-mev-labels) — No description provided. 🤗 · ❤️ 1 · ⬇️ 17 · updated 2026-04-07
-- [dtstready/ethereum-mev-sample-public](https://huggingface.co/datasets/dtstready/ethereum-mev-sample-public) — No description provided. 🤗 · ❤️ 0 · ⬇️ 12 · updated 2026-04-07
-- [ClarusC64/banking-liquidity-withdrawal-coherence-risk-v0.1](https://huggingface.co/datasets/ClarusC64/banking-liquidity-withdrawal-coherence-risk-v0.1) — No description provided. 🤗 · ❤️ 0 · ⬇️ 30 · updated 2026-02-16
-- [ClarusC64/treasury-cashflow-liquidity-coherence-risk-v0.1](https://huggingface.co/datasets/ClarusC64/treasury-cashflow-liquidity-coherence-risk-v0.1) — No description provided. 🤗 · ❤️ 0 · ⬇️ 24 · updated 2026-02-16
 
 ## Contribution Guidelines
 
@@ -691,4 +691,4 @@ This repository is for research and education only. Nothing here is financial ad
 
 ---
 
-Last auto-generated: 2026-11-29 10:01 UTC
+Last auto-generated: 2026-11-30 11:12 UTC
