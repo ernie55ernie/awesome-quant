@@ -3967,6 +3967,23 @@
   ],
   "Brokerage & Exchange APIs (Execution Frameworks)": [
     {
+      "full_name": "sieblyio/binance",
+      "type": "github",
+      "source": "thuquant/awesome-quant",
+      "search_keyword": null,
+      "html_url": "https://github.com/sieblyio/binance",
+      "description": "Node.js & JavaScript SDK for Binance REST APIs & WebSockets, with TypeScript & browser support, integration tests, beautification & more.",
+      "language": "TypeScript",
+      "stars": 936,
+      "stargazers_count": 936,
+      "downloads": null,
+      "forks": 288,
+      "forks_count": 288,
+      "pushed_at": "2026-11-30T16:18:32Z",
+      "license": "MIT",
+      "seed_discovered": true
+    },
+    {
       "full_name": "ccxt/ccxt",
       "type": "github",
       "source": null,

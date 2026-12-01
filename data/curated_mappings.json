@@ -238,5 +238,9 @@
   "ZhuLinsen/alphasift": {
     "category": "LLM / AI Agents for Finance",
     "notes": "Multi-market quantitative stock screening CLI, Purged Walk-Forward evaluator, portable Agent Skill, and read-only STDIO MCP server"
+  },
+  "sieblyio/binance": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "notes": "Typed JavaScript/TypeScript SDK for Binance REST, WebSocket and WebSocket API (spot, margin, futures)"
   }
 }
