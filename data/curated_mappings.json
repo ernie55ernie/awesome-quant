@@ -242,5 +242,17 @@
   "sieblyio/binance": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
     "notes": "Typed JavaScript/TypeScript SDK for Binance REST, WebSocket and WebSocket API (spot, margin, futures)"
+  },
+  "sieblyio/bybit-api": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "notes": "Typed JavaScript/TypeScript SDK for Bybit REST APIs and WebSockets"
+  },
+  "sieblyio/okx-api": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "notes": "Typed JavaScript/TypeScript SDK for OKX REST APIs and WebSockets"
+  },
+  "sieblyio/bitget-api": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "notes": "Typed JavaScript/TypeScript SDK for Bitget REST APIs and WebSockets"
   }
 }
