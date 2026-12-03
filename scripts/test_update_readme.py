@@ -11,13 +11,15 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
 9. Candidates are not truncated by CATEGORY_LIMIT.
 10. Saved GitHub metadata is refreshed each run: renames are followed, deleted repos are dropped,
-    and failed lookups keep the saved data (#24).
+    failed lookups keep the saved data, and a refresh where every lookup fails stops the run (#24).
 11. Each repository appears once across all categories, matched by GitHub id across renames, and
     seed lists always stay in Source Lists (#25).
 12. A repo curated under an old name keeps its curated category on every run after a rename,
     with or without a token.
 """
 
+import contextlib
+import io
 import json
 import re
 import sys
@@ -284,6 +286,8 @@ class TestUpdateReadme(unittest.TestCase):
                 self.assertEqual(len(saved_candidates), 2)
                 self.assertEqual(saved_candidates[0]["license"], "MIT")
                 self.assertEqual(saved_candidates[1]["license"], "Apache-2.0")
+                # Candidates saved without a type are GitHub repos; the saved type lets the next run treat them so.
+                self.assertEqual([c["type"] for c in saved_candidates], ["github", "github"])
         finally:
             ur.CANDIDATES_JSON_PATH = original_json_path
             ur.CANDIDATES_MD_PATH = original_md_path
@@ -400,20 +404,32 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
     def test_refresh_drops_missing_repos_and_keeps_failed_lookups(self):
         paper = {"type": "paper", "full_name": "A paper", "html_url": "https://arxiv.org/abs/2401.00001"}
         records = [saved_record("gone/repo"), saved_record("blocked/repo", _cached=True), paper]
-        kept, _, _ = self.refresh(records, {"gone/repo": None, "blocked/repo": "ERROR"})
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            kept, _, _ = self.refresh(records, {"gone/repo": None, "blocked/repo": "ERROR"})
         self.assertEqual([r["full_name"] for r in kept], ["blocked/repo", "A paper"])
         self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
+        self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log.getvalue())
 
     def test_refreshed_archived_repo_is_rejected(self):
         kept, _, _ = self.refresh([saved_record("some/archived")], {"some/archived": gql_node(7, "some/archived", archived=True)})
         self.assertTrue(ur.is_bad_repo(kept[0], {}))
 
-    def test_refresh_keeps_saved_data_when_graphql_is_down(self):
+    def test_refresh_fails_when_every_lookup_fails(self):
+        # A token or API problem must fail the run, not quietly keep stale data (#24).
         records = [saved_record("a/b", _cached=True), saved_record("c/d", _cached=True)]
-        kept, renamed, _ = self.refresh(records, {}, status=502)
-        self.assertEqual(len(kept), 2)
-        self.assertEqual(renamed, {})
-        self.assertTrue(all(r["_cached"] for r in kept))
+        fake = FakeGraphQL({}, status=502)
+        with mock.patch.object(ur.requests, "post", fake), self.assertRaises(RuntimeError):
+            ur.refresh_github_records(records, self.TOKEN_HEADERS)
+        self.assertEqual(fake.calls, 3, "the batch should be retried before giving up")
+
+    def test_refresh_keeps_saved_description_when_github_has_none(self):
+        records = [saved_record("a/blank", description="Hand-written summary"),
+                   saved_record("a/changed", description="Old description")]
+        kept, _, _ = self.refresh(records, {
+            "a/blank": gql_node(1, "a/blank", description=None),
+            "a/changed": gql_node(2, "a/changed", description="New description"),
+        })
+        self.assertEqual([r["description"] for r in kept], ["Hand-written summary", "New description"])
 
     def test_refresh_is_skipped_without_token(self):
         records = [saved_record("a/b")]

@@ -456,13 +456,16 @@ def refresh_github_records(
     """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
 
     Records GitHub reports as not found are dropped; records whose lookup failed keep their
-    saved data. `extra_names` (the curated keys) are looked up too, so a repo curated under an
+    saved data, and a saved description is kept when GitHub has none. If every lookup fails
+    (a token or API problem), raises RuntimeError so the run fails instead of quietly keeping
+    stale data. `extra_names` (the curated keys) are looked up too, so a repo curated under an
     old name is matched on every run, not only on the run that first sees the rename.
     Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
     repository that was renamed or transferred.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
-    names = sorted((record_names | {name.strip().lower() for name in extra_names}) - {""})
+    all_names = record_names | {name.strip().lower() for name in extra_names}
+    names = sorted(name for name in all_names if GITHUB_FULL_NAME_RE.match(name))
     if not names:
         return records, {}
     if "Authorization" not in headers:
@@ -471,6 +474,10 @@ def refresh_github_records(
 
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
+    if not fresh:
+        message = f"GitHub metadata refresh failed for all {len(names)} repos; check GITHUB_TOKEN and the GraphQL API."
+        print(f"::error::{message}", file=sys.stderr)  # GitHub Actions annotation
+        raise RuntimeError(message)
     renamed = {
         name: meta["full_name"].lower()
         for name, meta in fresh.items()
@@ -486,7 +493,10 @@ def refresh_github_records(
         meta = fresh[name]
         if meta is None:
             continue  # deleted, made private, or renamed without a redirect
+        saved_description = repo.get("description")
         repo.update(meta)
+        if not repo.get("description") and saved_description:
+            repo["description"] = saved_description  # GitHub has none; keep the saved (maybe hand-written) one
         repo["type"] = "github"
         repo.pop("_cached", None)
         kept.append(repo)
@@ -498,6 +508,10 @@ def refresh_github_records(
         f"{len(missing)} not found, {failed} lookups failed (saved data kept).",
         file=sys.stderr,
     )
+    if failed:
+        # GitHub Actions annotation, so partial failures show on the run's summary page.
+        print(f"::warning::Metadata refresh failed for {failed} of {len(names)} repos; their saved data was kept.",
+              file=sys.stderr)
     for old_name, new_name in sorted(renamed.items()):
         print(f"  renamed: {old_name} -> {new_name}", file=sys.stderr)
     for name in missing:
@@ -1635,7 +1649,8 @@ def main() -> None:
     parser.add_argument(
         "--skip-search",
         action="store_true",
-        help="Skip live search and refresh categories and README from existing datasets and curated mappings.",
+        help="Skip live search and rebuild categories and README from existing datasets and curated mappings. "
+        "With GITHUB_TOKEN set, saved repos' metadata is still refreshed from the GitHub API.",
     )
     args = parser.parse_args()
 
