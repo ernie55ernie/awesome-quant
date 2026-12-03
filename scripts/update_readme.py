@@ -8,8 +8,9 @@ Usage:
 Optional:
     GITHUB_TOKEN=ghp_xxx python scripts/update_readme.py
 
-The script searches GitHub repositories, filters candidates, groups them
-into quant-related categories, and rewrites README.md.
+The script refreshes the metadata of previously listed repositories, searches
+GitHub for new ones, filters candidates, groups them into quant-related
+categories, and rewrites README.md.
 """
 
 from __future__ import annotations
@@ -67,6 +68,26 @@ def get_api_key(service: str) -> str | None:
     return CONFIG.get(service)
 
 GITHUB_API = "https://api.github.com"
+GITHUB_GRAPHQL_URL = f"{GITHUB_API}/graphql"
+# Repositories looked up per GraphQL query when refreshing saved metadata.
+GRAPHQL_BATCH_SIZE = 50
+
+GITHUB_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+GRAPHQL_REPO_FRAGMENT = """
+fragment RepoFields on Repository {
+  databaseId
+  nameWithOwner
+  url
+  description
+  stargazerCount
+  forkCount
+  pushedAt
+  isArchived
+  isFork
+  primaryLanguage { name }
+  licenseInfo { spdxId }
+}
+"""
 
 GITHUB_REPO_RE = re.compile(
     r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"
@@ -334,6 +355,149 @@ def fetch_repo_metadata(owner: str, repo: str, headers: dict[str, str]) -> dict[
     except Exception as exc:
         print(f"Failed metadata: {owner}/{repo} — {exc}", file=sys.stderr)
         return None
+
+
+def is_github_record(repo: dict[str, Any]) -> bool:
+    """True for GitHub repository records (saved candidates have no "type" field)."""
+    return repo.get("type", "github") == "github" and "github.com/" in (repo.get("html_url") or "")
+
+
+def github_id_key(repo: dict[str, Any]) -> str | None:
+    """Key for GitHub's numeric repository id, which survives renames and transfers."""
+    repo_id = repo.get("id")
+    if isinstance(repo_id, int) and not isinstance(repo_id, bool) and is_github_record(repo):
+        return f"github-id:{repo_id}"
+    return None
+
+
+def graphql_repo_to_record(node: dict[str, Any]) -> dict[str, Any]:
+    """Convert a GraphQL Repository node into the REST-style fields used by this script."""
+    stars = node.get("stargazerCount") or 0
+    forks = node.get("forkCount") or 0
+    return {
+        "id": node.get("databaseId"),
+        "full_name": node.get("nameWithOwner"),
+        "html_url": node.get("url"),
+        "description": node.get("description"),
+        "language": (node.get("primaryLanguage") or {}).get("name"),
+        "license": (node.get("licenseInfo") or {}).get("spdxId"),
+        # Set both spellings so a stale value can never shadow a fresh 0.
+        "stargazers_count": stars,
+        "stars": stars,
+        "forks_count": forks,
+        "forks": forks,
+        "pushed_at": node.get("pushedAt"),
+        "archived": bool(node.get("isArchived")),
+        "fork": bool(node.get("isFork")),
+    }
+
+
+def post_graphql(query: str, headers: dict[str, str], attempts: int = 3) -> dict[str, Any]:
+    """POST a GraphQL query, retrying briefly on server errors and on rate limits that say when to retry."""
+    response = None
+    for attempt in range(attempts):
+        response = requests.post(GITHUB_GRAPHQL_URL, json={"query": query}, headers=headers, timeout=60)
+        if response.status_code == 200:
+            return response.json()
+        retry_after = response.headers.get("retry-after", "")
+        if response.status_code in (403, 429) and retry_after.isdigit():
+            time.sleep(min(int(retry_after), 120) + 1.0)
+            continue
+        if response.status_code in (500, 502, 503, 504):
+            time.sleep(5.0 * (attempt + 1))
+            continue
+        break
+    raise RuntimeError(f"GitHub GraphQL error {response.status_code}: {response.text[:300]}")
+
+
+def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[str, dict[str, Any] | None]:
+    """Fetch current metadata for many repositories with batched GraphQL queries.
+
+    Returns {name.lower(): record} for repositories GitHub found (lookups follow renames and
+    transfers) and {name.lower(): None} for those it reports as NOT_FOUND. Names whose lookup
+    failed for any other reason are left out, so callers keep their saved data.
+    """
+    results: dict[str, dict[str, Any] | None] = {}
+    names = sorted({name.strip().lower() for name in full_names if GITHUB_FULL_NAME_RE.match(name.strip())})
+    for start in range(0, len(names), GRAPHQL_BATCH_SIZE):
+        batch = names[start:start + GRAPHQL_BATCH_SIZE]
+        fields = []
+        for index, name in enumerate(batch):
+            owner, repo = name.split("/", 1)
+            fields.append(
+                f"r{index}: repository(owner: {json.dumps(owner)}, name: {json.dumps(repo)}) {{ ...RepoFields }}"
+            )
+        query = "query {\n" + "\n".join(fields) + "\n}\n" + GRAPHQL_REPO_FRAGMENT
+        try:
+            payload = post_graphql(query, headers)
+        except Exception as exc:
+            print(f"Metadata refresh failed for a batch of {len(batch)} repos; keeping saved data: {exc}", file=sys.stderr)
+            continue
+        data = payload.get("data") or {}
+        not_found = {
+            error["path"][0]
+            for error in payload.get("errors") or []
+            if error.get("type") == "NOT_FOUND" and error.get("path")
+        }
+        for index, name in enumerate(batch):
+            alias = f"r{index}"
+            node = data.get(alias)
+            if node:
+                results[name] = graphql_repo_to_record(node)
+            elif alias in not_found:
+                results[name] = None
+    return results
+
+
+def refresh_github_records(
+    records: list[dict[str, Any]], headers: dict[str, str]
+) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
+
+    Records GitHub reports as not found are dropped; records whose lookup failed keep their
+    saved data. Returns the records to keep and a {old_name: new_name} map (lower-case) of
+    repositories that were renamed or transferred.
+    """
+    names = sorted({(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)} - {""})
+    if not names:
+        return records, {}
+    if "Authorization" not in headers:
+        print("Skipping metadata refresh because GITHUB_TOKEN is not set (GitHub GraphQL requires a token).", file=sys.stderr)
+        return records, {}
+
+    print(f"Refreshing metadata for {len(names)} saved GitHub repos...", file=sys.stderr)
+    fresh = fetch_repos_graphql(names, headers)
+
+    kept: list[dict[str, Any]] = []
+    renamed: dict[str, str] = {}
+    for repo in records:
+        name = (repo.get("full_name") or "").strip().lower()
+        if not is_github_record(repo) or name not in fresh:
+            kept.append(repo)  # not a GitHub repo, or the lookup failed: keep the saved data
+            continue
+        meta = fresh[name]
+        if meta is None:
+            continue  # deleted, made private, or renamed without a redirect
+        repo.update(meta)
+        repo["type"] = "github"
+        repo.pop("_cached", None)
+        new_name = (meta.get("full_name") or "").lower()
+        if new_name and new_name != name:
+            renamed[name] = new_name
+        kept.append(repo)
+
+    missing = sorted(name for name, meta in fresh.items() if meta is None)
+    failed = len(names) - len(fresh)
+    print(
+        f"Refreshed {len(fresh) - len(missing)} repos: {len(renamed)} renamed, "
+        f"{len(missing)} not found (removed), {failed} lookups failed (kept as saved).",
+        file=sys.stderr,
+    )
+    for old_name, new_name in sorted(renamed.items()):
+        print(f"  renamed: {old_name} -> {new_name}", file=sys.stderr)
+    for name in missing:
+        print(f"  not found: {name}", file=sys.stderr)
+    return kept, renamed
 
 
 def fetch_arxiv_metadata(arxiv_id: str) -> dict[str, Any] | None:
@@ -865,9 +1029,87 @@ def repo_score(repo: dict[str, Any]) -> float:
     )
 
 
+def load_saved_records(path: Path) -> list[dict[str, Any]]:
+    """Load records saved by a previous run ({category: [records]} or a plain list).
+
+    Each record is marked "_cached" until its metadata is refreshed in this run.
+    """
+    if not path.exists():
+        return []
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"Failed to load {path}: {exc}", file=sys.stderr)
+        return []
+    if isinstance(saved, dict):
+        items = [item for value in saved.values() if isinstance(value, list) for item in value]
+    elif isinstance(saved, list):
+        items = saved
+    else:
+        items = []
+    records = [item for item in items if isinstance(item, dict)]
+    for record in records:
+        record["_cached"] = True
+    return records
+
+
+def load_seed_repo_names() -> set[str]:
+    """Lower-cased owner/repo names of the seed lists in data/seed_sources.txt."""
+    names: set[str] = set()
+    for url in load_seed_sources():
+        parsed = repo_api_path(url)
+        if parsed:
+            names.add(f"{parsed[0]}/{parsed[1]}".lower())
+    return names
+
+
+def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
+    """Keep one record per resource across all categories.
+
+    GitHub repos are matched by numeric id, which survives renames and transfers, falling back
+    to the lower-cased full name; other resources are matched by URL. A record fetched in this
+    run wins over one loaded from saved data, then a public category wins over an internal one.
+    """
+    name_to_id: dict[str, int] = {}
+    for repos in grouped.values():
+        for repo in repos.values():
+            if github_id_key(repo):
+                name_to_id[(repo.get("full_name") or "").strip().lower()] = repo["id"]
+
+    def identity(repo: dict[str, Any]) -> str:
+        if is_github_record(repo):
+            name = (repo.get("full_name") or "").strip().lower()
+            repo_id = repo["id"] if github_id_key(repo) else name_to_id.get(name)
+            if repo_id is not None:
+                return f"github-id:{repo_id}"
+            if name:
+                return f"github:{name}"
+        url = (repo.get("html_url") or "").strip().lower()
+        return f"url:{url}" if url else f"object:{id(repo)}"
+
+    def rank(category: str, repo: dict[str, Any]) -> tuple[bool, bool]:
+        return (not repo.get("_cached"), category not in INTERNAL_CATEGORIES)
+
+    chosen: dict[str, tuple[str, str, dict[str, Any]]] = {}
+    for category, repos in grouped.items():
+        for url, repo in repos.items():
+            key = identity(repo)
+            if key not in chosen or rank(category, repo) > rank(chosen[key][0], chosen[key][2]):
+                chosen[key] = (category, url, repo)
+
+    deduped: dict[str, dict[str, dict[str, Any]]] = {category: {} for category in grouped}
+    for category, url, repo in chosen.values():
+        deduped[category][url] = repo
+    return deduped
+
+
 def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, Any]]]:
     headers = github_headers()
     curated_map, curated_seeds = load_curated_mappings()
+    # Seed lists always belong in Source Lists, even when seed discovery can't run,
+    # so they are never classified into a second category by keyword.
+    for seed_name in load_seed_repo_names():
+        curated_map.setdefault(seed_name, "Source Lists")
 
     grouped: dict[str, dict[str, dict[str, Any]]] = {
         category: {} for category in CATEGORIES
@@ -888,43 +1130,42 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         seen.add(norm_name)
         seen.add(html_url)
 
-    # 1. Load existing data and candidates, validating and re-classifying
+    # 1. Load existing data and candidates, refresh their GitHub metadata, then validate and re-classify
+    saved_records: list[dict[str, Any]] = []
     for path in (DATA_PATH, CANDIDATES_JSON_PATH):
-        if not path.exists():
+        saved_records.extend(load_saved_records(path))
+    saved_records, renamed = refresh_github_records(saved_records, headers)
+    for old_name, new_name in renamed.items():
+        # A curated repo keeps its category after a rename or transfer.
+        if old_name in curated_map and new_name not in curated_map:
+            curated_map[new_name] = curated_map[old_name]
+        # Seed READMEs may still link the old name; it is already covered.
+        seen.add(old_name)
+
+    for repo in saved_records:
+        if is_bad_repo(repo, curated_map):
             continue
-        try:
-            existing_data = json.loads(path.read_text(encoding="utf-8"))
-            items_to_process: list[dict[str, Any]] = []
-            if isinstance(existing_data, dict):
-                for cat, items in existing_data.items():
-                    if isinstance(items, list):
-                        items_to_process.extend(items)
-            elif isinstance(existing_data, list):
-                items_to_process.extend(existing_data)
+        url = repo.get("html_url")
+        if not url:
+            continue
+        full_name = (repo.get("full_name") or "").strip().lower()
+        category = classify_repo(repo, curated_map)
+        if category not in grouped:
+            grouped[category] = {}
+        grouped[category][url] = repo
 
-            for repo in items_to_process:
-                if is_bad_repo(repo, curated_map):
-                    continue
-                url = repo.get("html_url")
-                if not url:
-                    continue
-                full_name = (repo.get("full_name") or "").strip().lower()
-                category = classify_repo(repo, curated_map)
-                if category not in grouped:
-                    grouped[category] = {}
-                grouped[category][url] = repo
-
-                if repo.get("type") == "github":
-                    stars = repo.get("stargazers_count") or repo.get("stars") or 0
-                    if stars == 0 or repo.get("stars") == 0 or repo.get("stargazers_count") is None:
-                        continue
-                    if full_name:
-                        seen.add(full_name)
-                    seen.add(url)
-                else:
-                    seen.add(url)
-        except Exception as exc:
-            print(f"Failed to load {path}: {exc}", file=sys.stderr)
+        if repo.get("type") == "github":
+            stars = repo.get("stargazers_count") or repo.get("stars") or 0
+            if stars == 0 or repo.get("stars") == 0 or repo.get("stargazers_count") is None:
+                continue
+            if full_name:
+                seen.add(full_name)
+            seen.add(url)
+            id_key = github_id_key(repo)
+            if id_key:
+                seen.add(id_key)
+        else:
+            seen.add(url)
 
     if not skip_search:
         # 2. Search API Discovery
@@ -945,13 +1186,16 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if not full_name or not html_url or is_bad_repo(repo, curated_map):
                         continue
                     norm_name = full_name.strip().lower()
-                    if norm_name in seen or html_url in seen:
+                    id_key = github_id_key(repo)
+                    if norm_name in seen or html_url in seen or (id_key and id_key in seen):
                         continue
                     assigned_cat = classify_repo(repo, curated_map)
                     if assigned_cat not in grouped:
                         grouped[assigned_cat] = {}
                     seen.add(norm_name)
                     seen.add(html_url)
+                    if id_key:
+                        seen.add(id_key)
                     grouped[assigned_cat][html_url] = repo
                 time.sleep(2.5)
 
@@ -971,11 +1215,15 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 if not seed_meta:
                     continue
                 
-                # Record the seed source itself
+                # Record the seed source itself, keyed by its canonical URL so it replaces the saved copy
                 seed_normalized = f"https://github.com/{owner}/{repo}"
-                grouped["Source Lists"][seed_normalized] = seed_meta
+                seed_meta.setdefault("type", "github")
+                grouped["Source Lists"][seed_meta.get("html_url") or seed_normalized] = seed_meta
                 seen.add(f"{owner}/{repo}".lower())
                 seen.add(seed_normalized)
+                seed_id_key = github_id_key(seed_meta)
+                if seed_id_key:
+                    seen.add(seed_id_key)
 
                 default_branch = seed_meta.get("default_branch") or "main"
                 readme_text = fetch_readme_text(owner, repo, default_branch)
@@ -1004,6 +1252,11 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     time.sleep(1.0)
                     if not meta or is_bad_repo(meta, curated_map):
                         continue
+                    id_key = github_id_key(meta)
+                    if id_key and id_key in seen:
+                        # The link uses an old name of a repo that is already listed.
+                        seen.add(link_id.lower())
+                        continue
                     meta["type"] = "github"
                     meta["seed_discovered"] = True
                     category = classify_repo(meta, curated_map)
@@ -1014,6 +1267,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     seen.add(link_id.lower())
                     if html_url:
                         seen.add(html_url)
+                    if id_key:
+                        seen.add(id_key)
                 elif link_type == "arxiv":
                     if link_id in seen:
                         continue
@@ -1139,19 +1394,34 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 time.sleep(1.0)
 
     # Ensure any remaining curated repos not found in local data are fetched
-    for norm_name, target_cat in curated_map.items():
+    for norm_name, target_cat in list(curated_map.items()):
         if norm_name not in seen and "/" in norm_name:
             owner, repo_name = norm_name.split("/", 1)
             meta = fetch_repo_metadata(owner, repo_name, headers)
-            if meta and not is_bad_repo(meta, curated_map):
-                meta["type"] = "github"
-                meta["seed_discovered"] = True
-                html_url = meta.get("html_url") or f"https://github.com/{owner}/{repo_name}"
-                if target_cat not in grouped:
-                    grouped[target_cat] = {}
-                grouped[target_cat][html_url] = meta
-                seen.add(norm_name)
-                seen.add(html_url)
+            if not meta:
+                continue
+            new_name = (meta.get("full_name") or "").strip().lower()
+            if new_name and new_name != norm_name:
+                # Curated under an old name: keep the curated treatment for the new one.
+                curated_map.setdefault(new_name, target_cat)
+            id_key = github_id_key(meta)
+            if (id_key and id_key in seen) or is_bad_repo(meta, curated_map):
+                continue
+            meta["type"] = "github"
+            meta["seed_discovered"] = True
+            html_url = meta.get("html_url") or f"https://github.com/{owner}/{repo_name}"
+            if target_cat not in grouped:
+                grouped[target_cat] = {}
+            grouped[target_cat][html_url] = meta
+            seen.add(norm_name)
+            seen.add(html_url)
+            if new_name:
+                seen.add(new_name)
+            if id_key:
+                seen.add(id_key)
+
+    # One entry per resource across all categories (renamed repos, seed lists, URL variants)
+    grouped = dedupe_repositories(grouped)
 
     final: dict[str, list[dict[str, Any]]] = {}
     for category, repos_by_name in grouped.items():
@@ -1293,6 +1563,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             stars = repo.get("stargazers_count") or repo.get("stars") or 0
 
             compact[category].append({
+                "id": repo.get("id") if github_id_key(repo) else None,
                 "full_name": repo.get("full_name"),
                 "type": repo.get("type", "github"),
                 "source": repo.get("source"),
@@ -1327,7 +1598,9 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             license_id = (license_info or {}).get("spdx_id")
 
         compact_candidates.append({
+            "id": repo.get("id") if github_id_key(repo) else None,
             "full_name": repo.get("full_name"),
+            "type": repo.get("type", "github"),
             "html_url": repo.get("html_url"),
             "description": repo.get("description"),
             "language": repo.get("language"),
