@@ -24,6 +24,7 @@ import sys
 import time
 import re
 import xml.etree.ElementTree as ET
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
@@ -450,26 +451,33 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
 
 
 def refresh_github_records(
-    records: list[dict[str, Any]], headers: dict[str, str]
+    records: list[dict[str, Any]], headers: dict[str, str], extra_names: Iterable[str] = ()
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
 
     Records GitHub reports as not found are dropped; records whose lookup failed keep their
-    saved data. Returns the records to keep and a {old_name: new_name} map (lower-case) of
-    repositories that were renamed or transferred.
+    saved data. `extra_names` (the curated keys) are looked up too, so a repo curated under an
+    old name is matched on every run, not only on the run that first sees the rename.
+    Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
+    repository that was renamed or transferred.
     """
-    names = sorted({(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)} - {""})
+    record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
+    names = sorted((record_names | {name.strip().lower() for name in extra_names}) - {""})
     if not names:
         return records, {}
     if "Authorization" not in headers:
         print("Skipping metadata refresh because GITHUB_TOKEN is not set (GitHub GraphQL requires a token).", file=sys.stderr)
         return records, {}
 
-    print(f"Refreshing metadata for {len(names)} saved GitHub repos...", file=sys.stderr)
+    print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
+    renamed = {
+        name: meta["full_name"].lower()
+        for name, meta in fresh.items()
+        if meta and meta.get("full_name") and meta["full_name"].lower() != name
+    }
 
     kept: list[dict[str, Any]] = []
-    renamed: dict[str, str] = {}
     for repo in records:
         name = (repo.get("full_name") or "").strip().lower()
         if not is_github_record(repo) or name not in fresh:
@@ -481,16 +489,13 @@ def refresh_github_records(
         repo.update(meta)
         repo["type"] = "github"
         repo.pop("_cached", None)
-        new_name = (meta.get("full_name") or "").lower()
-        if new_name and new_name != name:
-            renamed[name] = new_name
         kept.append(repo)
 
     missing = sorted(name for name, meta in fresh.items() if meta is None)
     failed = len(names) - len(fresh)
     print(
         f"Refreshed {len(fresh) - len(missing)} repos: {len(renamed)} renamed, "
-        f"{len(missing)} not found (removed), {failed} lookups failed (kept as saved).",
+        f"{len(missing)} not found, {failed} lookups failed (saved data kept).",
         file=sys.stderr,
     )
     for old_name, new_name in sorted(renamed.items()):
@@ -1134,12 +1139,12 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     saved_records: list[dict[str, Any]] = []
     for path in (DATA_PATH, CANDIDATES_JSON_PATH):
         saved_records.extend(load_saved_records(path))
-    saved_records, renamed = refresh_github_records(saved_records, headers)
+    # Curated keys are looked up too, so a repo curated under an old name keeps its category every run.
+    saved_records, renamed = refresh_github_records(saved_records, headers, curated_map.keys())
     for old_name, new_name in renamed.items():
-        # A curated repo keeps its category after a rename or transfer.
         if old_name in curated_map and new_name not in curated_map:
             curated_map[new_name] = curated_map[old_name]
-        # Seed READMEs may still link the old name; it is already covered.
+        # Seed links and curated keys that use the old name are handled under the new name.
         seen.add(old_name)
 
     for repo in saved_records:
@@ -1161,9 +1166,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if full_name:
                 seen.add(full_name)
             seen.add(url)
-            id_key = github_id_key(repo)
-            if id_key:
-                seen.add(id_key)
         else:
             seen.add(url)
 
@@ -1186,16 +1188,13 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if not full_name or not html_url or is_bad_repo(repo, curated_map):
                         continue
                     norm_name = full_name.strip().lower()
-                    id_key = github_id_key(repo)
-                    if norm_name in seen or html_url in seen or (id_key and id_key in seen):
+                    if norm_name in seen or html_url in seen:
                         continue
                     assigned_cat = classify_repo(repo, curated_map)
                     if assigned_cat not in grouped:
                         grouped[assigned_cat] = {}
                     seen.add(norm_name)
                     seen.add(html_url)
-                    if id_key:
-                        seen.add(id_key)
                     grouped[assigned_cat][html_url] = repo
                 time.sleep(2.5)
 
@@ -1221,9 +1220,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 grouped["Source Lists"][seed_meta.get("html_url") or seed_normalized] = seed_meta
                 seen.add(f"{owner}/{repo}".lower())
                 seen.add(seed_normalized)
-                seed_id_key = github_id_key(seed_meta)
-                if seed_id_key:
-                    seen.add(seed_id_key)
 
                 default_branch = seed_meta.get("default_branch") or "main"
                 readme_text = fetch_readme_text(owner, repo, default_branch)
@@ -1252,11 +1248,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     time.sleep(1.0)
                     if not meta or is_bad_repo(meta, curated_map):
                         continue
-                    id_key = github_id_key(meta)
-                    if id_key and id_key in seen:
-                        # The link uses an old name of a repo that is already listed.
-                        seen.add(link_id.lower())
-                        continue
                     meta["type"] = "github"
                     meta["seed_discovered"] = True
                     category = classify_repo(meta, curated_map)
@@ -1267,8 +1258,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     seen.add(link_id.lower())
                     if html_url:
                         seen.add(html_url)
-                    if id_key:
-                        seen.add(id_key)
                 elif link_type == "arxiv":
                     if link_id in seen:
                         continue
@@ -1404,8 +1393,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if new_name and new_name != norm_name:
                 # Curated under an old name: keep the curated treatment for the new one.
                 curated_map.setdefault(new_name, target_cat)
-            id_key = github_id_key(meta)
-            if (id_key and id_key in seen) or is_bad_repo(meta, curated_map):
+            if is_bad_repo(meta, curated_map):
                 continue
             meta["type"] = "github"
             meta["seed_discovered"] = True
@@ -1417,10 +1405,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             seen.add(html_url)
             if new_name:
                 seen.add(new_name)
-            if id_key:
-                seen.add(id_key)
 
-    # One entry per resource across all categories (renamed repos, seed lists, URL variants)
+    # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
+    # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy.
     grouped = dedupe_repositories(grouped)
 
     final: dict[str, list[dict[str, Any]]] = {}

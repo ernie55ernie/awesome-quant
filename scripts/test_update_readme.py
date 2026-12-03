@@ -14,6 +14,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     and failed lookups keep the saved data (#24).
 11. Each repository appears once across all categories, matched by GitHub id across renames, and
     seed lists always stay in Source Lists (#25).
+12. A repo curated under an old name keeps its curated category on every run after a rename,
+    with or without a token.
 """
 
 import json
@@ -288,6 +290,10 @@ class TestUpdateReadme(unittest.TestCase):
             ur.DATA_PATH = original_data_path
 
 
+# A push date that stays within MAX_DAYS_SINCE_PUSH whenever the tests run.
+RECENT_PUSH = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def gql_node(db_id, name, stars=100, forks=10, archived=False, description="Event-driven backtesting engine for trading"):
     """A GraphQL Repository node as returned for the RepoFields fragment."""
     return {
@@ -297,7 +303,7 @@ def gql_node(db_id, name, stars=100, forks=10, archived=False, description="Even
         "description": description,
         "stargazerCount": stars,
         "forkCount": forks,
-        "pushedAt": "2026-11-30T00:00:00Z",
+        "pushedAt": RECENT_PUSH,
         "isArchived": archived,
         "isFork": False,
         "primaryLanguage": {"name": "Python"},
@@ -347,7 +353,7 @@ def saved_record(name, **extra):
         "stargazers_count": 50,
         "forks": 0,
         "forks_count": 0,
-        "pushed_at": "2026-01-01T00:00:00Z",
+        "pushed_at": RECENT_PUSH,
     }
     record.update(extra)
     return record
@@ -357,6 +363,10 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
     """Offline tests for metadata refresh (#24) and cross-category dedupe (#25)."""
 
     TOKEN_HEADERS = {"Authorization": "Bearer test-token"}
+    # Uncurated, this description is classified as Statistical Arbitrage, which comes before the
+    # curated category (Risk Modeling) in category order, so a tie in dedupe would keep that copy.
+    ARB_DESC = "Statistical arbitrage and pairs trading research toolkit"
+    CURATED_UNDER_OLD_NAME = {"old-owner/arbkit": {"category": "Risk Modeling"}}
 
     def setUp(self):
         for patcher in (
@@ -451,8 +461,18 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(len(deduped["Backtesting"]), 1)
         self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
 
-    def run_collect(self, data, curated, seeds, headers, table=None):
-        """Run collect_repositories(skip_search=True) against temp files with all network stubbed."""
+    def run_collect(self, data, curated, seeds, headers, table=None, rest=None):
+        """Run collect_repositories(skip_search=True) against temp files with all network stubbed.
+
+        `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
+        what fetch_repo_metadata returns; any other REST lookup fails the test.
+        """
+        def fake_fetch_repo_metadata(owner, repo, _headers):
+            name = f"{owner}/{repo}".lower()
+            if name not in (rest or {}):
+                raise AssertionError(f"unexpected REST lookup: {name}")
+            return dict(rest[name])
+
         tmp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(tmp_dir.cleanup)
         tmp = Path(tmp_dir.name)
@@ -469,7 +489,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             mock.patch.object(ur, "SEED_SOURCES_PATH", tmp / "seed_sources.txt"),
             mock.patch.object(ur, "github_headers", lambda: dict(headers)),
             mock.patch.object(ur.requests, "post", fake),
-            mock.patch.object(ur, "fetch_repo_metadata", side_effect=AssertionError("unexpected REST lookup")),
+            mock.patch.object(ur, "fetch_repo_metadata", fake_fetch_repo_metadata),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -532,6 +552,52 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]),
                          ["SoYuCry/awesome-quant-interview", "sia-zhang/awesome-quant"])
         self.assertEqual(final["Alpha Research"], [])
+
+    def test_collect_lists_repo_saved_under_two_names_once_without_token(self):
+        # Nothing is refreshed without a token, so only the dedupe pass can tell these are one repo.
+        data = {
+            "Academic Resources": [saved_record("YichengYang-Ethan/oracle3", id=5)],
+            "Statistical Arbitrage": [saved_record("YichengYang-Ethan/oracle3-prediction-market-agent", id=5)],
+        }
+        final, fake = self.run_collect(data, curated={}, seeds=[], headers={})
+        self.assertEqual(fake.calls, 0)
+        self.assertEqual([r["id"] for repos in final.values() for r in repos], [5])
+
+    def test_curated_category_survives_rename_across_runs(self):
+        self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),
+                         "Statistical Arbitrage")
+        node = gql_node(1, "new-owner/arbkit", stars=500, forks=50, description=self.ARB_DESC)
+        table = {"old-owner/arbkit": node, "new-owner/arbkit": node}
+        data = {"Risk Modeling": [saved_record("old-owner/arbkit", description=self.ARB_DESC)]}
+
+        first, _ = self.run_collect(data, self.CURATED_UNDER_OLD_NAME, [], self.TOKEN_HEADERS, table)
+        ur.save_data(first)
+        # Run 2 loads what run 1 saved, which already has the new name.
+        second, _ = self.run_collect(json.loads(ur.DATA_PATH.read_text(encoding="utf-8")),
+                                     self.CURATED_UNDER_OLD_NAME, [], self.TOKEN_HEADERS, table)
+        for final in (first, second):
+            listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+            self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
+
+    def test_curated_rename_without_token_resolved_by_curated_pass(self):
+        # No token, so the saved entry (already under the new name) is not refreshed and lands in
+        # Statistical Arbitrage by keywords. The curated pass fetches the old curated name over REST.
+        # That fresh copy has too few stars for the generic checks, so it needs the curated pin
+        # carried over to the new name, and dedupe must keep it over the stale saved copy.
+        self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),
+                         "Statistical Arbitrage")
+        rest_meta = ur.graphql_repo_to_record(gql_node(1, "new-owner/arbkit", stars=15, forks=2, description=self.ARB_DESC))
+        self.assertTrue(ur.is_bad_repo(rest_meta, {}))
+        final, fake = self.run_collect(
+            {"Statistical Arbitrage": [saved_record("new-owner/arbkit", id=1, description=self.ARB_DESC)]},
+            curated=self.CURATED_UNDER_OLD_NAME,
+            seeds=[],
+            headers={},
+            rest={"old-owner/arbkit": rest_meta},
+        )
+        self.assertEqual(fake.calls, 0)
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
 
 
 if __name__ == "__main__":
