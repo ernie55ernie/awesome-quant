@@ -744,6 +744,15 @@ class TestRequestJson(unittest.TestCase):
         self.assertAlmostEqual(self.sleeps[0], 121, delta=2)
         self.assertIn(f"GitHub rate limit (403) on {self.URL}; retry 1 of 3 in", log)
 
+    def test_a_reset_time_already_past_waits_one_second(self):
+        # The local clock can run ahead of GitHub's, or the window can end while the response is on its way.
+        # The wait must not go negative: time.sleep() raises ValueError for that, and the request would fail.
+        reset = str(int(time.time()) - 30)
+        limited = api_response(403, {"message": "API rate limit exceeded for installation ID 1."},
+                               {"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset})
+        result, calls, _ = self.request(limited, api_response(200, {"ok": True}))
+        self.assertEqual((result, calls, self.sleeps), ({"ok": True}, 2, [1.0]))
+
     def test_honors_retry_after(self):
         limited = api_response(403, self.SECONDARY, {"retry-after": "30"})
         result, calls, _ = self.request(limited, api_response(200, {"ok": True}))
