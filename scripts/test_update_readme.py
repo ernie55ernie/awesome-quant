@@ -422,9 +422,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         # A token or API problem must fail the run, not quietly keep stale data (#24).
         records = [saved_record("a/b", _cached=True), saved_record("c/d", _cached=True)]
         fake = FakeGraphQL({}, status=502)
-        with mock.patch.object(ur.requests, "post", fake), self.assertRaises(RuntimeError):
+        # Capture stderr: on GitHub Actions, the ::error:: line would show as an error on a passing run.
+        with (
+            mock.patch.object(ur.requests, "post", fake),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+            self.assertRaises(RuntimeError),
+        ):
             ur.refresh_github_records(records, self.TOKEN_HEADERS)
         self.assertEqual(fake.calls, 3, "the batch should be retried before giving up")
+        self.assertIn("::error::GitHub metadata refresh failed for all 2 repos", log.getvalue())
 
     def test_refresh_fails_when_too_many_repos_come_back_not_found(self):
         # GitHub also answers NOT_FOUND for repos the token can't see. A flood of them must fail the
