@@ -26,7 +26,7 @@ import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import quote, urlparse
 
 # Auto-detect local .venv site-packages if available
@@ -783,33 +783,53 @@ def clean_text(value: str | None) -> str:
     return value.strip()
 
 
+def stop_on_unusable_file(path: Path, problem: str) -> NoReturn:
+    """Stop the run because a data file exists but can't be used (#47).
+
+    Carrying on without what the file holds would build a shorter or misfiled list, save it over
+    the saved data and report success. The ::error:: line shows on the GitHub Actions run's page.
+    """
+    message = f"Can't use {path}: {problem}. Fix the file or restore it from git history; nothing was written."
+    print(f"::error::{message}", file=sys.stderr)
+    raise RuntimeError(message)
+
+
+def read_json_file(path: Path) -> Any:
+    """Parse a JSON data file, stopping the run if it can't be read or isn't valid JSON."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError and UnicodeDecodeError
+        stop_on_unusable_file(path, str(exc))
+
+
 def load_curated_mappings() -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
     """Loads curated mappings from data/curated_mappings.json.
-    
+
+    A missing file means no mappings. A file that can't be read, or isn't a mapping, stops the run:
+    without the mappings, curated repos would be misfiled, or dropped by the thresholds they skip.
+
     Returns:
         category_map: {repo_full_name.lower(): target_category}
         seed_metadata: {repo_full_name.lower(): repo_dict_with_metadata}
     """
     if not CURATED_MAPPINGS_PATH.exists():
         return {}, {}
-    try:
-        data = json.loads(CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"))
-        category_map = {}
-        seed_metadata = {}
-        for key, val in data.items():
-            norm_key = key.strip().lower()
-            if isinstance(val, str):
-                category_map[norm_key] = val
-            elif isinstance(val, dict):
-                category = val.get("category")
-                if category:
-                    category_map[norm_key] = category
-                if val.get("html_url") or val.get("stars") is not None:
-                    seed_metadata[norm_key] = val
-        return category_map, seed_metadata
-    except Exception as exc:
-        print(f"Warning: Failed to load {CURATED_MAPPINGS_PATH}: {exc}", file=sys.stderr)
-        return {}, {}
+    data = read_json_file(CURATED_MAPPINGS_PATH)
+    if not isinstance(data, dict):
+        stop_on_unusable_file(CURATED_MAPPINGS_PATH, "expected a mapping of repo names to categories")
+    category_map = {}
+    seed_metadata = {}
+    for key, val in data.items():
+        norm_key = key.strip().lower()
+        if isinstance(val, str):
+            category_map[norm_key] = val
+        elif isinstance(val, dict):
+            category = val.get("category")
+            if category:
+                category_map[norm_key] = category
+            if val.get("html_url") or val.get("stars") is not None:
+                seed_metadata[norm_key] = val
+    return category_map, seed_metadata
 
 
 BLACKLISTED_REPOS = {
@@ -1100,22 +1120,16 @@ def repo_score(repo: dict[str, Any]) -> float:
 def load_saved_records(path: Path) -> list[dict[str, Any]]:
     """Load records saved by a previous run ({category: [records]} or a plain list).
 
-    Each record is marked "_cached" until its metadata is refreshed in this run.
+    A missing file loads as empty, for the first run. A file that can't be read, or has any other
+    shape, stops the run. Each record is marked "_cached" until its metadata is refreshed in this run.
     """
     if not path.exists():
         return []
-    try:
-        saved = json.loads(path.read_text(encoding="utf-8"))
-    except Exception as exc:
-        print(f"Failed to load {path}: {exc}", file=sys.stderr)
-        return []
-    if isinstance(saved, dict):
-        items = [item for value in saved.values() if isinstance(value, list) for item in value]
-    elif isinstance(saved, list):
-        items = saved
-    else:
-        items = []
-    records = [item for item in items if isinstance(item, dict)]
+    saved = read_json_file(path)
+    groups = list(saved.values()) if isinstance(saved, dict) else [saved]
+    if not all(isinstance(group, list) and all(isinstance(record, dict) for record in group) for group in groups):
+        stop_on_unusable_file(path, "expected a list of records, or categories that each hold a list of records")
+    records = [record for group in groups for record in group]
     for record in records:
         record["_cached"] = True
     return records
