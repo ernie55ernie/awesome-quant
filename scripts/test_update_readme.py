@@ -228,7 +228,9 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_cornerstone_presence_in_readme(self):
         """Verify cornerstone repos are present in public README."""
-        readme_text = Path("README.md").read_text(encoding="utf-8")
+        # The daily job runs this before committing. GitHub names ignore case, so a rename upstream that only
+        # changes case mustn't stop the update.
+        readme_text = Path("README.md").read_text(encoding="utf-8").lower()
         cornerstones = [
             "QuantConnect/Lean",
             "vnpy/vnpy",
@@ -245,8 +247,8 @@ class TestUpdateReadme(unittest.TestCase):
             "nkaz001/hftbacktest",
             "PyPortfolio/PyPortfolioOpt",
         ]
-        for name in cornerstones:
-            self.assertIn(f"[{name}]", readme_text)
+        missing = [name for name in cornerstones if f"[{name.lower()}]" not in readme_text]
+        self.assertEqual(missing, [], "cornerstone repos missing from README.md")
 
     def test_candidates_license_parity(self):
         """Verify that Candidates to Review preserves license information for metadata parity."""
@@ -420,9 +422,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         # A token or API problem must fail the run, not quietly keep stale data (#24).
         records = [saved_record("a/b", _cached=True), saved_record("c/d", _cached=True)]
         fake = FakeGraphQL({}, status=502)
-        with mock.patch.object(ur.requests, "post", fake), self.assertRaises(RuntimeError):
+        # Capture stderr: on GitHub Actions, the ::error:: line would show as an error on a passing run.
+        with (
+            mock.patch.object(ur.requests, "post", fake),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+            self.assertRaises(RuntimeError),
+        ):
             ur.refresh_github_records(records, self.TOKEN_HEADERS)
         self.assertEqual(fake.calls, 3, "the batch should be retried before giving up")
+        self.assertIn("::error::GitHub metadata refresh failed for all 2 repos", log.getvalue())
 
     def test_refresh_fails_when_too_many_repos_come_back_not_found(self):
         # GitHub also answers NOT_FOUND for repos the token can't see. A flood of them must fail the

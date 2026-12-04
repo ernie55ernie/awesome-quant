@@ -2,19 +2,32 @@ name: Update README
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    # Off the hour: GitHub delays scheduled runs most at the start of an hour, and may drop some under load.
+    - cron: "17 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
 
+# One run at a time: a manual run started during the scheduled one waits for it instead of racing it to push.
+concurrency:
+  group: update-readme
+  cancel-in-progress: false
+
 jobs:
   update-readme:
     runs-on: ubuntu-latest
+    # Runs take 21-36 minutes, and a rate-limit wait adds up to an hour. Without a limit, a run that hangs would
+    # hold up the run waiting behind it for GitHub's default of 6 hours.
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+        with:
+          # The branch as it is when the job starts. By default checkout takes the commit from when the run was
+          # triggered, so a run that waited for the one before it would start from the data that run replaced.
+          ref: ${{ github.ref }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -22,12 +35,16 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install requests
+        run: pip install -r requirements.txt
 
       - name: Update README
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/update_readme.py
+
+      # Besides the code, the tests check the README and data files this run generated, before they are committed.
+      - name: Run tests
+        run: python -m unittest scripts.test_update_readme
 
       - name: Commit changes
         run: |
@@ -41,4 +58,6 @@ jobs:
 
           git add README.md data/github_repos.json data/candidates_to_review.json data/candidates_to_review.md
           git commit -m "Auto-update awesome quant resources"
+          # The branch may have moved during the run, e.g. when a PR was merged: put this commit on top of it.
+          git pull --rebase origin "$GITHUB_REF_NAME"
           git push
