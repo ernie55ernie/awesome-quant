@@ -477,15 +477,21 @@ def refresh_github_records(
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
-    not_found_limit = max(10, len(names) // 10)
+    # GitHub answers NOT_FOUND for repos the token can't see, too, and only a few listed repos are deleted
+    # on any one day, so NOT_FOUND for more than a tenth of the answered lookups means a token or API problem.
+    # The limit counts answered lookups, not every name, so it still holds when most batches failed.
+    not_found_limit = max(10, len(fresh) // 10)
     problem = ""
     if not fresh:
         problem = f"GitHub metadata refresh failed for all {len(names)} repos"
     elif len(missing) > not_found_limit:
-        # GitHub answers NOT_FOUND for repos the token can't see, too. Only a few listed repos are
-        # deleted on any one day, so this many means a token or API problem, not deletions.
-        problem = f"GitHub reported {len(missing)} of {len(names)} repos as not found (more than {not_found_limit})"
+        problem = f"GitHub reported {len(missing)} of {len(fresh)} answered lookups as not found (more than {not_found_limit})"
     if problem:
+        # Name some of them, so a token problem (every repo) can be told apart from real deletions.
+        for name in missing[:20]:
+            print(f"  not found: {name}", file=sys.stderr)
+        if len(missing) > 20:
+            print(f"  ... and {len(missing) - 20} more", file=sys.stderr)
         message = f"{problem}; check GITHUB_TOKEN and the GraphQL API. The saved data was left unchanged."
         print(f"::error::{message}", file=sys.stderr)  # GitHub Actions annotation
         raise RuntimeError(message)

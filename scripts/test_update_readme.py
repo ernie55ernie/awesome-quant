@@ -430,12 +430,25 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         names = [f"owner/repo{i:03d}" for i in range(120)]
         table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
         with contextlib.redirect_stderr(io.StringIO()):
-            # 11 of 120 is within the limit (a tenth of the names looked up), so those are dropped.
+            # 11 of 120 is within the limit (a tenth of the answered lookups), so those are dropped.
             kept, _, _ = self.refresh([saved_record(name) for name in names], {**table, **dict.fromkeys(names[:11])})
         self.assertEqual([r["full_name"] for r in kept], names[11:])
         with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
             self.refresh([saved_record(name) for name in names], {})  # every name comes back NOT_FOUND
-        self.assertIn("::error::GitHub reported 120 of 120 repos as not found", log.getvalue())
+        self.assertIn("::error::GitHub reported 120 of 120 answered lookups as not found", log.getvalue())
+        # The log names the first 20, so a token problem can be told apart from real deletions.
+        self.assertEqual(log.getvalue().count("  not found: "), 20)
+        self.assertIn("  not found: owner/repo000\n", log.getvalue())
+        self.assertIn("  ... and 100 more\n", log.getvalue())
+
+    def test_refresh_fails_when_the_only_answered_batch_is_all_not_found(self):
+        # Every batch but the first fails, and the first answers NOT_FOUND for all 50 of its repos. The limit
+        # counts answered lookups, so the run still fails; a tenth of all 550 names (55) would let it through.
+        names = [f"owner/repo{i:03d}" for i in range(11 * ur.GRAPHQL_BATCH_SIZE)]
+        with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
+            self.refresh([saved_record(name) for name in names], {}, status=[200, 502])
+        self.assertIn(f"::error::GitHub reported {ur.GRAPHQL_BATCH_SIZE} of {ur.GRAPHQL_BATCH_SIZE} answered lookups",
+                      log.getvalue())
 
     def test_refresh_keeps_saved_data_for_a_failed_batch(self):
         # The first batch fails after its retries and the second succeeds: only the failed batch keeps
