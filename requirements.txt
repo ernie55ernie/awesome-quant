@@ -1,0 +1,2 @@
+# Needed by scripts/update_readme.py and its tests. Both workflows install from this file.
+requests==2.34.2
