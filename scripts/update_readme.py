@@ -293,23 +293,56 @@ def github_headers() -> dict[str, str]:
     return headers
 
 
+# Rate limits, as GitHub asks clients to handle them:
+# https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately
+REST_ATTEMPTS = 4  # the first request, then up to three retries after a rate limit
+MAX_RATE_LIMIT_WAIT = 3600.0  # seconds; a primary rate-limit window lasts an hour
+
+
+def rate_limit_wait(response: requests.Response, attempt: int) -> float | None:
+    """Seconds to wait before retrying a rate-limited response, or None if it isn't a rate limit.
+
+    GitHub answers primary and secondary rate limits with 403 or 429. Use retry-after when it is sent;
+    when no requests remain, wait for the reset time; otherwise wait a minute, doubling on each retry.
+    Every response carries a reset time, so it alone doesn't mean a rate limit: a 403 for another
+    reason, such as a blocked repo, would fail again however long the wait.
+    """
+    if response.status_code not in (403, 429):
+        return None
+    retry_after = response.headers.get("retry-after", "")
+    if retry_after.isdigit():
+        return float(retry_after)
+    backoff = 60.0 * 2 ** attempt
+    if response.headers.get("x-ratelimit-remaining") == "0":
+        reset = response.headers.get("x-ratelimit-reset", "")
+        return max(int(reset) - time.time(), 0.0) if reset.isdigit() else backoff
+    if response.status_code == 429 or "secondary rate limit" in response.text.lower():
+        return backoff
+    return None
+
+
 def request_json(url: str, headers: dict[str, str]) -> dict[str, Any]:
-    response = requests.get(url, headers=headers, timeout=30)
-    if response.status_code == 403:
-        reset = response.headers.get("X-RateLimit-Reset")
-        if reset:
-            reset_time = dt.datetime.fromtimestamp(int(reset), tz=dt.UTC)
-            wait_seconds = (reset_time - dt.datetime.now(dt.UTC)).total_seconds()
-            if wait_seconds > 0:
-                print(f"Rate limit hit. Sleeping {wait_seconds:.0f}s until {reset_time.strftime('%H:%M:%S UTC')}...", file=sys.stderr)
-                time.sleep(wait_seconds + 1.0)
-                return request_json(url, headers)
-        raise RuntimeError(f"GitHub API returned 403: {response.text[:300]}")
+    """GET a GitHub REST API URL and return its JSON.
 
-    if response.status_code >= 400:
-        raise RuntimeError(f"GitHub API error {response.status_code}: {response.text[:300]}")
-
-    return response.json()
+    Waits and retries while rate-limited, making at most REST_ATTEMPTS requests. Raises RuntimeError
+    for any other error response, or when the rate limit lasts longer than that. Network errors and
+    bodies that aren't JSON raise requests exceptions instead.
+    """
+    for attempt in range(REST_ATTEMPTS):
+        response = requests.get(url, headers=headers, timeout=30)
+        if response.status_code < 400:
+            return response.json()
+        wait = rate_limit_wait(response, attempt)
+        if wait is None or attempt == REST_ATTEMPTS - 1:
+            break
+        wait = min(wait, MAX_RATE_LIMIT_WAIT)
+        print(
+            f"GitHub rate limit ({response.status_code}) on {url}; "
+            f"retry {attempt + 1} of {REST_ATTEMPTS - 1} in {wait:.0f}s",
+            file=sys.stderr,
+        )
+        time.sleep(wait + 1.0)
+    raise RuntimeError(f"GitHub API error {response.status_code}: {response.text[:300]}")
 
 
 def search_repositories(query: str, headers: dict[str, str]) -> list[dict[str, Any]]:
