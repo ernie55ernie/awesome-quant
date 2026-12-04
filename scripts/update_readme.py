@@ -325,7 +325,8 @@ def request_json(url: str, headers: dict[str, str]) -> dict[str, Any]:
     """GET a GitHub REST API URL and return its JSON.
 
     Waits and retries while rate-limited, making at most REST_ATTEMPTS requests. Raises RuntimeError
-    for any other error, or when the rate limit lasts longer than that.
+    for any other error response, or when the rate limit lasts longer than that. Network errors and
+    bodies that aren't JSON raise requests exceptions instead.
     """
     for attempt in range(REST_ATTEMPTS):
         response = requests.get(url, headers=headers, timeout=30)
