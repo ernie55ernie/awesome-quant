@@ -10,8 +10,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
 9. Candidates are not truncated by CATEGORY_LIMIT.
-10. Saved GitHub metadata is refreshed each run: renames are followed, deleted repos are dropped,
-    failed lookups keep the saved data, and a refresh where every lookup fails stops the run (#24).
+10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
+    deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
+    fails, or too many repos come back not found, stops the run (#24).
 11. Each repository appears once across all categories, matched by GitHub id across renames, and
     seed lists always stay in Source Lists (#25).
 12. A repo curated under an old name keeps its curated category on every run after a rename,
@@ -319,20 +320,21 @@ class FakeGraphQL:
     """Stands in for requests.post against the GitHub GraphQL API.
 
     `table` maps lower-case "owner/name" to a node (found), None (NOT_FOUND) or "ERROR"
-    (another error type). Names not in the table are reported as NOT_FOUND.
+    (another error type). Names not in the table are reported as NOT_FOUND. `status` is the
+    HTTP status of every call, or a list with one status per call (the last one repeats).
     """
 
     QUERY_FIELD_RE = re.compile(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)')
 
     def __init__(self, table, status=200):
         self.table = table
-        self.status = status
+        self.statuses = status if isinstance(status, list) else [status]
         self.calls = 0
 
     def __call__(self, url, json=None, headers=None, timeout=None):
-        self.calls += 1
         response = mock.Mock()
-        response.status_code = self.status
+        response.status_code = self.statuses[min(self.calls, len(self.statuses) - 1)]
+        self.calls += 1
         response.headers = {}
         response.text = "upstream error"
         data, errors = {}, []
@@ -422,6 +424,34 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             ur.refresh_github_records(records, self.TOKEN_HEADERS)
         self.assertEqual(fake.calls, 3, "the batch should be retried before giving up")
 
+    def test_refresh_fails_when_too_many_repos_come_back_not_found(self):
+        # GitHub also answers NOT_FOUND for repos the token can't see. A flood of them must fail the
+        # run instead of deleting the list, while a normal day's deletions are still dropped.
+        names = [f"owner/repo{i:03d}" for i in range(120)]
+        table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
+        with contextlib.redirect_stderr(io.StringIO()):
+            # 11 of 120 is within the limit (a tenth of the names looked up), so those are dropped.
+            kept, _, _ = self.refresh([saved_record(name) for name in names], {**table, **dict.fromkeys(names[:11])})
+        self.assertEqual([r["full_name"] for r in kept], names[11:])
+        with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
+            self.refresh([saved_record(name) for name in names], {})  # every name comes back NOT_FOUND
+        self.assertIn("::error::GitHub reported 120 of 120 repos as not found", log.getvalue())
+
+    def test_refresh_keeps_saved_data_for_a_failed_batch(self):
+        # The first batch fails after its retries and the second succeeds: only the failed batch keeps
+        # its saved data, the run goes on, and the warning counts the failed lookups.
+        names = [f"owner/repo{i:02d}" for i in range(ur.GRAPHQL_BATCH_SIZE + 5)]
+        table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
+        records = [saved_record(name, _cached=True) for name in names]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            kept, _, fake = self.refresh(records, table, status=[502, 502, 502, 200])
+        self.assertEqual(fake.calls, 4)
+        self.assertEqual([r["full_name"] for r in kept if r.get("_cached")], names[:ur.GRAPHQL_BATCH_SIZE])
+        self.assertEqual([r["id"] for r in kept if not r.get("_cached")],
+                         list(range(ur.GRAPHQL_BATCH_SIZE + 1, len(names) + 1)))
+        self.assertIn(f"::warning::Metadata refresh failed for {ur.GRAPHQL_BATCH_SIZE} of {len(names)} repos",
+                      log.getvalue())
+
     def test_refresh_keeps_saved_description_when_github_has_none(self):
         records = [saved_record("a/blank", description="Hand-written summary"),
                    saved_record("a/changed", description="Old description")]
@@ -477,11 +507,12 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(len(deduped["Backtesting"]), 1)
         self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
 
-    def run_collect(self, data, curated, seeds, headers, table=None, rest=None):
+    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None):
         """Run collect_repositories(skip_search=True) against temp files with all network stubbed.
 
         `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
-        what fetch_repo_metadata returns; any other REST lookup fails the test.
+        what fetch_repo_metadata returns; any other REST lookup fails the test. `candidates` is the
+        saved candidates list (data/candidates_to_review.json).
         """
         def fake_fetch_repo_metadata(owner, repo, _headers):
             name = f"{owner}/{repo}".lower()
@@ -493,7 +524,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.addCleanup(tmp_dir.cleanup)
         tmp = Path(tmp_dir.name)
         (tmp / "github_repos.json").write_text(json.dumps(data), encoding="utf-8")
-        (tmp / "candidates.json").write_text("[]", encoding="utf-8")
+        (tmp / "candidates.json").write_text(json.dumps(candidates or []), encoding="utf-8")
         (tmp / "curated.json").write_text(json.dumps(curated), encoding="utf-8")
         (tmp / "seed_sources.txt").write_text("\n".join(seeds) + "\n", encoding="utf-8")
         fake = FakeGraphQL(table or {})
@@ -578,6 +609,19 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         final, fake = self.run_collect(data, curated={}, seeds=[], headers={})
         self.assertEqual(fake.calls, 0)
         self.assertEqual([r["id"] for repos in final.values() for r in repos], [5])
+
+    def test_collect_loads_and_refreshes_saved_candidates(self):
+        # The candidates file is a plain list, and candidates saved before ids and types were stored have neither.
+        desc = "Systematic Trading in python"  # a real candidate's description: relevant, but no category keyword
+        self.assertEqual(ur.classify_repo({"full_name": "cand/tool", "description": desc}, {}), "Candidates to Review")
+        candidate = saved_record("cand/tool", description=desc)
+        del candidate["type"]
+        final, fake = self.run_collect({}, curated={}, seeds=[], headers=self.TOKEN_HEADERS,
+                                       table={"cand/tool": gql_node(55, "cand/tool", description=desc)},
+                                       candidates=[candidate])
+        self.assertEqual(fake.calls, 1)
+        listed = [(cat, r["full_name"], r["id"], r["type"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Candidates to Review", "cand/tool", 55, "github")])
 
     def test_curated_category_survives_rename_across_runs(self):
         self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),

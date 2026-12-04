@@ -456,9 +456,11 @@ def refresh_github_records(
     """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
 
     Records GitHub reports as not found are dropped; records whose lookup failed keep their
-    saved data, and a saved description is kept when GitHub has none. If every lookup fails
-    (a token or API problem), raises RuntimeError so the run fails instead of quietly keeping
-    stale data. `extra_names` (the curated keys) are looked up too, so a repo curated under an
+    saved data, and a saved description is kept when GitHub has none. Raises RuntimeError, so
+    the run fails and nothing is committed, when the answers point to a token or API problem:
+    every lookup failed, or more repos came back not found than real deletions explain (GitHub
+    also answers NOT_FOUND for repos the token can't see, and dropping those would empty the
+    list). `extra_names` (the curated keys) are looked up too, so a repo curated under an
     old name is matched on every run, not only on the run that first sees the rename.
     Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
     repository that was renamed or transferred.
@@ -474,8 +476,17 @@ def refresh_github_records(
 
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
+    missing = sorted(name for name, meta in fresh.items() if meta is None)
+    not_found_limit = max(10, len(names) // 10)
+    problem = ""
     if not fresh:
-        message = f"GitHub metadata refresh failed for all {len(names)} repos; check GITHUB_TOKEN and the GraphQL API."
+        problem = f"GitHub metadata refresh failed for all {len(names)} repos"
+    elif len(missing) > not_found_limit:
+        # GitHub answers NOT_FOUND for repos the token can't see, too. Only a few listed repos are
+        # deleted on any one day, so this many means a token or API problem, not deletions.
+        problem = f"GitHub reported {len(missing)} of {len(names)} repos as not found (more than {not_found_limit})"
+    if problem:
+        message = f"{problem}; check GITHUB_TOKEN and the GraphQL API. The saved data was left unchanged."
         print(f"::error::{message}", file=sys.stderr)  # GitHub Actions annotation
         raise RuntimeError(message)
     renamed = {
@@ -501,7 +512,6 @@ def refresh_github_records(
         repo.pop("_cached", None)
         kept.append(repo)
 
-    missing = sorted(name for name, meta in fresh.items() if meta is None)
     failed = len(names) - len(fresh)
     print(
         f"Refreshed {len(fresh) - len(missing)} repos: {len(renamed)} renamed, "
