@@ -17,6 +17,9 @@ concurrency:
 jobs:
   update-readme:
     runs-on: ubuntu-latest
+    # Runs take 21-36 minutes, and a rate-limit wait adds up to an hour. Without a limit, a run that hangs would
+    # hold up the runs queued behind it for GitHub's default of 6 hours.
+    timeout-minutes: 120
 
     steps:
       - name: Checkout repo

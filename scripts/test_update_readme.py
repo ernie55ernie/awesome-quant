@@ -228,7 +228,9 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_cornerstone_presence_in_readme(self):
         """Verify cornerstone repos are present in public README."""
-        readme_text = Path("README.md").read_text(encoding="utf-8")
+        # The daily job runs this before committing. GitHub names ignore case, so a rename upstream that only
+        # changes case mustn't stop the update.
+        readme_text = Path("README.md").read_text(encoding="utf-8").lower()
         cornerstones = [
             "QuantConnect/Lean",
             "vnpy/vnpy",
@@ -245,8 +247,8 @@ class TestUpdateReadme(unittest.TestCase):
             "nkaz001/hftbacktest",
             "PyPortfolio/PyPortfolioOpt",
         ]
-        for name in cornerstones:
-            self.assertIn(f"[{name}]", readme_text)
+        missing = [name for name in cornerstones if f"[{name.lower()}]" not in readme_text]
+        self.assertEqual(missing, [], "cornerstone repos missing from README.md")
 
     def test_candidates_license_parity(self):
         """Verify that Candidates to Review preserves license information for metadata parity."""
