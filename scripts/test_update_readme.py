@@ -17,6 +17,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     seed lists always stay in Source Lists (#25).
 12. A repo curated under an old name keeps its curated category on every run after a rename,
     with or without a token.
+13. GitHub REST requests wait out a rate limit and retry a bounded number of times, and fail at once
+    on any other error, including a 403 that isn't a rate limit (#29).
 """
 
 import contextlib
@@ -25,6 +27,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 import unittest
 import datetime as dt
 from pathlib import Path
@@ -679,6 +682,105 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(fake.calls, 0)
         listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
+
+
+def api_response(status, body=None, headers=None):
+    """A requests.Response as the GitHub REST API sends it. Every real response carries a reset time."""
+    response = ur.requests.Response()
+    response.status_code = status
+    response.headers.update({"x-ratelimit-remaining": "4941", "x-ratelimit-reset": str(int(time.time()) + 2835)})
+    response.headers.update(headers or {})
+    response._content = json.dumps({} if body is None else body).encode("utf-8")
+    response.encoding = "utf-8"
+    return response
+
+
+class TestRequestJson(unittest.TestCase):
+    """Offline tests for GitHub REST requests and rate limits (#29)."""
+
+    URL = "https://api.github.com/repos/owner/repo"
+    SECONDARY = {"message": "You have exceeded a secondary rate limit. Please wait a few minutes before you try again."}
+
+    def setUp(self):
+        self.sleeps = []
+        for patcher in (
+            mock.patch.object(ur.time, "sleep", self.sleeps.append),
+            # Any real network call is a test failure.
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def request(self, *responses):
+        """Call request_json while GitHub answers with `responses` in turn.
+
+        Returns the JSON or the RuntimeError raised, the number of requests made, and the stderr log.
+        """
+        get = mock.Mock(side_effect=list(responses))
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            try:
+                result = ur.request_json(self.URL, {})
+            except RuntimeError as exc:
+                result = exc
+        return result, get.call_count, log.getvalue()
+
+    def test_403_that_is_not_a_rate_limit_fails_at_once(self):
+        # GitHub sends a reset time with every response. Before #29, any 403 meant sleeping until that
+        # time and asking again, without end, because the same request keeps getting the same 403.
+        forbidden = api_response(403, {"message": "Must have push access to view repository collaborators."})
+        result, calls, _ = self.request(forbidden)
+        self.assertIsInstance(result, RuntimeError)
+        self.assertIn("GitHub API error 403: ", str(result))
+        self.assertIn("Must have push access", str(result))
+        self.assertEqual((calls, self.sleeps), (1, []))
+
+    def test_waits_for_the_reset_when_no_requests_remain(self):
+        reset = str(int(time.time()) + 120)
+        limited = api_response(403, {"message": "API rate limit exceeded for installation ID 1."},
+                               {"x-ratelimit-remaining": "0", "x-ratelimit-reset": reset})
+        result, calls, log = self.request(limited, api_response(200, {"full_name": "owner/repo"}))
+        self.assertEqual((result, calls), ({"full_name": "owner/repo"}, 2))
+        self.assertEqual(len(self.sleeps), 1)
+        self.assertAlmostEqual(self.sleeps[0], 121, delta=2)
+        self.assertIn(f"GitHub rate limit (403) on {self.URL}; retry 1 of 3 in", log)
+
+    def test_honors_retry_after(self):
+        limited = api_response(403, self.SECONDARY, {"retry-after": "30"})
+        result, calls, _ = self.request(limited, api_response(200, {"ok": True}))
+        self.assertEqual((result, calls, self.sleeps), ({"ok": True}, 2, [31.0]))
+
+    def test_retries_a_429(self):
+        # Before #29, a 429 was a plain error, so callers skipped the repo for the day.
+        too_many = api_response(429, {"message": "Too Many Requests"})
+        result, calls, _ = self.request(too_many, api_response(200, {"ok": True}))
+        self.assertEqual((result, calls, self.sleeps), ({"ok": True}, 2, [61.0]))
+
+    def test_backs_off_on_a_secondary_rate_limit_and_gives_up(self):
+        limited = api_response(403, self.SECONDARY)
+        result, calls, _ = self.request(*[limited] * 10)
+        self.assertIsInstance(result, RuntimeError)
+        self.assertIn("secondary rate limit", str(result))
+        self.assertEqual(calls, ur.REST_ATTEMPTS)
+        self.assertEqual(self.sleeps, [61.0, 121.0, 241.0])
+
+    def test_a_long_wait_is_capped(self):
+        result, _, _ = self.request(api_response(429, {}, {"retry-after": "86400"}), api_response(200, {}))
+        self.assertEqual((result, self.sleeps), ({}, [ur.MAX_RATE_LIMIT_WAIT + 1.0]))
+
+    def test_other_errors_are_not_retried(self):
+        result, calls, _ = self.request(api_response(404, {"message": "Not Found"}))
+        self.assertIn("GitHub API error 404: ", str(result))
+        self.assertEqual((calls, self.sleeps), (1, []))
+
+    def test_fetch_repo_metadata_skips_a_repo_that_answers_403(self):
+        blocked = api_response(403, {"message": "Repository access blocked"})
+        with (
+            mock.patch.object(ur.requests, "get", return_value=blocked),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+        ):
+            self.assertIsNone(ur.fetch_repo_metadata("owner", "repo", {}))
+        self.assertIn("Failed metadata: owner/repo — GitHub API error 403", log.getvalue())
+        self.assertEqual(self.sleeps, [])
 
 
 if __name__ == "__main__":
