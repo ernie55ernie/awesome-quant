@@ -10,14 +10,25 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
 9. Candidates are not truncated by CATEGORY_LIMIT.
+10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
+    deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
+    fails, or too many repos come back not found, stops the run (#24).
+11. Each repository appears once across all categories, matched by GitHub id across renames, and
+    seed lists always stay in Source Lists (#25).
+12. A repo curated under an old name keeps its curated category on every run after a rename,
+    with or without a token.
 """
 
+import contextlib
+import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 import datetime as dt
 from pathlib import Path
+from unittest import mock
 
 # Add repo root to sys.path
 _repo_root = Path(__file__).resolve().parent.parent
@@ -276,10 +287,390 @@ class TestUpdateReadme(unittest.TestCase):
                 self.assertEqual(len(saved_candidates), 2)
                 self.assertEqual(saved_candidates[0]["license"], "MIT")
                 self.assertEqual(saved_candidates[1]["license"], "Apache-2.0")
+                # Candidates saved without a type are GitHub repos; the saved type lets the next run treat them so.
+                self.assertEqual([c["type"] for c in saved_candidates], ["github", "github"])
         finally:
             ur.CANDIDATES_JSON_PATH = original_json_path
             ur.CANDIDATES_MD_PATH = original_md_path
             ur.DATA_PATH = original_data_path
+
+
+# A push date that stays within MAX_DAYS_SINCE_PUSH whenever the tests run.
+RECENT_PUSH = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def gql_node(db_id, name, stars=100, forks=10, archived=False, description="Event-driven backtesting engine for trading"):
+    """A GraphQL Repository node as returned for the RepoFields fragment."""
+    return {
+        "databaseId": db_id,
+        "nameWithOwner": name,
+        "url": f"https://github.com/{name}",
+        "description": description,
+        "stargazerCount": stars,
+        "forkCount": forks,
+        "pushedAt": RECENT_PUSH,
+        "isArchived": archived,
+        "isFork": False,
+        "primaryLanguage": {"name": "Python"},
+        "licenseInfo": {"spdxId": "MIT"},
+    }
+
+
+class FakeGraphQL:
+    """Stands in for requests.post against the GitHub GraphQL API.
+
+    `table` maps lower-case "owner/name" to a node (found), None (NOT_FOUND) or "ERROR"
+    (another error type). Names not in the table are reported as NOT_FOUND. `status` is the
+    HTTP status of every call, or a list with one status per call (the last one repeats).
+    """
+
+    QUERY_FIELD_RE = re.compile(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)')
+
+    def __init__(self, table, status=200):
+        self.table = table
+        self.statuses = status if isinstance(status, list) else [status]
+        self.calls = 0
+
+    def __call__(self, url, json=None, headers=None, timeout=None):
+        response = mock.Mock()
+        response.status_code = self.statuses[min(self.calls, len(self.statuses) - 1)]
+        self.calls += 1
+        response.headers = {}
+        response.text = "upstream error"
+        data, errors = {}, []
+        for alias, owner, name in self.QUERY_FIELD_RE.findall(json["query"]):
+            node = self.table.get(f"{owner}/{name}".lower())
+            data[alias] = node if isinstance(node, dict) else None
+            if not isinstance(node, dict):
+                error_type = "FORBIDDEN" if node == "ERROR" else "NOT_FOUND"
+                errors.append({"type": error_type, "path": [alias], "message": f"{owner}/{name}"})
+        response.json.return_value = {"data": data, "errors": errors}
+        return response
+
+
+def saved_record(name, **extra):
+    """A GitHub record as stored in data/github_repos.json before ids were saved."""
+    record = {
+        "full_name": name,
+        "type": "github",
+        "html_url": f"https://github.com/{name}",
+        "description": "Event-driven backtesting engine for trading",
+        "stars": 50,
+        "stargazers_count": 50,
+        "forks": 0,
+        "forks_count": 0,
+        "pushed_at": RECENT_PUSH,
+    }
+    record.update(extra)
+    return record
+
+
+class TestMetadataRefreshAndDedupe(unittest.TestCase):
+    """Offline tests for metadata refresh (#24) and cross-category dedupe (#25)."""
+
+    TOKEN_HEADERS = {"Authorization": "Bearer test-token"}
+    # Uncurated, this description is classified as Statistical Arbitrage, which comes before the
+    # curated category (Risk Modeling) in category order, so a tie in dedupe would keep that copy.
+    ARB_DESC = "Statistical arbitrage and pairs trading research toolkit"
+    CURATED_UNDER_OLD_NAME = {"old-owner/arbkit": {"category": "Risk Modeling"}}
+
+    def setUp(self):
+        for patcher in (
+            mock.patch.object(ur.time, "sleep", lambda *_: None),
+            # Any real network call is a test failure.
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+            mock.patch.object(ur.requests, "post", side_effect=AssertionError("unexpected HTTP POST")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def refresh(self, records, table, headers=None, status=200):
+        fake = FakeGraphQL(table, status=status)
+        with mock.patch.object(ur.requests, "post", fake):
+            kept, renamed = ur.refresh_github_records(records, self.TOKEN_HEADERS if headers is None else headers)
+        return kept, renamed, fake
+
+    def test_refresh_updates_stale_metadata_and_follows_renames(self):
+        record = saved_record("old-owner/engine", _cached=True)
+        kept, renamed, _ = self.refresh([record], {"old-owner/engine": gql_node(101, "new-owner/engine", 900, 120)})
+        self.assertEqual(renamed, {"old-owner/engine": "new-owner/engine"})
+        repo = kept[0]
+        self.assertEqual(repo["full_name"], "new-owner/engine")
+        self.assertEqual(repo["html_url"], "https://github.com/new-owner/engine")
+        self.assertEqual(repo["id"], 101)
+        self.assertEqual((repo["stars"], repo["stargazers_count"]), (900, 900))
+        self.assertEqual((repo["forks"], repo["forks_count"]), (120, 120))
+        self.assertEqual(repo["license"], "MIT")
+        self.assertNotIn("_cached", repo)
+
+    def test_refresh_drops_missing_repos_and_keeps_failed_lookups(self):
+        paper = {"type": "paper", "full_name": "A paper", "html_url": "https://arxiv.org/abs/2401.00001"}
+        records = [saved_record("gone/repo"), saved_record("blocked/repo", _cached=True), paper]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            kept, _, _ = self.refresh(records, {"gone/repo": None, "blocked/repo": "ERROR"})
+        self.assertEqual([r["full_name"] for r in kept], ["blocked/repo", "A paper"])
+        self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
+        self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log.getvalue())
+
+    def test_refreshed_archived_repo_is_rejected(self):
+        kept, _, _ = self.refresh([saved_record("some/archived")], {"some/archived": gql_node(7, "some/archived", archived=True)})
+        self.assertTrue(ur.is_bad_repo(kept[0], {}))
+
+    def test_refresh_fails_when_every_lookup_fails(self):
+        # A token or API problem must fail the run, not quietly keep stale data (#24).
+        records = [saved_record("a/b", _cached=True), saved_record("c/d", _cached=True)]
+        fake = FakeGraphQL({}, status=502)
+        with mock.patch.object(ur.requests, "post", fake), self.assertRaises(RuntimeError):
+            ur.refresh_github_records(records, self.TOKEN_HEADERS)
+        self.assertEqual(fake.calls, 3, "the batch should be retried before giving up")
+
+    def test_refresh_fails_when_too_many_repos_come_back_not_found(self):
+        # GitHub also answers NOT_FOUND for repos the token can't see. A flood of them must fail the
+        # run instead of deleting the list, while a normal day's deletions are still dropped.
+        names = [f"owner/repo{i:03d}" for i in range(120)]
+        table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
+        with contextlib.redirect_stderr(io.StringIO()):
+            # 11 of 120 is within the limit (a tenth of the answered lookups), so those are dropped.
+            kept, _, _ = self.refresh([saved_record(name) for name in names], {**table, **dict.fromkeys(names[:11])})
+        self.assertEqual([r["full_name"] for r in kept], names[11:])
+        with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
+            self.refresh([saved_record(name) for name in names], {})  # every name comes back NOT_FOUND
+        self.assertIn("::error::GitHub reported 120 of 120 answered lookups as not found", log.getvalue())
+        # The log names the first 20, so a token problem can be told apart from real deletions.
+        self.assertEqual(log.getvalue().count("  not found: "), 20)
+        self.assertIn("  not found: owner/repo000\n", log.getvalue())
+        self.assertIn("  ... and 100 more\n", log.getvalue())
+
+    def test_refresh_fails_when_the_only_answered_batch_is_all_not_found(self):
+        # Every batch but the first fails, and the first answers NOT_FOUND for all 50 of its repos. The limit
+        # counts answered lookups, so the run still fails; a tenth of all 550 names (55) would let it through.
+        names = [f"owner/repo{i:03d}" for i in range(11 * ur.GRAPHQL_BATCH_SIZE)]
+        with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
+            self.refresh([saved_record(name) for name in names], {}, status=[200, 502])
+        self.assertIn(f"::error::GitHub reported {ur.GRAPHQL_BATCH_SIZE} of {ur.GRAPHQL_BATCH_SIZE} answered lookups",
+                      log.getvalue())
+
+    def test_refresh_keeps_saved_data_for_a_failed_batch(self):
+        # The first batch fails after its retries and the second succeeds: only the failed batch keeps
+        # its saved data, the run goes on, and the warning counts the failed lookups.
+        names = [f"owner/repo{i:02d}" for i in range(ur.GRAPHQL_BATCH_SIZE + 5)]
+        table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
+        records = [saved_record(name, _cached=True) for name in names]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            kept, _, fake = self.refresh(records, table, status=[502, 502, 502, 200])
+        self.assertEqual(fake.calls, 4)
+        self.assertEqual([r["full_name"] for r in kept if r.get("_cached")], names[:ur.GRAPHQL_BATCH_SIZE])
+        self.assertEqual([r["id"] for r in kept if not r.get("_cached")],
+                         list(range(ur.GRAPHQL_BATCH_SIZE + 1, len(names) + 1)))
+        self.assertIn(f"::warning::Metadata refresh failed for {ur.GRAPHQL_BATCH_SIZE} of {len(names)} repos",
+                      log.getvalue())
+
+    def test_refresh_keeps_saved_description_when_github_has_none(self):
+        records = [saved_record("a/blank", description="Hand-written summary"),
+                   saved_record("a/changed", description="Old description")]
+        kept, _, _ = self.refresh(records, {
+            "a/blank": gql_node(1, "a/blank", description=None),
+            "a/changed": gql_node(2, "a/changed", description="New description"),
+        })
+        self.assertEqual([r["description"] for r in kept], ["Hand-written summary", "New description"])
+
+    def test_refresh_is_skipped_without_token(self):
+        records = [saved_record("a/b")]
+        kept, renamed, fake = self.refresh(records, {}, headers={})
+        self.assertEqual(fake.calls, 0)
+        self.assertEqual((kept, renamed), (records, {}))
+
+    def test_refresh_batches_graphql_queries(self):
+        names = [f"owner/repo{i}" for i in range(ur.GRAPHQL_BATCH_SIZE + 5)]
+        table = {name: gql_node(i + 1, name) for i, name in enumerate(names)}
+        kept, _, fake = self.refresh([saved_record(name) for name in names], table)
+        self.assertEqual(fake.calls, 2)
+        self.assertTrue(all(isinstance(r["id"], int) for r in kept))
+
+    def test_dedupe_matches_renamed_repo_by_id_across_categories(self):
+        stale = saved_record("YichengYang-Ethan/oracle3", id=5, _cached=True)
+        fresh = saved_record("YichengYang-Ethan/oracle3-prediction-market-agent", id=5)
+        grouped = {
+            "Academic Resources": {stale["html_url"]: stale},
+            "Statistical Arbitrage": {fresh["html_url"]: fresh},
+        }
+        deduped = ur.dedupe_repositories(grouped)
+        self.assertEqual(deduped["Academic Resources"], {})
+        self.assertEqual(list(deduped["Statistical Arbitrage"].values()), [fresh])
+
+    def test_dedupe_matches_record_without_id_by_name(self):
+        legacy = saved_record("foo/bar", _cached=True)  # saved before ids were stored
+        fresh = saved_record("Foo/Bar", id=9)
+        grouped = {"Backtesting": {legacy["html_url"]: legacy}, "Utilities": {fresh["html_url"]: fresh}}
+        deduped = ur.dedupe_repositories(grouped)
+        self.assertEqual(sum(len(repos) for repos in deduped.values()), 1)
+        self.assertIn(fresh["html_url"], deduped["Utilities"])
+
+    def test_dedupe_prefers_public_category_and_keeps_distinct_resources(self):
+        repo = saved_record("x/y", id=3)
+        paper_a = {"type": "paper", "full_name": "Paper A", "html_url": "https://arxiv.org/abs/2401.00001"}
+        paper_b = {"type": "paper", "full_name": "Paper B", "html_url": "https://arxiv.org/abs/2401.00002"}
+        grouped = {
+            "Candidates to Review": {repo["html_url"]: repo},
+            "Backtesting": {repo["html_url"]: dict(repo)},
+            "Research Papers & Articles": {paper_a["html_url"]: paper_a, paper_b["html_url"]: paper_b},
+        }
+        deduped = ur.dedupe_repositories(grouped)
+        self.assertEqual(deduped["Candidates to Review"], {})
+        self.assertEqual(len(deduped["Backtesting"]), 1)
+        self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
+
+    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None):
+        """Run collect_repositories(skip_search=True) against temp files with all network stubbed.
+
+        `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
+        what fetch_repo_metadata returns; any other REST lookup fails the test. `candidates` is the
+        saved candidates list (data/candidates_to_review.json).
+        """
+        def fake_fetch_repo_metadata(owner, repo, _headers):
+            name = f"{owner}/{repo}".lower()
+            if name not in (rest or {}):
+                raise AssertionError(f"unexpected REST lookup: {name}")
+            return dict(rest[name])
+
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        tmp = Path(tmp_dir.name)
+        (tmp / "github_repos.json").write_text(json.dumps(data), encoding="utf-8")
+        (tmp / "candidates.json").write_text(json.dumps(candidates or []), encoding="utf-8")
+        (tmp / "curated.json").write_text(json.dumps(curated), encoding="utf-8")
+        (tmp / "seed_sources.txt").write_text("\n".join(seeds) + "\n", encoding="utf-8")
+        fake = FakeGraphQL(table or {})
+        for patcher in (
+            mock.patch.object(ur, "DATA_PATH", tmp / "github_repos.json"),
+            mock.patch.object(ur, "CANDIDATES_JSON_PATH", tmp / "candidates.json"),
+            mock.patch.object(ur, "CANDIDATES_MD_PATH", tmp / "candidates.md"),
+            mock.patch.object(ur, "CURATED_MAPPINGS_PATH", tmp / "curated.json"),
+            mock.patch.object(ur, "SEED_SOURCES_PATH", tmp / "seed_sources.txt"),
+            mock.patch.object(ur, "github_headers", lambda: dict(headers)),
+            mock.patch.object(ur.requests, "post", fake),
+            mock.patch.object(ur, "fetch_repo_metadata", fake_fetch_repo_metadata),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        return ur.collect_repositories(skip_search=True), fake
+
+    def test_collect_refreshes_and_lists_each_repo_once(self):
+        openbb_desc = "Open Data Platform for analysts, quants and AI agents."
+        interview_desc = "Quant interview questions: statistics, factor and alpha strategies"
+        data = {
+            "Data and Feeds": [
+                saved_record("OpenBB-finance/OpenBB", description=openbb_desc, stars=73000),
+                saved_record("openbq-org/OpenBB", description=openbb_desc, stars=75000),
+            ],
+            "Alpha Research": [saved_record("SoYuCry/awesome-quant-interview", description=interview_desc)],
+            "Source Lists": [saved_record("SoYuCry/awesome-quant-interview", description=interview_desc)],
+            "Brokerage & Exchange APIs (Execution Frameworks)": [saved_record("ghost/Universal-Trading-Bot")],
+        }
+        openbb_now = gql_node(42, "openbq-org/OpenBB", stars=76000, forks=7900, description=openbb_desc)
+        table = {
+            "openbb-finance/openbb": openbb_now,
+            "openbq-org/openbb": openbb_now,
+            "soyucry/awesome-quant-interview": gql_node(77, "SoYuCry/awesome-quant-interview", 930, 110, description=interview_desc),
+            "ghost/universal-trading-bot": None,
+        }
+        final, fake = self.run_collect(
+            data,
+            curated={"OpenBB-finance/OpenBB": {"category": "Data and Feeds"}},
+            seeds=["https://github.com/SoYuCry/awesome-quant-interview"],
+            headers=self.TOKEN_HEADERS,
+            table=table,
+        )
+        self.assertEqual(fake.calls, 1)
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(sorted(listed), [
+            ("Data and Feeds", "openbq-org/OpenBB"),
+            ("Source Lists", "SoYuCry/awesome-quant-interview"),
+        ])
+        openbb = final["Data and Feeds"][0]
+        self.assertEqual((openbb["stargazers_count"], openbb["forks_count"], openbb["id"]), (76000, 7900, 42))
+
+        ur.save_data(final)
+        saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(saved["Data and Feeds"][0]["id"], 42)
+        self.assertEqual(saved["Data and Feeds"][0]["forks"], 7900)
+
+    def test_seed_lists_stay_in_source_lists_without_token(self):
+        data = {
+            "Alpha Research": [saved_record("SoYuCry/awesome-quant-interview",
+                                            description="Quant interview questions: factor and alpha strategies")],
+            "Source Lists": [saved_record("sia-zhang/awesome-quant", stars=10, stargazers_count=10,
+                                          description="a list of deep learning model on financial data")],
+        }
+        final, fake = self.run_collect(
+            data,
+            curated={},
+            seeds=["https://github.com/SoYuCry/awesome-quant-interview", "https://github.com/sia-zhang/awesome-quant"],
+            headers={},
+        )
+        self.assertEqual(fake.calls, 0)
+        self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]),
+                         ["SoYuCry/awesome-quant-interview", "sia-zhang/awesome-quant"])
+        self.assertEqual(final["Alpha Research"], [])
+
+    def test_collect_lists_repo_saved_under_two_names_once_without_token(self):
+        # Nothing is refreshed without a token, so only the dedupe pass can tell these are one repo.
+        data = {
+            "Academic Resources": [saved_record("YichengYang-Ethan/oracle3", id=5)],
+            "Statistical Arbitrage": [saved_record("YichengYang-Ethan/oracle3-prediction-market-agent", id=5)],
+        }
+        final, fake = self.run_collect(data, curated={}, seeds=[], headers={})
+        self.assertEqual(fake.calls, 0)
+        self.assertEqual([r["id"] for repos in final.values() for r in repos], [5])
+
+    def test_collect_loads_and_refreshes_saved_candidates(self):
+        # The candidates file is a plain list, and candidates saved before ids and types were stored have neither.
+        desc = "Systematic Trading in python"  # a real candidate's description: relevant, but no category keyword
+        self.assertEqual(ur.classify_repo({"full_name": "cand/tool", "description": desc}, {}), "Candidates to Review")
+        candidate = saved_record("cand/tool", description=desc)
+        del candidate["type"]
+        final, fake = self.run_collect({}, curated={}, seeds=[], headers=self.TOKEN_HEADERS,
+                                       table={"cand/tool": gql_node(55, "cand/tool", description=desc)},
+                                       candidates=[candidate])
+        self.assertEqual(fake.calls, 1)
+        listed = [(cat, r["full_name"], r["id"], r["type"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Candidates to Review", "cand/tool", 55, "github")])
+
+    def test_curated_category_survives_rename_across_runs(self):
+        self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),
+                         "Statistical Arbitrage")
+        node = gql_node(1, "new-owner/arbkit", stars=500, forks=50, description=self.ARB_DESC)
+        table = {"old-owner/arbkit": node, "new-owner/arbkit": node}
+        data = {"Risk Modeling": [saved_record("old-owner/arbkit", description=self.ARB_DESC)]}
+
+        first, _ = self.run_collect(data, self.CURATED_UNDER_OLD_NAME, [], self.TOKEN_HEADERS, table)
+        ur.save_data(first)
+        # Run 2 loads what run 1 saved, which already has the new name.
+        second, _ = self.run_collect(json.loads(ur.DATA_PATH.read_text(encoding="utf-8")),
+                                     self.CURATED_UNDER_OLD_NAME, [], self.TOKEN_HEADERS, table)
+        for final in (first, second):
+            listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+            self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
+
+    def test_curated_rename_without_token_resolved_by_curated_pass(self):
+        # No token, so the saved entry (already under the new name) is not refreshed and lands in
+        # Statistical Arbitrage by keywords. The curated pass fetches the old curated name over REST.
+        # That fresh copy has too few stars for the generic checks, so it needs the curated pin
+        # carried over to the new name, and dedupe must keep it over the stale saved copy.
+        self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),
+                         "Statistical Arbitrage")
+        rest_meta = ur.graphql_repo_to_record(gql_node(1, "new-owner/arbkit", stars=15, forks=2, description=self.ARB_DESC))
+        self.assertTrue(ur.is_bad_repo(rest_meta, {}))
+        final, fake = self.run_collect(
+            {"Statistical Arbitrage": [saved_record("new-owner/arbkit", id=1, description=self.ARB_DESC)]},
+            curated=self.CURATED_UNDER_OLD_NAME,
+            seeds=[],
+            headers={},
+            rest={"old-owner/arbkit": rest_meta},
+        )
+        self.assertEqual(fake.calls, 0)
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
 
 
 if __name__ == "__main__":

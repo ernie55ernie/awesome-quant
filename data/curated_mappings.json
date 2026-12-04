@@ -99,6 +99,10 @@
     "category": "Backtesting",
     "notes": "Flexible backtesting framework for Python"
   },
+  "polakowo/vectorbt": {
+    "category": "Backtesting",
+    "notes": "Vectorized backtesting and research engine for Python (description no longer names a category keyword)"
+  },
   "roq-trading/roq-api": {
     "category": "Execution and HFT",
     "notes": "Ultra low-latency C++ trading engine API"
@@ -174,6 +178,10 @@
   "freqtrade/freqtrade": {
     "category": "Crypto Quant",
     "notes": "Open-source crypto algorithmic trading bot"
+  },
+  "jesse-ai/jesse": {
+    "category": "Crypto Quant",
+    "notes": "Python crypto trading framework for research, backtesting and live trading (description no longer names a category keyword)"
   },
   "brndnmtthws/thetagang": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
