@@ -951,7 +951,7 @@ def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
             patterns.append(r"\b" + re.escape(keyword[:-1]) + r"\w*")
         else:
             patterns.append(r"\b" + re.escape(keyword) + r"s?\b")
-    # ASCII mode, so that \b treats Chinese characters as word breaks rather than letters
+    # ASCII mode: only ASCII letters and digits make words, so Chinese characters and accented letters break them
     return re.compile("|".join(patterns), re.ASCII)
 
 
