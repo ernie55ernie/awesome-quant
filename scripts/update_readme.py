@@ -938,8 +938,9 @@ def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
     """Compile keywords into one regex that matches any of them as whole words (#26).
 
     A keyword also matches its plural with s. A trailing * matches the rest of a word, so "optimi*"
-    matches optimize and optimisation. Keywords in Chinese match anywhere in the text, because
-    Chinese doesn't put spaces between words.
+    matches optimize and optimisation. Chinese doesn't put spaces between words, so keywords in Chinese
+    match anywhere in the text, and English keywords match next to Chinese characters: "llm" matches
+    基于LLM的量化交易.
     """
     patterns = []
     for keyword in keywords:
@@ -950,7 +951,8 @@ def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
             patterns.append(r"\b" + re.escape(keyword[:-1]) + r"\w*")
         else:
             patterns.append(r"\b" + re.escape(keyword) + r"s?\b")
-    return re.compile("|".join(patterns))
+    # ASCII mode, so that \b treats Chinese characters as word breaks rather than letters
+    return re.compile("|".join(patterns), re.ASCII)
 
 
 def mentions(text: str, *keywords: str) -> bool:

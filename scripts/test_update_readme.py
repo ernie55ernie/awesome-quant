@@ -22,8 +22,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 14. A saved data file or the curated mappings that exist but can't be read, or have the wrong shape,
     stop the run before anything is written; missing files still load as empty, for a first run (#47).
 15. Keyword rules and negative keywords match whole words in the repo name and description, not the
-    owner's name, with hyphens and underscores read as spaces; specific rules come before general
-    ones, and curated repos aren't rejected by negative keywords (#26).
+    owner's name, with hyphens and underscores read as spaces and Chinese characters as word breaks;
+    specific rules come before general ones, and curated repos aren't rejected by negative keywords (#26).
 """
 
 import contextlib
@@ -477,6 +477,7 @@ class TestKeywordRules(unittest.TestCase):
             ("stock_market_reinforcement_learning", "reinforcement learning", True),  # and underscores
             ("parses 10-K filings", "10-k", True),
             ("基于强化学习的股票交易", "强化学习", True),  # Chinese matches inside a run of characters
+            ("基于LLM的量化交易", "llm", True),  # English matches next to Chinese characters
         ]
         for text, keyword, matches in cases:
             with self.subTest(text=text, keyword=keyword):
@@ -493,6 +494,8 @@ class TestKeywordRules(unittest.TestCase):
         self.assertFalse(ur.is_bad_repo(repo("quant-dev/pumpkin-futures", "Seasonal spreads in pumpkin futures"), {}))
         self.assertFalse(ur.is_bad_repo(repo("casino-labs/heston-pricer", "Option pricing with the Heston model"), {}))
         self.assertTrue(ur.is_bad_repo(repo("quant-dev/signal-bot", "Binary-options signals for Telegram"), {}))
+        # "Binance pump trading signals": an English keyword next to Chinese characters
+        self.assertTrue(ur.is_bad_repo(repo("quant-dev/signals", "币安pump交易信号"), {}))
         detector = repo("quant-dev/pump-detector", "Detects pump-and-dump schemes in crypto markets")
         self.assertTrue(ur.is_bad_repo(detector, {}))
         self.assertFalse(ur.is_bad_repo(detector, {"quant-dev/pump-detector": "Crypto Quant"}))
