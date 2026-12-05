@@ -25,6 +25,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     owner's name, with hyphens and underscores read as spaces and Chinese characters as word breaks;
     every rule files a repo, specific rules come before general ones, and curated repos aren't
     rejected by negative keywords (#26).
+16. Every curated repo names a known section, and each repo is curated once (#27).
 """
 
 import contextlib
@@ -72,6 +73,17 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertEqual(self.cat_map.get("quantopian/zipline"), "Backtesting")
         self.assertEqual(self.cat_map.get("nkaz001/hftbacktest"), "Execution and HFT")
         self.assertEqual(self.cat_map.get("pyportfolio/pyportfolioopt"), "Portfolio Optimization")
+
+    def test_curated_categories_are_known_sections(self):
+        """Every curated repo names a known section: a misspelt one would add a README section of its own (#27)."""
+        unknown = {name: category for name, category in self.cat_map.items() if category not in ur.CATEGORIES}
+        self.assertEqual(unknown, {})
+
+    def test_each_repo_is_curated_once(self):
+        """Each repo is curated once: names are compared in lower case, and a second entry would silently win (#27)."""
+        pairs = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"), object_pairs_hook=list)
+        names = [name.strip().lower() for name, _ in pairs]
+        self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
 
     def test_blacklist_filter(self):
         """Verify that general-purpose software and ML libraries are rejected."""
