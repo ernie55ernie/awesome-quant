@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import html
 import json
 import os
@@ -917,6 +918,62 @@ QUANT_REGEX = re.compile(
 )
 
 
+def keyword_text(value: str) -> str:
+    """Lowercase text with hyphens and underscores read as spaces, so "time-series" and
+    "reinforcement_learning" match the keywords "time series" and "reinforcement learning" (#26)."""
+    return clean_text(re.sub(r"[-_]", " ", value)).lower()
+
+
+def repo_keyword_text(repo: dict[str, Any]) -> str:
+    """What the keyword rules read: the repo's name without its owner, then its description (#26).
+
+    An owner's name says nothing about the repo: grahammccain isn't about AMMs.
+    """
+    name = (repo.get("full_name") or "").rsplit("/", 1)[-1]
+    return keyword_text(f"{name} {repo.get('description') or ''}")
+
+
+@functools.cache
+def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
+    """Compile keywords into one regex that matches any of them as whole words (#26).
+
+    A keyword also matches its plural with s. A trailing * matches the rest of a word, so "optimi*"
+    matches optimize and optimisation. Keywords in Chinese match anywhere in the text, because
+    Chinese doesn't put spaces between words.
+    """
+    patterns = []
+    for keyword in keywords:
+        keyword = keyword_text(keyword)
+        if not keyword.isascii():
+            patterns.append(re.escape(keyword))
+        elif keyword.endswith("*"):
+            patterns.append(r"\b" + re.escape(keyword[:-1]) + r"\w*")
+        else:
+            patterns.append(r"\b" + re.escape(keyword) + r"s?\b")
+    return re.compile("|".join(patterns))
+
+
+def mentions(text: str, *keywords: str) -> bool:
+    """True if text from repo_keyword_text() contains any of the keywords, as keyword_regex() matches them."""
+    return keyword_regex(keywords).search(text) is not None
+
+
+ASSET_CLASSES = (
+    ("stock", "equity", "equities"),
+    ("forex", "fx", "foreign exchange"),
+    ("crypto*", "bitcoin"),
+    ("commodit*",),
+    ("futures",),
+    ("bond", "fixed income"),
+    ("etf",),
+)
+
+
+def lists_asset_classes(text: str) -> bool:
+    """True if text from repo_keyword_text() names three or more asset classes, as a multi-asset data API does."""
+    return sum(mentions(text, *names) for names in ASSET_CLASSES) >= 3
+
+
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
     if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "ssrn", "scholar"):
@@ -962,17 +1019,14 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     ):
         return False
 
-    name = clean_text(repo.get("full_name")).lower()
-    desc = clean_text(repo.get("description")).lower()
-    text = f"{name} {desc}"
-
-    if any(keyword in text for keyword in NEGATIVE_KEYWORDS):
-        return True
-
-    # Curated ground truth overrides bypass generic star / push thresholds
+    # Curated ground truth overrides the negative keywords and the star / push thresholds
     if curated and full_name in curated:
         return False
 
+    if mentions(repo_keyword_text(repo), *NEGATIVE_KEYWORDS):
+        return True
+
+    desc = clean_text(repo.get("description"))
     if len(desc) > 1000:
         return True
     if repo.get("archived") or repo.get("fork"):
@@ -1002,81 +1056,116 @@ def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return "AI Models & Datasets"
 
-    name = clean_text(repo.get("full_name")).lower()
-    desc = clean_text(repo.get("description")).lower()
-    text = f"{name} {desc}"
+    # The first rule that matches wins, so specific rules come before general ones (#26).
+    text = repo_keyword_text(repo)
 
-    if "framework" in text and ("research" in text or "quant" in text):
+    if mentions(text, "framework") and mentions(text, "research", "quant*"):
         return "Research Frameworks"
-    if "backtest" in text:
+    if mentions(text, "backtest*"):
         return "Backtesting"
-    if "simulation" in text and ("market" in text or "trading" in text or "exchange" in text or "synthetic" in text) or "synthetic data" in text:
+    if mentions(text, "synthetic data") or (
+        mentions(text, "simulation") and mentions(text, "market", "trading", "exchange", "synthetic")
+    ):
         return "Simulation & Synthetic Data"
-    if "performance attribution" in text or "portfolio analytics" in text or "portfolio performance" in text or "performance analytics" in text or "tearsheet" in text or "quantstats" in text or "pyfolio" in text:
+    if mentions(text, "performance attribution", "portfolio analytics", "portfolio performance",
+                "performance analytics", "tearsheet", "quantstats", "pyfolio"):
         return "Performance Analytics & Attribution"
-    if "smart beta" in text or "factor investing" in text or "factor model" in text or "factor portfolio" in text:
+    if mentions(text, "smart beta", "factor investing", "factor model", "factor portfolio"):
         return "Factor Investing & Smart Beta"
-    if "factor" in text or "alpha" in text:
+    if mentions(text, "factor", "alpha"):
         return "Alpha Research"
-    if "statistical arbitrage" in text or "pairs trading" in text or "pair trading" in text or "stat arb" in text or ("arbitrage" in text and ("trading" in text or "crypto" in text)):
+    if mentions(text, "statistical arbitrage", "pairs trading", "pair trading", "stat arb") or (
+        mentions(text, "arbitrage") and mentions(text, "trading", "crypto*")
+    ):
         return "Statistical Arbitrage"
-    if (("event-driven" in text or "event driven" in text) and "trading" in text) or "corporate action" in text or ("earnings" in text and "trading" in text):
+    if mentions(text, "corporate action") or (
+        mentions(text, "event driven", "earnings") and mentions(text, "trading")
+    ):
         return "Event-Driven Trading"
-    if "market making" in text or "liquidity provision" in text or "avellaneda-stoikov" in text or "avellaneda stoikov" in text or "market maker" in text:
+    if mentions(text, "market making", "market maker", "liquidity provision", "avellaneda stoikov"):
         return "Market Making & Liquidity Provision"
-    if "econometric" in text or "time series" in text or "cointegration" in text or "causal inference" in text or "计量经济" in text or ("forecasting" in text and ("statistical" in text or "probabilistic" in text or "hierarchical" in text)):
-        return "Time Series Analysis & Econometrics"
-    if "fixed income" in text or "bond pricing" in text or "yield curve" in text or "interest rate" in text or "credit risk" in text:
-        return "Fixed Income & Credit Models"
-    if "foreign exchange" in text or "fx trading" in text or "commodit" in text:
-        return "Foreign Exchange (FX) & Commodities"
-    if "portfolio" in text and ("optimiz" in text or "allocation" in text or "parity" in text):
-        return "Portfolio Optimization"
-    if "candlestick" in text or "financial visualization" in text or "trading dashboard" in text or "mplfinance" in text or ("plotter" in text and "options" in text) or ("visualization" in text and "financial" in text):
-        return "Financial Visualization & Dashboards"
-    if "risk" in text and ("model" in text or "manag" in text or "value at" in text):
-        return "Risk Modeling"
-    if "option" in text and ("pricing" in text or "greeks" in text or "volatility" in text or "black scholes" in text or "heston" in text):
-        return "Derivatives & Options Pricing"
-    if "microstructure" in text or "order book" in text or "imbalance" in text:
-        return "Market Microstructure"
-    if "transaction cost analysis" in text or "market impact" in text or "slippage model" in text or " tca" in text:
-        return "Transaction Cost Analysis (TCA) & Market Impact"
-    if "fpga" in text or ("gpu" in text and ("acceleration" in text or "cuda" in text or "trading" in text)):
-        return "Hardware Acceleration (FPGA & GPU)"
-    if "broker" in text and "api" in text or "interactive brokers" in text or "ibkr" in text or "alpaca" in text or "ccxt" in text:
-        return "Brokerage & Exchange APIs (Execution Frameworks)"
-    if "hft" in text or "high frequency" in text or "high-frequency" in text or "execution" in text:
-        return "Execution and HFT"
-    if "reinforcement learning" in text or "强化学习" in text or "finrl" in text or ("drl" in text and "trading" in text):
-        return "Reinforcement Learning for Trading"
-    if "llm" in text or "gpt" in text or "large language" in text or any(k in text for k in ("ai agent", "llm agent", "agentic", "multi-agent", "financial agent", "trading agent")):
-        return "LLM / AI Agents for Finance"
-    if ("nlp" in text or "sentiment" in text) and ("finance" in text or "financial" in text or "sec" in text or "edgar" in text or "10-k" in text):
-        return "Financial NLP (Traditional)"
-    if "deep learning" in text or "machine learning" in text:
-        return "Machine Learning for Trading"
-    if "mev" in text or "maximal extractable value" in text or "amm" in text or "automated market maker" in text or "impermanent loss" in text:
-        return "DeFi & MEV"
-    if "crypto" in text or "bitcoin" in text or "defi" in text or "binance" in text or "kucoin" in text or "huobi" in text:
-        return "Crypto Quant"
-    if "time series database" in text or "timeseries database" in text or "tick database" in text or "kdb" in text or "questdb" in text:
+    # Before time series analysis, which would otherwise take every time-series database
+    if mentions(text, "time series database", "timeseries database", "tick database", "kdb", "questdb") or (
+        mentions(text, "database", "datastore")
+        and mentions(text, "time series", "tick data", "orderbook", "order book")
+    ):
         return "Time-Series Databases & Data Infrastructure"
-    if "alternative data" in text or "scraper" in text and ("finance" in text or "financial" in text or "trading" in text):
-        return "Alternative Data & Web Scraping"
-    if "feature store" in text or "mlops" in text and ("finance" in text or "trading" in text):
-        return "MLOps & Data Pipelines for Finance"
-    if ("data" in text and ("api" in text or "feed" in text or "market" in text)) or "tradingview" in text or "金融資料" in text or "行情" in text:
+    if mentions(text, "econometric*", "time series", "cointegration", "causal inference", "计量经济") or (
+        mentions(text, "forecasting") and mentions(text, "statistical", "probabilistic", "hierarchical")
+    ):
+        return "Time Series Analysis & Econometrics"
+    if mentions(text, "fixed income", "bond pricing", "yield curve", "interest rate", "credit risk"):
+        return "Fixed Income & Credit Models"
+    # Before FX & Commodities, which would otherwise take market data sources that cover commodities among others
+    if mentions(text, "market data") and lists_asset_classes(text):
         return "Data and Feeds"
-    if "quantum finance" in text or "quantum computing" in text and ("finance" in text or "trading" in text):
+    if mentions(text, "foreign exchange", "fx trading", "commodit*"):
+        return "Foreign Exchange (FX) & Commodities"
+    if mentions(text, "portfolio") and mentions(text, "optimi*", "allocation", "parity"):
+        return "Portfolio Optimization"
+    # Candlestick charts, but not candlestick patterns, which are technical analysis (see Utilities)
+    if (
+        mentions(text, "financial visualization", "trading dashboard", "mplfinance")
+        or (mentions(text, "candlestick") and mentions(text, "chart*", "plot*"))
+        or (mentions(text, "visualization") and mentions(text, "financial"))
+        or (mentions(text, "plotter") and mentions(text, "option"))
+    ):
+        return "Financial Visualization & Dashboards"
+    # Before risk modeling, so an FPGA trading system with risk checks is filed here
+    if mentions(text, "fpga") or (mentions(text, "gpu") and mentions(text, "accelerat*", "cuda")):
+        return "Hardware Acceleration (FPGA & GPU)"
+    if mentions(text, "risk") and mentions(text, "model*", "manag*", "value at risk"):
+        return "Risk Modeling"
+    if mentions(text, "option") and mentions(text, "pricing", "greeks", "volatility", "black scholes", "heston"):
+        return "Derivatives & Options Pricing"
+    if mentions(text, "microstructure", "order book", "imbalance"):
+        return "Market Microstructure"
+    if mentions(text, "transaction cost analysis", "market impact", "slippage model*", "tca"):
+        return "Transaction Cost Analysis (TCA) & Market Impact"
+    if mentions(text, "interactive brokers", "ibkr", "alpaca", "ccxt") or (
+        mentions(text, "broker*") and mentions(text, "api")
+    ):
+        return "Brokerage & Exchange APIs (Execution Frameworks)"
+    if mentions(text, "hft", "high frequency", "execution"):
+        return "Execution and HFT"
+    if mentions(text, "reinforcement learning", "q learning", "强化学习", "finrl") or (
+        mentions(text, "drl") and mentions(text, "trading")
+    ):
+        return "Reinforcement Learning for Trading"
+    if mentions(text, "llm", "gpt", "large language", "ai agent", "llm agent", "agentic", "multi agent",
+                "financial agent", "trading agent"):
+        return "LLM / AI Agents for Finance"
+    if mentions(text, "nlp", "sentiment") and mentions(text, "finance", "financial", "sec", "edgar", "10-k"):
+        return "Financial NLP (Traditional)"
+    if mentions(text, "deep learning", "machine learning"):
+        return "Machine Learning for Trading"
+    if mentions(text, "mev", "maximal extractable value", "amm", "automated market maker", "impermanent loss"):
+        return "DeFi & MEV"
+    if mentions(text, "crypto*", "bitcoin", "defi", "binance", "kucoin", "huobi"):
+        return "Crypto Quant"
+    if mentions(text, "alternative data") or (
+        mentions(text, "scraper") and mentions(text, "finance", "financial", "trading")
+    ):
+        return "Alternative Data & Web Scraping"
+    if mentions(text, "feature store") or (mentions(text, "mlops") and mentions(text, "finance", "trading")):
+        return "MLOps & Data Pipelines for Finance"
+    if mentions(text, "tradingview", "金融資料", "行情") or (
+        mentions(text, "data", "dataset") and mentions(text, "api", "feed", "market")
+    ):
+        return "Data and Feeds"
+    if mentions(text, "quantum finance") or (
+        mentions(text, "quantum computing") and mentions(text, "finance", "trading")
+    ):
         return "Quantum Finance"
-    if "course" in text or "book" in text or "paper" in text or "academic" in text:
+    # Notebooks too: many go with a book or a course
+    if mentions(text, "course", "book", "cookbook", "handbook", "notebook", "paper", "academic"):
         return "Academic Resources"
-    if "interview" in text or "learn" in text or "tutorial" in text:
+    if mentions(text, "interview", "learn", "tutorial"):
         return "Interview / Learning"
-    if "awesome-" in name or "curated list" in text or "awesome list" in text:
+    repo_name = keyword_text(full_name.rsplit("/", 1)[-1])
+    if mentions(repo_name, "awesome") or mentions(text, "curated list", "awesome list"):
         return "Source Lists"
-    if "indicator" in text or "technical analysis" in text or "library" in text or "util" in text:
+    if mentions(text, "indicator", "technical analysis", "library", "util", "utility", "utilities"):
         return "Utilities"
 
     return "Candidates to Review"

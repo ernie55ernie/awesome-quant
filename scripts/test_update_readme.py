@@ -21,6 +21,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     on any other error, including a 403 that isn't a rate limit (#29).
 14. A saved data file or the curated mappings that exist but can't be read, or have the wrong shape,
     stop the run before anything is written; missing files still load as empty, for a first run (#47).
+15. Keyword rules and negative keywords match whole words in the repo name and description, not the
+    owner's name, with hyphens and underscores read as spaces; specific rules come before general
+    ones, and curated repos aren't rejected by negative keywords (#26).
 """
 
 import contextlib
@@ -305,6 +308,194 @@ class TestUpdateReadme(unittest.TestCase):
             ur.CANDIDATES_JSON_PATH = original_json_path
             ur.CANDIDATES_MD_PATH = original_md_path
             ur.DATA_PATH = original_data_path
+
+
+class TestKeywordRules(unittest.TestCase):
+    """Keyword rules read whole words in the repo name and description, not the owner (#26)."""
+
+    # Repos from #26 that the substring rules misfiled, with their real descriptions.
+    ISSUE_EXAMPLES = [
+        # DeFi & MEV, through "amm" inside OpenGamma, programming, Gamma and the owners' names
+        ("tradingtechnologies/Strata", "Open source analytics and market risk library from OpenGamma", "Utilities"),
+        ("NVIDIA/accelerated-quant-finance",
+         "Quantitative finance example applications on GPUs using portable programming models.",
+         "Hardware Acceleration (FPGA & GPU)"),
+        ("livetennisapi/polymarket-tennis",
+         "Polymarket tennis trading toolkit (Python, MIT, observe-only). Discover tennis markets on the Gamma API "
+         "and match them to live tennis matches. Watch market price against live score, server and break point. "
+         "The data layer for a Polymarket or Kalshi tennis trading bot.",
+         "Data and Feeds"),
+        ("grahammccain/chart-library-mcp",
+         "MCP server for Chart Library — visual chart pattern search engine. Find similar historical stock charts "
+         "and see what happened next.",
+         "Utilities"),
+        ("0xramm/Indian-Stock-Market-API",
+         "Free REST API for NSE and BSE Indian stock market data. Real-time stock prices, company info, and market "
+         "data via Yahoo Finance. Perfect for n8n, Zapier, trading bots, and automation. No API key required. "
+         "Python Flask. MIT License.",
+         "Data and Feeds"),
+        # Alpha Research, through "alpha" in owners' and repos' names
+        ("alphanome-ai/sec-parser",
+         "Parse SEC EDGAR HTML documents into a tree of elements that correspond to the visual (semantic) structure "
+         "of the document.",
+         "Candidates to Review"),
+        ("alpha-miner/Finance-Python",
+         "python tools for Finance with the functionality of indicator calculation, business day calculation and so on.",
+         "Utilities"),
+        ("AlphaSmartDog/DeepLearningNotes", "机器学习和量化分析学习进行中", "Candidates to Review"),
+        ("makeev/alphai-tui",
+         "Open-source, Bloomberg-style stock dashboard for the terminal: live quotes and candlestick charts next to "
+         "AI-scored news, SEC Form 4 insider filings and earnings reads from AlphAI. One Rust binary on ratatui.",
+         "Financial Visualization & Dashboards"),
+        # Interview / Learning, through "learn" inside Q-Learning and reinforcement_learning
+        ("pskrunner14/trading-bot", "Stock Trading Bot using Deep Q-Learning", "Reinforcement Learning for Trading"),
+        ("kh-kim/stock_market_reinforcement_learning",
+         "This project provides a stock market environment using OpenGym with Deep Q-learning and Policy Gradient.",
+         "Reinforcement Learning for Trading"),
+        ("hackthemarket/gym-trading", "Environment for reinforcement-learning algorithmic trading models",
+         "Reinforcement Learning for Trading"),
+        # Academic Resources, through "book" inside orderbook and sportsbook
+        ("0b01/tectonicdb", "Database for L2 orderbook", "Time-Series Databases & Data Infrastructure"),
+        ("kachence/polymm",
+         "A Polymarket sports market-making / arbitrage bot in Python - de-vig sportsbook odds, quote, hedge. "
+         "The retired code behind a public $5k wallet.",
+         "Market Making & Liquidity Provision"),
+        # Rule order: time-series databases came after time series analysis
+        ("OpenTSDB/opentsdb", "A scalable, distributed Time Series Database.",
+         "Time-Series Databases & Data Infrastructure"),
+        ("kairosdb/kairosdb", "Fast scalable time series database", "Time-Series Databases & Data Infrastructure"),
+        ("man-group/arctic", "High performance datastore for time series and tick data",
+         "Time-Series Databases & Data Infrastructure"),
+        ("timescale/timescaledb",
+         "A time-series database for high-performance real-time analytics packaged as a Postgres extension",
+         "Time-Series Databases & Data Infrastructure"),
+        # FPGA came after risk
+        ("muditbhargava66/High-Frequency-Trading-FPGA-System",
+         "The High-Frequency Trading FPGA System is an ultra-low latency platform for electronic trading on FPGAs. "
+         "It features a TCP/IP stack, order matching engine, custom IP core, and risk management module for "
+         "accelerated and reliable trade execution.",
+         "Hardware Acceleration (FPGA & GPU)"),
+        # Market data sources that list commodities among several asset classes went to FX & Commodities
+        ("TickDB/tickdb-unified-realtime-marketdata-api",
+         "TickDB: AI-native real time stock API and market data API for US/HK/CN stocks, forex, futures, crypto, "
+         "indices and commodities. Skill, CLI, MCP, REST API and WebSocket. AI 原生实时股票 API 与金融行情数据 API，"
+         "覆盖美股、港股、A股、外汇、期货、指数、大宗商品、加密货币。",
+         "Data and Feeds"),
+        ("londonstrategicedge/lse-data",
+         "Live and historical market data for: Stocks, FX, crypto, commodities, indices and ETFs over WebSocket "
+         "and REST.",
+         "Data and Feeds"),
+        # Candlestick patterns went to visualization before indicators could reach Utilities
+        ("TA-Lib/ta-lib",
+         "Technical analysis library: indicators and candlestick patterns, batch and streaming, native in C, Rust, "
+         "Java, C#... and more",
+         "Utilities"),
+    ]
+
+    # Repos the whole-word rules must still file where the substring rules did.
+    UNCHANGED = [
+        ("fasiondog/hikyuu",
+         "An open-source, high-performance quantitative trading framework in C++/Python focused on strategy analysis "
+         "and backtesting Trading model R&D · Ultra-fast engine · Efficient backtesting",
+         "Research Frameworks"),
+        ("bbcho/risktools-dev", "Risk tools for commodities trading and finance", "Foreign Exchange (FX) & Commodities"),
+        ("Elenchev/order-book-heatmap",
+         "OrderBook Heatmap visualizes the limit order book, compares resting limit orders and shows a time & sales "
+         "log with live market data streamed directly from the Binance WS API. This was a short exploratory "
+         "project. Keep in mind that a lot of work is needed for this to work in all market conditions.",
+         "Market Microstructure"),
+        ("andredumas/techan.js",
+         "A visual, technical analysis and charting (Candlestick, OHLC, indicators) library built on D3.",
+         "Financial Visualization & Dashboards"),
+        ("cvxgrp/cvxportfolio", "Portfolio optimization and back-testing.", "Portfolio Optimization"),
+        ("yhilpisch/py4fi2nd",
+         "Jupyter Notebooks and code for Python for Finance (2nd ed., O'Reilly) by Yves Hilpisch.",
+         "Academic Resources"),
+        ("PacktPublishing/Python-for-Finance-Cookbook", "Python for Finance Cookbook, published by Packt",
+         "Academic Resources"),
+        ("financial-datasets/mcp-server",
+         "An MCP server for interacting with the Financial Datasets stock market API.", "Data and Feeds"),
+    ]
+
+    def assert_classified(self, cases):
+        for full_name, description, category in cases:
+            with self.subTest(repo=full_name):
+                repo = {"full_name": full_name, "description": description}
+                self.assertEqual(ur.classify_repo(repo, {}), category)
+
+    def test_examples_from_the_issue(self):
+        self.assert_classified(self.ISSUE_EXAMPLES)
+
+    def test_repos_filed_correctly_before_stay_put(self):
+        self.assert_classified(self.UNCHANGED)
+
+    def test_other_repos_the_rules_now_file_correctly(self):
+        self.assert_classified([
+            # Hyphens in the name: pairs-trading
+            ("marketneutral/pairs-trading-with-ML", "", "Statistical Arbitrage"),
+            # A model trained on a GPU isn't hardware acceleration
+            ("stefanoviana/deepalpha",
+             "AI crypto trading bot with deep neural network (84.9% accuracy, 25 coins). BiLSTM + Attention trained on "
+             "GPU. Bybit, Binance, OKX, Gate.io. Free cloud or self-hosted.",
+             "Crypto Quant"),
+            # Not "alpha" in AIAlpha, and supervised learning isn't a lesson
+            ("VivekPa/AIAlpha", "Use unsupervised and supervised learning to predict stocks", "Candidates to Review"),
+            # Not "alpha" in AlphaQuanter: "Agentic Reinforcement Learning" decides
+            ("horizon-llm/AlphaQuanter",
+             "[ACL2026] AlphaQuanter: An End-to-End Tool-Orchestrated Agentic Reinforcement Learning Framework for "
+             "Stock Trading.",
+             "Reinforcement Learning for Trading"),
+        ])
+
+    def test_market_data_for_three_asset_classes_is_a_data_feed(self):
+        self.assert_classified([
+            ("dev/multi-asset-feed", "Real-time market data for stocks, futures and commodities", "Data and Feeds"),
+            ("dev/commodity-feed", "Market data for commodities and futures", "Foreign Exchange (FX) & Commodities"),
+        ])
+
+    def test_lists_are_found_by_the_repo_name(self):
+        self.assert_classified([
+            ("someone/awesome-quant-tools", "Tools for quants", "Source Lists"),
+            ("awesome-dev/trade-notes", "Notes on trading", "Candidates to Review"),  # not by the owner's name
+            ("dev/trade-bot", "An awesome trading bot", "Candidates to Review"),  # nor by the description
+        ])
+
+    def test_keywords_match_whole_words(self):
+        cases = [
+            # (text, keyword, whether it matches)
+            ("analytics library from OpenGamma", "amm", False),
+            ("portable programming models", "amm", False),
+            ("an AMM simulator", "amm", True),
+            ("routing across AMMs", "amm", True),  # plural
+            ("Stock Trading Bot using Deep Q-Learning", "learn", False),
+            ("learn quantitative finance", "learn", True),
+            ("Database for L2 orderbook", "book", False),
+            ("code for the book", "book", True),
+            ("portfolio optimisation", "optimi*", True),  # * matches the rest of a word
+            ("a suboptimal portfolio", "optimi*", False),
+            ("A time-series database", "time series database", True),  # hyphens read as spaces
+            ("stock_market_reinforcement_learning", "reinforcement learning", True),  # and underscores
+            ("parses 10-K filings", "10-k", True),
+            ("基于强化学习的股票交易", "强化学习", True),  # Chinese matches inside a run of characters
+        ]
+        for text, keyword, matches in cases:
+            with self.subTest(text=text, keyword=keyword):
+                self.assertEqual(ur.mentions(ur.keyword_text(text), keyword), matches)
+
+    def test_the_owner_is_not_read(self):
+        repo = {"full_name": "grahammccain/chart-library-mcp", "description": "MCP server for Chart Library"}
+        self.assertEqual(ur.repo_keyword_text(repo), "chart library mcp mcp server for chart library")
+
+    def test_negative_keywords_match_whole_words_and_yield_to_curated_repos(self):
+        def repo(full_name, description):
+            return {"full_name": full_name, "description": description, "stars": 100}
+
+        self.assertFalse(ur.is_bad_repo(repo("quant-dev/pumpkin-futures", "Seasonal spreads in pumpkin futures"), {}))
+        self.assertFalse(ur.is_bad_repo(repo("casino-labs/heston-pricer", "Option pricing with the Heston model"), {}))
+        self.assertTrue(ur.is_bad_repo(repo("quant-dev/signal-bot", "Binary-options signals for Telegram"), {}))
+        detector = repo("quant-dev/pump-detector", "Detects pump-and-dump schemes in crypto markets")
+        self.assertTrue(ur.is_bad_repo(detector, {}))
+        self.assertFalse(ur.is_bad_repo(detector, {"quant-dev/pump-detector": "Crypto Quant"}))
 
 
 # A push date that stays within MAX_DAYS_SINCE_PUSH whenever the tests run.
