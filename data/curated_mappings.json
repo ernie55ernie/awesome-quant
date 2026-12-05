@@ -137,10 +137,6 @@
   },
   "openbq-org/OpenBB": {
     "category": "Data and Feeds",
-    "notes": "Open-source investment research platform"
-  },
-  "OpenBB-finance/OpenBB": {
-    "category": "Data and Feeds",
     "notes": "Open Data Platform for analysts, quants, and AI agents"
   },
   "Fincept-Corporation/FinceptTerminal": {
