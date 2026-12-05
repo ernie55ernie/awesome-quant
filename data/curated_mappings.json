@@ -36,7 +36,7 @@
     "notes": "Financial Reinforcement Learning framework"
   },
   "microsoft/qlib": {
-    "category": "LLM / AI Agents for Finance",
+    "category": "Machine Learning for Trading",
     "notes": "AI-oriented quantitative investment platform"
   },
   "microsoft/RD-Agent": {
@@ -88,7 +88,7 @@
     "notes": "Pillar Pythonic algorithmic trading library"
   },
   "hummingbot/hummingbot": {
-    "category": "Backtesting",
+    "category": "Market Making & Liquidity Provision",
     "notes": "Open-source market making and high-frequency trading client"
   },
   "kernc/backtesting.py": {
@@ -110,10 +110,6 @@
   "nkaz001/hftbacktest": {
     "category": "Execution and HFT",
     "notes": "High-frequency trading and market making backtesting tool"
-  },
-  "kungfu-systems/kungfu": {
-    "category": "Execution and HFT",
-    "notes": "Ultra low latency trading execution system"
   },
   "StratCraftsAI/NexusFix": {
     "category": "Execution and HFT",
@@ -140,10 +136,6 @@
     "notes": "Real-time stock tracking and alternative market data platform"
   },
   "openbq-org/OpenBB": {
-    "category": "Data and Feeds",
-    "notes": "Open-source investment research platform"
-  },
-  "OpenBB-finance/OpenBB": {
     "category": "Data and Feeds",
     "notes": "Open Data Platform for analysts, quants, and AI agents"
   },
