@@ -111,10 +111,6 @@
     "category": "Execution and HFT",
     "notes": "High-frequency trading and market making backtesting tool"
   },
-  "kungfu-systems/kungfu": {
-    "category": "Execution and HFT",
-    "notes": "Ultra low latency trading execution system"
-  },
   "StratCraftsAI/NexusFix": {
     "category": "Execution and HFT",
     "notes": "Sub-100ns compile-time hardened FIX engine"
