@@ -262,5 +262,61 @@
   "sieblyio/bitget-api": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
     "notes": "Typed JavaScript/TypeScript SDK for Bitget REST APIs and WebSockets"
+  },
+  "timescale/timescaledb": {
+    "category": "Time-Series Databases & Data Infrastructure",
+    "notes": "PostgreSQL extension for real-time analytics on time-series and event data"
+  },
+  "goldmansachs/gs-quant": {
+    "category": "Utilities",
+    "notes": "Goldman Sachs Python toolkit for derivatives pricing, risk and time-series analytics; its APIs need GS client credentials"
+  },
+  "yutiansut/QUANTAXIS": {
+    "category": "Research Frameworks",
+    "notes": "Self-hosted quant platform for stocks, futures and options: data, backtests, simulation, trading, multiple accounts"
+  },
+  "waditu/czsc": {
+    "category": "Utilities",
+    "notes": "Chan theory (Chanlun) technical analysis: fractals, strokes, pivots and multi-timeframe signals; Rust core, Python API"
+  },
+  "wondertrader/wondertrader": {
+    "category": "Research Frameworks",
+    "notes": "C++ quant trading framework with a Python layer: data, backtests, live trading; CTA, cross-sectional and HFT engines"
+  },
+  "JerBouma/FinanceToolkit": {
+    "category": "Utilities",
+    "notes": "Transparent calculation of 130+ financial ratios, models, performance and risk metrics from financial statements"
+  },
+  "hugo2046/QuantsPlaybook": {
+    "category": "Alpha Research",
+    "notes": "Python reproductions of Chinese brokers' quant research reports: 100+ timing, factor and value strategies on A-shares"
+  },
+  "LLMQuant/quant-wiki": {
+    "category": "Interview / Learning",
+    "notes": "Open Chinese-language quant finance wiki (quant-wiki.com): concepts, models, factor and event-driven strategies"
+  },
+  "pst-group/pysystemtrade": {
+    "category": "Backtesting",
+    "notes": "Rob Carver's backtesting and automated futures trading engine (Interactive Brokers), from his book Systematic Trading"
+  },
+  "Micro-sheep/efinance": {
+    "category": "Data and Feeds",
+    "notes": "Free Python library for Chinese stock, fund, bond and futures data"
+  },
+  "tradytics/eiten": {
+    "category": "Portfolio Optimization",
+    "notes": "Eigen, minimum variance, maximum Sharpe ratio and genetic algorithm portfolios, with a testing framework"
+  },
+  "dgunning/edgartools": {
+    "category": "Data and Feeds",
+    "notes": "Python library for SEC EDGAR filings: financial statements, XBRL, insider trades and 13F holdings, no API key"
+  },
+  "klinecharts/KLineChart": {
+    "category": "Financial Visualization & Dashboards",
+    "notes": "Lightweight HTML5 canvas candlestick chart library with built-in indicators and drawing tools"
+  },
+  "chrisconlan/algorithmic-trading-with-python": {
+    "category": "Academic Resources",
+    "notes": "Code for the book Algorithmic Trading with Python (2020): metrics, indicators, signals, portfolio simulation"
   }
 }
