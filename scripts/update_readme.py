@@ -1098,10 +1098,10 @@ def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -
         return "Time Series Analysis & Econometrics"
     if mentions(text, "fixed income", "bond pricing", "yield curve", "interest rate", "credit risk"):
         return "Fixed Income & Credit Models"
-    # Before FX & Commodities, which would otherwise take market data sources that cover commodities among others
-    if mentions(text, "market data") and lists_asset_classes(text):
-        return "Data and Feeds"
     if mentions(text, "foreign exchange", "fx trading", "commodit*"):
+        # A market data source that covers three or more asset classes is a data feed, not FX & Commodities
+        if mentions(text, "market data") and lists_asset_classes(text):
+            return "Data and Feeds"
         return "Foreign Exchange (FX) & Commodities"
     if mentions(text, "portfolio") and mentions(text, "optimi*", "allocation", "parity"):
         return "Portfolio Optimization"

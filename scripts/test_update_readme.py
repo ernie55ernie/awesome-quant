@@ -451,6 +451,10 @@ class TestKeywordRules(unittest.TestCase):
         self.assert_classified([
             ("dev/multi-asset-feed", "Real-time market data for stocks, futures and commodities", "Data and Feeds"),
             ("dev/commodity-feed", "Market data for commodities and futures", "Foreign Exchange (FX) & Commodities"),
+            # The check overrules FX & Commodities only, not the rules after it
+            ("dev/feed-bot", "Crypto trading bot using market data for bitcoin, stocks and futures", "Crypto Quant"),
+            ("dev/broker-sdk", "Broker API for stocks, futures, forex and real-time market data",
+             "Brokerage & Exchange APIs (Execution Frameworks)"),
         ])
 
     def test_lists_are_found_by_the_repo_name(self):
