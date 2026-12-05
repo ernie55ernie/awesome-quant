@@ -23,7 +23,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     stop the run before anything is written; missing files still load as empty, for a first run (#47).
 15. Keyword rules and negative keywords match whole words in the repo name and description, not the
     owner's name, with hyphens and underscores read as spaces and Chinese characters as word breaks;
-    specific rules come before general ones, and curated repos aren't rejected by negative keywords (#26).
+    every rule files a repo, specific rules come before general ones, and curated repos aren't
+    rejected by negative keywords (#26).
 """
 
 import contextlib
@@ -417,6 +418,55 @@ class TestKeywordRules(unittest.TestCase):
          "An MCP server for interacting with the Financial Datasets stock market API.", "Data and Feeds"),
     ]
 
+    # A repo for each rule that the cases above don't reach, so that switching off any rule fails a test.
+    # Real repos with their real descriptions, which the substring rules filed the same way. Made-up dev/
+    # repos stand in where no saved repo is filed correctly: TCA and MLOps are empty (#34), and the one
+    # repo in Interview / Learning, a stock predictor, is there only because "scikit-learn" contains "learn".
+    RULE_EXAMPLES = [
+        ("mhallsmoore/qstrader", "QuantStart.com - QSTrader backtesting simulation engine.", "Backtesting"),
+        ("microsoft/MarS", "MarS: a Financial Market Simulation Engine Powered by Generative Foundation Model",
+         "Simulation & Synthetic Data"),
+        ("Jebel-Quant/jquantstats", "Time series and portfolio analytics for quantitative finance.",
+         "Performance Analytics & Attribution"),
+        ("dppalomar/covFactorModel", "Covariance Matrix Estimation via Factor Models", "Factor Investing & Smart Beta"),
+        ("ICT-FinD-Lab/alphagen",
+         "Generating sets of formulaic alpha (predictive) stock factors via reinforcement learning.",
+         "Alpha Research"),
+        ("Zhihan1996/TradeTheEvent",
+         '[ACL 2021-Findings] Implementation of "Trade the Event: Corporate Events Detection for News-Based '
+         'Event-Driven Trading."',
+         "Event-Driven Trading"),
+        ("statsmodels/statsmodels", "Statsmodels: statistical modeling and econometrics in Python",
+         "Time Series Analysis & Econometrics"),
+        ("wilsonfreitas/R-fixedincome", "Fixed income tools for R", "Fixed Income & Credit Models"),
+        ("The-Swarm-Corporation/Volara",
+         "An open source risk-management tool built for stock and security risk analysis",
+         "Risk Modeling"),
+        ("dbrojas/optlib", "A library for financial options pricing written in Python.",
+         "Derivatives & Options Pricing"),
+        ("dev/tca-toolkit", "Transaction cost analysis and market impact models for equity orders",
+         "Transaction Cost Analysis (TCA) & Market Impact"),
+        ("pmxt-dev/pmxt",
+         "CCXT for prediction markets. PMXT is a unified API for trading on Polymarket, Kalshi, and more.",
+         "Brokerage & Exchange APIs (Execution Frameworks)"),
+        ("fremantle-industries/tai",
+         "A composable, real time, market data and trade execution toolkit. Built with Elixir, runs on the Erlang "
+         "virtual machine",
+         "Execution and HFT"),
+        ("ValueCell-ai/valuecell", "ValueCell is a community-driven, multi-agent platform for financial applications.",
+         "LLM / AI Agents for Finance"),
+        ("dwallach1/Stocker", "Financial Web Scraper & Sentiment Classifier", "Financial NLP (Traditional)"),
+        ("edtechre/pybroker", "Algorithmic Trading in Python with Machine Learning", "Machine Learning for Trading"),
+        ("flashbots/mev-boost",
+         "MEV-Boost allows Ethereum validators to source high-MEV blocks from a competitive builder marketplace",
+         "DeFi & MEV"),
+        ("mvkro1/Web-Scraper", "A Python-based web scraper for extracting financial data from multiple sources.",
+         "Alternative Data & Web Scraping"),
+        ("dev/feature-store", "A feature store for trading models", "MLOps & Data Pipelines for Finance"),
+        ("JackJacquier/QuantumComputing", "Quantum Computing for Finance", "Quantum Finance"),
+        ("dev/quant-interview-prep", "Practice questions for quant trading interviews", "Interview / Learning"),
+    ]
+
     def assert_classified(self, cases):
         for full_name, description, category in cases:
             with self.subTest(repo=full_name):
@@ -428,6 +478,9 @@ class TestKeywordRules(unittest.TestCase):
 
     def test_repos_filed_correctly_before_stay_put(self):
         self.assert_classified(self.UNCHANGED)
+
+    def test_each_remaining_rule_files_a_repo(self):
+        self.assert_classified(self.RULE_EXAMPLES)
 
     def test_other_repos_the_rules_now_file_correctly(self):
         self.assert_classified([
