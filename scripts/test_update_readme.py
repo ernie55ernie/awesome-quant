@@ -9,7 +9,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 6. Hugging Face models and datasets are preserved and exempt from GitHub star thresholds.
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Candidates are not truncated by CATEGORY_LIMIT.
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), and Candidates to Review
+   isn't cut.
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -214,28 +215,18 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertIsInstance(days, int)
 
     def test_candidates_not_truncated(self):
-        """Verify that Candidates to Review is not capped at CATEGORY_LIMIT (20)."""
-        mock_grouped = {
-            "Candidates to Review": {
-                f"https://github.com/user/cand{i}": {
-                    "full_name": f"user/cand{i}",
-                    "stars": 100 + i,
-                    "pushed_at": "2026-11-01T00:00:00Z"
-                }
-                for i in range(35)
-            }
+        """Candidates to Review isn't cut; research papers are cut to 50, other sections to CATEGORY_LIMIT."""
+        grouped = {
+            "Candidates to Review": section((f"user/cand{i}", 100 + i) for i in range(35)),
+            "Research Papers & Articles": section((f"user/paper{i}", 100 + i) for i in range(60)),
+            "Backtesting": section((f"user/engine{i}", 100 + i) for i in range(35)),
         }
-        # Call the final grouping logic
-        final = {}
-        for category, repos_by_name in mock_grouped.items():
-            repos = list(repos_by_name.values())
-            repos.sort(key=ur.repo_score, reverse=True)
-            if category in ur.INTERNAL_CATEGORIES:
-                final[category] = repos
-            else:
-                final[category] = repos[:ur.CATEGORY_LIMIT]
-                
-        self.assertEqual(len(final["Candidates to Review"]), 35)
+        final = ur.finalize_categories(grouped)
+        sizes = {category: len(repos) for category, repos in final.items()}
+        expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Backtesting": ur.CATEGORY_LIMIT}
+        self.assertEqual(sizes, expected)
+        self.assertEqual([r["full_name"] for r in final["Backtesting"]],
+                         [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
 
     def test_candidates_purged_from_public_readme(self):
         """Verify Candidates to Review is absent from public README and preserved internally."""
@@ -642,6 +633,12 @@ def saved_record(name, **extra):
     return record
 
 
+def section(names_and_stars):
+    """A category as collect_repositories() groups it, {html_url: record}, from (name, stars) pairs."""
+    records = (saved_record(name, stars=stars, stargazers_count=stars) for name, stars in names_and_stars)
+    return {record["html_url"]: record for record in records}
+
+
 class TestMetadataRefreshAndDedupe(unittest.TestCase):
     """Offline tests for metadata refresh (#24) and cross-category dedupe (#25)."""
 
@@ -954,6 +951,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(fake.calls, 0)
         listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
+
 
 
 def api_response(status, body=None, headers=None):

@@ -1276,6 +1276,23 @@ def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[s
     return deduped
 
 
+def finalize_categories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """Sort each category by score, best first, and cut public ones to their limit.
+
+    Research papers are cut to 50 and other public sections to CATEGORY_LIMIT. Candidates to Review
+    is never cut.
+    """
+    final: dict[str, list[dict[str, Any]]] = {}
+    for category, repos_by_url in grouped.items():
+        repos = sorted(repos_by_url.values(), key=repo_score, reverse=True)
+        if category in INTERNAL_CATEGORIES:
+            final[category] = repos
+            continue
+        limit = 50 if category == "Research Papers & Articles" else CATEGORY_LIMIT
+        final[category] = repos[:limit]
+    return final
+
+
 def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, Any]]]:
     headers = github_headers()
     curated_map, curated_seeds = load_curated_mappings()
@@ -1577,19 +1594,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy.
     grouped = dedupe_repositories(grouped)
-
-    final: dict[str, list[dict[str, Any]]] = {}
-    for category, repos_by_name in grouped.items():
-        repos = list(repos_by_name.values())
-        repos.sort(key=repo_score, reverse=True)
-        if category in INTERNAL_CATEGORIES:
-            final[category] = repos
-        elif category == "Research Papers & Articles":
-            final[category] = repos[:50]
-        else:
-            final[category] = repos[:CATEGORY_LIMIT]
-
-    return final
+    return finalize_categories(grouped)
 
 
 def repo_to_markdown(repo: dict[str, Any]) -> str:
