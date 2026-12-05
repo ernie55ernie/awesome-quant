@@ -88,7 +88,7 @@
     "notes": "Pillar Pythonic algorithmic trading library"
   },
   "hummingbot/hummingbot": {
-    "category": "Backtesting",
+    "category": "Market Making & Liquidity Provision",
     "notes": "Open-source market making and high-frequency trading client"
   },
   "kernc/backtesting.py": {
