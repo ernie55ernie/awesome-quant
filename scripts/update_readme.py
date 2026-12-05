@@ -1281,9 +1281,10 @@ def finalize_categories(
 ) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
-    Repos named in `curated` (lower-case: the curated mappings and the seed lists) are never cut.
-    The other repos fill the places left, so a section goes past its limit only when more repos
-    than that are curated to it, and it stays in score order. Candidates to Review is never cut (#30).
+    Research papers are cut to 50, other public sections to CATEGORY_LIMIT, and Candidates to Review
+    isn't cut. Repos whose lower-case name is in `curated` are never cut (#30): the other repos fill
+    the places left, so a section goes past its limit only when more repos than that are pinned in it.
+    Each section stays in score order.
     """
     final: dict[str, list[dict[str, Any]]] = {}
     for category, repos_by_url in grouped.items():
