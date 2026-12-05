@@ -19,6 +19,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     with or without a token.
 13. GitHub REST requests wait out a rate limit and retry a bounded number of times, and fail at once
     on any other error, including a 403 that isn't a rate limit (#29).
+14. A saved data file or the curated mappings that exist but can't be read, or have the wrong shape,
+    stop the run before anything is written; missing files still load as empty, for a first run (#47).
 """
 
 import contextlib
@@ -228,6 +230,11 @@ class TestUpdateReadme(unittest.TestCase):
 
         self.assertTrue(Path("data/candidates_to_review.json").exists())
         self.assertTrue(Path("data/candidates_to_review.md").exists())
+
+    def test_saved_data_files_load(self):
+        """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""
+        for path in (ur.DATA_PATH, ur.CANDIDATES_JSON_PATH):
+            ur.load_saved_records(path)
 
     def test_cornerstone_presence_in_readme(self):
         """Verify cornerstone repos are present in public README."""
@@ -790,6 +797,112 @@ class TestRequestJson(unittest.TestCase):
             self.assertIsNone(ur.fetch_repo_metadata("owner", "repo", {}))
         self.assertIn("Failed metadata: owner/repo — GitHub API error 403", log.getvalue())
         self.assertEqual(self.sleeps, [])
+
+
+class TestUnusableDataFiles(unittest.TestCase):
+    """A data file that exists but can't be used stops the run before anything is written (#47)."""
+
+    def setUp(self):
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        self.tmp = Path(tmp_dir.name)
+        self.files = {
+            "README_PATH": self.tmp / "README.md",
+            "DATA_PATH": self.tmp / "github_repos.json",
+            "CANDIDATES_JSON_PATH": self.tmp / "candidates_to_review.json",
+            "CANDIDATES_MD_PATH": self.tmp / "candidates_to_review.md",
+            "CURATED_MAPPINGS_PATH": self.tmp / "curated_mappings.json",
+            "SEED_SOURCES_PATH": self.tmp / "seed_sources.txt",
+        }
+        for patcher in (
+            *(mock.patch.object(ur, name, path) for name, path in self.files.items()),
+            mock.patch.object(ur, "DATA_DIR", self.tmp),
+            mock.patch.object(sys, "argv", ["update_readme.py", "--skip-search"]),
+            # No token, so the run looks nothing up; any network call fails the test.
+            mock.patch.object(ur, "github_headers", lambda: {}),
+            mock.patch.object(ur, "fetch_repo_metadata", side_effect=AssertionError("unexpected REST lookup")),
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+            mock.patch.object(ur.requests, "post", side_effect=AssertionError("unexpected HTTP POST")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def write_files(self):
+        """Write the README and data files a previous run would have left."""
+        self.files["README_PATH"].write_text("# README from the previous run\n", encoding="utf-8")
+        self.files["DATA_PATH"].write_text(json.dumps({"Backtesting": [saved_record("owner/engine")]}, indent=2),
+                                           encoding="utf-8")
+        self.files["CANDIDATES_JSON_PATH"].write_text(json.dumps([saved_record("owner/new-engine")], indent=2),
+                                                      encoding="utf-8")
+        self.files["CANDIDATES_MD_PATH"].write_text("# Candidates from the previous run\n", encoding="utf-8")
+        self.files["CURATED_MAPPINGS_PATH"].write_text(json.dumps({"owner/engine": {"category": "Backtesting"}}),
+                                                       encoding="utf-8")
+        self.files["SEED_SOURCES_PATH"].write_text("", encoding="utf-8")
+
+    def snapshot(self):
+        return {path.name: path.read_bytes() for path in self.tmp.iterdir()}
+
+    def test_a_data_file_that_cant_be_used_stops_the_run_before_anything_is_written(self):
+        def cut_short(data):
+            return data[: len(data) // 2]
+
+        # Each case: what breaks the file, and a pattern for the problem the annotation must report.
+        parse_error = r"line \d+ column \d+"  # where parsing failed, which tells someone where to fix the file
+        not_records = "expected a list of records"
+        not_a_mapping = "expected a mapping"
+        saved_file_cases = [
+            ("cut short", cut_short, parse_error),
+            ("empty", lambda data: b"", parse_error),
+            ("UTF-16, not UTF-8", lambda data: data.decode("utf-8").encode("utf-16"), "can't decode"),
+            ("a string, not records", lambda data: b'"not a mapping"', not_records),
+            ("a category holding null, not a list", lambda data: b'{"Backtesting": null}', not_records),
+            ("a list holding a name, not a record", lambda data: b'{"Backtesting": ["owner/engine"]}', not_records),
+        ]
+        cases = [
+            *(("DATA_PATH", *case) for case in saved_file_cases),
+            *(("CANDIDATES_JSON_PATH", *case) for case in saved_file_cases),
+            ("CURATED_MAPPINGS_PATH", "cut short", cut_short, parse_error),
+            ("CURATED_MAPPINGS_PATH", "a list, not a mapping", lambda data: b'["owner/engine"]', not_a_mapping),
+            ("CURATED_MAPPINGS_PATH", "a string, not a mapping", lambda data: b'"owner/engine"', not_a_mapping),
+        ]
+        for name, label, corrupt, problem in cases:
+            with self.subTest(file=name, case=label):
+                self.write_files()
+                path = self.files[name]
+                path.write_bytes(corrupt(path.read_bytes()))
+                before = self.snapshot()
+                with (
+                    contextlib.redirect_stderr(io.StringIO()) as log,
+                    contextlib.redirect_stdout(io.StringIO()),
+                    self.assertRaises(RuntimeError),
+                ):
+                    ur.main()
+                # The annotation starts a line, as GitHub requires, and names the file and what is wrong with it.
+                self.assertRegex(log.getvalue(), rf"(?m)^::error::Can't use {re.escape(str(path))}: .*{problem}")
+                self.assertEqual(self.snapshot(), before, "the run should stop before writing anything")
+
+    def test_a_path_that_cant_be_read_stops_the_run(self):
+        # A directory stands in for a file the run isn't allowed to read.
+        with contextlib.redirect_stderr(io.StringIO()) as log, self.assertRaises(RuntimeError):
+            ur.load_saved_records(self.tmp)
+        self.assertIn(f"::error::Can't use {self.tmp}: ", log.getvalue())
+
+    def test_files_from_a_previous_run_load(self):
+        self.write_files()
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            ur.main()
+        saved = json.loads(self.files["DATA_PATH"].read_text(encoding="utf-8"))
+        candidates = json.loads(self.files["CANDIDATES_JSON_PATH"].read_text(encoding="utf-8"))
+        names = {record["full_name"] for records in [*saved.values(), candidates] for record in records}
+        self.assertEqual(names, {"owner/engine", "owner/new-engine"})
+
+    def test_a_first_run_starts_without_files(self):
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            ur.main()
+        saved = json.loads(self.files["DATA_PATH"].read_text(encoding="utf-8"))
+        self.assertEqual([record for records in saved.values() for record in records], [])
+        self.assertEqual(json.loads(self.files["CANDIDATES_JSON_PATH"].read_text(encoding="utf-8")), [])
+        self.assertTrue(self.files["README_PATH"].exists())
 
 
 if __name__ == "__main__":
