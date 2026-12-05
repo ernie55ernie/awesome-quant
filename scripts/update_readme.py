@@ -1276,11 +1276,14 @@ def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[s
     return deduped
 
 
-def finalize_categories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+def finalize_categories(
+    grouped: dict[str, dict[str, dict[str, Any]]], curated: dict[str, str]
+) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
-    Research papers are cut to 50 and other public sections to CATEGORY_LIMIT. Candidates to Review
-    is never cut.
+    Repos named in `curated` (lower-case: the curated mappings and the seed lists) are never cut.
+    The other repos fill the places left, so a section goes past its limit only when more repos
+    than that are curated to it, and it stays in score order. Candidates to Review is never cut (#30).
     """
     final: dict[str, list[dict[str, Any]]] = {}
     for category, repos_by_url in grouped.items():
@@ -1289,7 +1292,16 @@ def finalize_categories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[s
             final[category] = repos
             continue
         limit = 50 if category == "Research Papers & Articles" else CATEGORY_LIMIT
-        final[category] = repos[:limit]
+        pinned = [(repo.get("full_name") or "").strip().lower() in curated for repo in repos]
+        room = limit - sum(pinned)
+        kept: list[dict[str, Any]] = []
+        for repo, is_pinned in zip(repos, pinned):
+            if is_pinned:
+                kept.append(repo)
+            elif room > 0:
+                kept.append(repo)
+                room -= 1
+        final[category] = kept
     return final
 
 
@@ -1594,7 +1606,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy.
     grouped = dedupe_repositories(grouped)
-    return finalize_categories(grouped)
+    # By now curated_map also holds the seed lists and the new names of renamed curated repos.
+    return finalize_categories(grouped, curated_map)
 
 
 def repo_to_markdown(repo: dict[str, Any]) -> str:

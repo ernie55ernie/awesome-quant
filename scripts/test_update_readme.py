@@ -9,8 +9,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 6. Hugging Face models and datasets are preserved and exempt from GitHub star thresholds.
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), and Candidates to Review
-   isn't cut.
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), Candidates to Review isn't cut,
+   and curated repos and seed lists are never cut from a full section (#30).
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -221,12 +221,29 @@ class TestUpdateReadme(unittest.TestCase):
             "Research Papers & Articles": section((f"user/paper{i}", 100 + i) for i in range(60)),
             "Backtesting": section((f"user/engine{i}", 100 + i) for i in range(35)),
         }
-        final = ur.finalize_categories(grouped)
+        final = ur.finalize_categories(grouped, {})
         sizes = {category: len(repos) for category, repos in final.items()}
         expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Backtesting": ur.CATEGORY_LIMIT}
         self.assertEqual(sizes, expected)
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
+
+    def test_curated_repo_survives_a_full_section(self):
+        """A low-scored curated repo keeps its place in a full section, and is listed by score (#30).
+
+        Curated names are lower-case, and GitHub's aren't."""
+        strong = [(f"big/engine{i}", 5000 + i) for i in range(ur.CATEGORY_LIMIT + 5)]
+        grouped = {"Backtesting": section(strong + [("Small/Engine", 30)])}
+        final = ur.finalize_categories(grouped, {"small/engine": "Backtesting"})
+        best = [name for name, _ in sorted(strong, key=lambda pair: pair[1], reverse=True)][:ur.CATEGORY_LIMIT - 1]
+        self.assertEqual([r["full_name"] for r in final["Backtesting"]], best + ["Small/Engine"])
+
+    def test_curated_repos_are_never_cut(self):
+        """With more curated repos than places, every curated repo stays and no other repo gets in (#30)."""
+        lists = [f"seed/list{i}" for i in range(ur.CATEGORY_LIMIT + 2)]
+        grouped = {"Source Lists": section([(name, 40) for name in lists] + [("big/awesome-quant", 9000)])}
+        final = ur.finalize_categories(grouped, {name: "Source Lists" for name in lists})
+        self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]), sorted(lists))
 
     def test_candidates_purged_from_public_readme(self):
         """Verify Candidates to Review is absent from public README and preserved internally."""
@@ -952,6 +969,32 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
 
+    def test_collect_keeps_pinned_repos_in_full_sections(self):
+        """A seed list, and a repo curated under its old name, keep their places in full sections (#30)."""
+        limit, list_desc = ur.CATEGORY_LIMIT, "A curated list of quant trading resources"
+        engines = [f"big/engine{i}" for i in range(limit)]
+        lists = [f"big/awesome-quant{i}" for i in range(limit)]
+        table = {name: gql_node(100 + i, name, stars=5000 + i) for i, name in enumerate(engines)}
+        for i, name in enumerate(lists):
+            table[name] = gql_node(200 + i, name, stars=5000 + i, description=list_desc)
+        table["old-owner/small-engine"] = gql_node(1, "New-Owner/Small-Engine", stars=60)
+        table["seed/awesome-small"] = gql_node(2, "Seed/Awesome-Small", stars=40, description=list_desc)
+        data = {
+            "Backtesting": [saved_record(name) for name in engines + ["Old-Owner/Small-Engine"]],
+            "Source Lists": [saved_record(name, description=list_desc) for name in lists + ["Seed/Awesome-Small"]],
+        }
+        final, _ = self.run_collect(
+            data,
+            curated={"Old-Owner/Small-Engine": {"category": "Backtesting"}},
+            seeds=["https://github.com/Seed/Awesome-Small"],
+            headers=self.TOKEN_HEADERS,
+            table=table,
+        )
+        # Each section keeps its pinned repo, last by score, and drops its weakest other repo.
+        self.assertEqual([r["full_name"] for r in final["Backtesting"]],
+                         list(reversed(engines[1:])) + ["New-Owner/Small-Engine"])
+        self.assertEqual([r["full_name"] for r in final["Source Lists"]],
+                         list(reversed(lists[1:])) + ["Seed/Awesome-Small"])
 
 
 def api_response(status, body=None, headers=None):
