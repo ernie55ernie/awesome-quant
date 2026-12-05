@@ -227,6 +227,8 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertEqual(sizes, expected)
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
+        self.assertEqual([r["full_name"] for r in final["Candidates to Review"]],
+                         [f"user/cand{i}" for i in range(34, -1, -1)])
 
     def test_curated_repo_survives_a_full_section(self):
         """A low-scored curated repo keeps its place in a full section, and is listed by score (#30).
