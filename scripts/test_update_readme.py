@@ -25,7 +25,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     owner's name, with hyphens and underscores read as spaces and Chinese characters as word breaks;
     every rule files a repo, specific rules come before general ones, and curated repos aren't
     rejected by negative keywords (#26).
-16. Every curated repo names a known section, and each repo is curated once (#27).
+16. Every curated repo loads and names a known section, and each repo is curated once (#27).
 """
 
 import contextlib
@@ -75,7 +75,9 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertEqual(self.cat_map.get("pyportfolio/pyportfolioopt"), "Portfolio Optimization")
 
     def test_curated_categories_are_known_sections(self):
-        """Every curated repo names a known section: a misspelt one would add a README section of its own (#27)."""
+        """Every curated repo loads and names a known section: a misspelt one would add a section of its own (#27)."""
+        entries = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(sorted(name for name in entries if name.strip().lower() not in self.cat_map), [])
         unknown = {name: category for name, category in self.cat_map.items() if category not in ur.CATEGORIES}
         self.assertEqual(unknown, {})
 
