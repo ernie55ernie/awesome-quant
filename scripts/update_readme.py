@@ -97,9 +97,6 @@ GITHUB_REPO_RE = re.compile(
 ARXIV_RE = re.compile(
     r"https?://arxiv\.org/abs/(\d+\.\d+)"
 )
-SSRN_RE = re.compile(
-    r"https?://papers\.ssrn\.com/sol3/papers\.cfm\?abstract_id=(\d+)"
-)
 HUGGINGFACE_RE = re.compile(
     r"https?://huggingface\.co/([^/\s]+/[^/\s]+)"
 )
@@ -609,29 +606,6 @@ def fetch_arxiv_metadata(arxiv_id: str) -> dict[str, Any] | None:
     return None
 
 
-def fetch_ssrn_metadata(ssrn_id: str) -> dict[str, Any] | None:
-    url = f"https://papers.ssrn.com/sol3/papers.cfm?abstract_id={ssrn_id}"
-    try:
-        # SSRN blocks headless requests often, add a common User-Agent
-        response = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-        if response.status_code == 200:
-            match = re.search(r"<title>(.*?)</title>", response.text, re.IGNORECASE)
-            title = match.group(1).strip() if match else f"SSRN Paper {ssrn_id}"
-            title = title.split(" :: SSRN")[0]
-            title = html.unescape(title)
-            return {
-                "type": "paper",
-                "source": "ssrn",
-                "full_name": title,
-                "html_url": url,
-                "description": "SSRN Research Paper",
-                "pushed_at": None,
-            }
-    except Exception as exc:
-        print(f"Failed ssrn: {ssrn_id} — {exc}", file=sys.stderr)
-    return None
-
-
 def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
     url = "https://serpapi.com/search"
     params = {
@@ -737,10 +711,7 @@ def extract_links(markdown_text: str) -> set[tuple[str, str, str]]:
             
     for match in ARXIV_RE.finditer(markdown_text):
         links.add(("arxiv", match.group(0), match.group(1)))
-        
-    for match in SSRN_RE.finditer(markdown_text):
-        links.add(("ssrn", match.group(0), match.group(1)))
-        
+
     for match in HUGGINGFACE_DATASET_RE.finditer(markdown_text):
         hf_id = match.group(1)
         links.add(("huggingface_dataset", match.group(0), hf_id))
@@ -978,7 +949,7 @@ def lists_asset_classes(text: str) -> bool:
 
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
-    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "ssrn", "scholar"):
+    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return True
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return True
@@ -1016,7 +987,7 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     # Papers and Hugging Face models/datasets are exempt from GitHub-specific repo thresholds
     if (
         repo.get("type") == "paper"
-        or repo.get("source") in ("arxiv", "ssrn", "scholar", "huggingface")
+        or repo.get("source") in ("arxiv", "scholar", "huggingface")
         or repo.get("type") in ("huggingface", "huggingface_dataset")
     ):
         return False
@@ -1053,7 +1024,7 @@ def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -
     if curated and full_name in curated:
         return curated[full_name]
 
-    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "ssrn", "scholar"):
+    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return "Research Papers & Articles"
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return "AI Models & Datasets"
@@ -1460,17 +1431,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if link_id in seen:
                         continue
                     meta = fetch_arxiv_metadata(link_id)
-                    time.sleep(1.0)
-                    if not meta:
-                        continue
-                    meta["seed_discovered"] = True
-                    category = "Research Papers & Articles"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
-                elif link_type == "ssrn":
-                    if link_id in seen:
-                        continue
-                    meta = fetch_ssrn_metadata(link_id)
                     time.sleep(1.0)
                     if not meta:
                         continue
