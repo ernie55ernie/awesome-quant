@@ -846,21 +846,26 @@ class TestUnusableDataFiles(unittest.TestCase):
         def cut_short(data):
             return data[: len(data) // 2]
 
-        saved_file_cases = {
-            "cut short": cut_short,
-            "empty": lambda data: b"",
-            "UTF-16, not UTF-8": lambda data: data.decode("utf-8").encode("utf-16"),
-            "a string, not records": lambda data: b'"not a mapping"',
-            "a category holding null, not a list": lambda data: b'{"Backtesting": null}',
-            "a list holding a name, not a record": lambda data: b'{"Backtesting": ["owner/engine"]}',
-        }
-        cases = [
-            *(("DATA_PATH", label, corrupt) for label, corrupt in saved_file_cases.items()),
-            *(("CANDIDATES_JSON_PATH", label, corrupt) for label, corrupt in saved_file_cases.items()),
-            ("CURATED_MAPPINGS_PATH", "cut short", cut_short),
-            ("CURATED_MAPPINGS_PATH", "a list, not a mapping", lambda data: b'["owner/engine"]'),
+        # Each case: what breaks the file, and a pattern for the problem the annotation must report.
+        parse_error = r"line \d+ column \d+"  # where parsing failed, which tells someone where to fix the file
+        not_records = "expected a list of records"
+        not_a_mapping = "expected a mapping"
+        saved_file_cases = [
+            ("cut short", cut_short, parse_error),
+            ("empty", lambda data: b"", parse_error),
+            ("UTF-16, not UTF-8", lambda data: data.decode("utf-8").encode("utf-16"), "can't decode"),
+            ("a string, not records", lambda data: b'"not a mapping"', not_records),
+            ("a category holding null, not a list", lambda data: b'{"Backtesting": null}', not_records),
+            ("a list holding a name, not a record", lambda data: b'{"Backtesting": ["owner/engine"]}', not_records),
         ]
-        for name, label, corrupt in cases:
+        cases = [
+            *(("DATA_PATH", *case) for case in saved_file_cases),
+            *(("CANDIDATES_JSON_PATH", *case) for case in saved_file_cases),
+            ("CURATED_MAPPINGS_PATH", "cut short", cut_short, parse_error),
+            ("CURATED_MAPPINGS_PATH", "a list, not a mapping", lambda data: b'["owner/engine"]', not_a_mapping),
+            ("CURATED_MAPPINGS_PATH", "a string, not a mapping", lambda data: b'"owner/engine"', not_a_mapping),
+        ]
+        for name, label, corrupt, problem in cases:
             with self.subTest(file=name, case=label):
                 self.write_files()
                 path = self.files[name]
@@ -872,7 +877,8 @@ class TestUnusableDataFiles(unittest.TestCase):
                     self.assertRaises(RuntimeError),
                 ):
                     ur.main()
-                self.assertIn(f"::error::Can't use {path}: ", log.getvalue())
+                # The annotation starts a line, as GitHub requires, and names the file and what is wrong with it.
+                self.assertRegex(log.getvalue(), rf"(?m)^::error::Can't use {re.escape(str(path))}: .*{problem}")
                 self.assertEqual(self.snapshot(), before, "the run should stop before writing anything")
 
     def test_a_path_that_cant_be_read_stops_the_run(self):
