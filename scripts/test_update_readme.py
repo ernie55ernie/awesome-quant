@@ -32,6 +32,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     aren't looked up again, and SSRN links are ignored (#28).
 18. A seed list's README is read whatever its file is called, and one that can't be read is reported (#56).
 19. Seed lists' arXiv links are read whether they go to a paper's abstract, PDF or HTML page (#36).
+20. Seed lists' GitHub and Hugging Face links are read up to the end of the name, and GitHub pages
+    that aren't repos are skipped (#36).
 """
 
 import base64
@@ -1364,6 +1366,25 @@ class TestLinksInSeedLists(unittest.TestCase):
             "- Not papers: https://arxiv.org/list/q-fin/recent, https://arxiv.org/archive/q-fin\n"
         )
         self.assertEqual(self.ids(markdown, "arxiv"), {"1706.10059", "2106.01345", "2311.00045", "2602.19919"})
+
+    def test_github_links_are_read_as_repos(self):
+        markdown = (
+            "- [Engine](https://github.com/Owner/Engine): backtesting. See https://github.com/owner/tool.\n"
+            "- [Clone](https://github.com/owner/lib.git), [profile](https://github.com/owner/.github)\n"
+            "- Not repos: https://github.com/features/codespaces, https://github.com/sponsors/someone,\n"
+            "  https://github.com/Topics/trading, https://github.com/orgs/team/projects/1,\n"
+            "  https://github.com/owner/...\n"
+        )
+        self.assertEqual(self.ids(markdown, "github"), {"Owner/Engine", "owner/tool", "owner/lib", "owner/.github"})
+
+    def test_hugging_face_ids_end_with_the_name(self):
+        markdown = (
+            "- [Model](https://huggingface.co/org/model), [data](https://huggingface.co/datasets/org/data)\n"
+            "- See https://huggingface.co/org/other. And [usage](https://huggingface.co/org/model-2?library=x#use)\n"
+            "- Not models: https://huggingface.co/docs/hub, https://huggingface.co/spaces/org/app\n"
+        )
+        self.assertEqual(self.ids(markdown, "huggingface"), {"org/model", "org/other", "org/model-2"})
+        self.assertEqual(self.ids(markdown, "huggingface_dataset"), {"org/data"})
 
 
 class TestUnusableDataFiles(unittest.TestCase):

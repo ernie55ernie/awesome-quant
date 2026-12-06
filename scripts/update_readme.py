@@ -92,9 +92,19 @@ fragment RepoFields on Repository {
 }
 """
 
+# A repo, model or dataset name in a GitHub or Hugging Face link: letters, digits, ".", "-" and "_", not
+# ending in ".". So the ")" closing a markdown link isn't part of it, and nor is a full stop ending a
+# sentence (#36).
+LINKED_NAME = r"[A-Za-z0-9_.-]*[A-Za-z0-9_-]"
 GITHUB_REPO_RE = re.compile(
-    r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"
+    rf"https?://github\.com/([A-Za-z0-9_.-]+)/({LINKED_NAME})"
 )
+# The first path segment of github.com pages that aren't repos, such as github.com/features/codespaces
+# (#36). No GitHub account has any of these names.
+GITHUB_NON_REPO_PAGES = frozenset({
+    "about", "apps", "collections", "enterprise", "features", "login", "marketplace", "orgs", "pricing",
+    "settings", "site", "sponsors", "topics",
+})
 # A paper's abstract, PDF or HTML page, from arxiv.org or www.arxiv.org (#36). Digits right after the id
 # mean it was mistyped, so it isn't read as another paper's id.
 ARXIV_RE = re.compile(
@@ -108,10 +118,10 @@ ARXIV_REQUEST_INTERVAL = 3.0  # seconds
 ARXIV_ID_RE = re.compile(r"\d{4}\.\d{4,5}")  # arXiv's current ids, YYMM.NNNN or YYMM.NNNNN
 ARXIV_ENTRY_ID_RE = re.compile(r"arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v\d+)?$")  # e.g. http://arxiv.org/abs/1706.10059v2
 HUGGINGFACE_RE = re.compile(
-    r"https?://huggingface\.co/([^/\s]+/[^/\s]+)"
+    rf"https?://huggingface\.co/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 HUGGINGFACE_DATASET_RE = re.compile(
-    r"https?://huggingface\.co/datasets/([^/\s]+/[^/\s]+)"
+    rf"https?://huggingface\.co/datasets/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 
 CATEGORIES: dict[str, list[str]] = {
@@ -372,7 +382,7 @@ def load_seed_sources() -> list[str]:
 
 def normalize_github_repo_url(url: str) -> str | None:
     match = GITHUB_REPO_RE.search(url)
-    if not match:
+    if not match or match.group(1).lower() in GITHUB_NON_REPO_PAGES:
         return None
     owner, repo = match.group(1), match.group(2)
     repo = repo.removesuffix(".git")
