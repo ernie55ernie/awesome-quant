@@ -573,6 +573,16 @@ def refresh_github_records(
     return kept, renamed
 
 
+def arxiv_url(arxiv_id: str) -> str:
+    """The abstract page an arXiv paper is listed under."""
+    return f"https://arxiv.org/abs/{arxiv_id}"
+
+
+def huggingface_url(hf_id: str, is_dataset: bool = False) -> str:
+    """The page a Hugging Face model or dataset is listed under."""
+    return f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}"
+
+
 def arxiv_entry_to_record(entry: ET.Element, arxiv_id: str) -> dict[str, Any]:
     """Convert an entry of the arXiv API's Atom feed into a paper record."""
     ns = {'atom': 'http://www.w3.org/2005/Atom'}
@@ -597,7 +607,7 @@ def arxiv_entry_to_record(entry: ET.Element, arxiv_id: str) -> dict[str, Any]:
         "type": "paper",
         "source": "arxiv",
         "full_name": title,
-        "html_url": f"https://arxiv.org/abs/{arxiv_id}",
+        "html_url": arxiv_url(arxiv_id),
         "description": f"Authors: {', '.join(authors)}. {desc}",
         "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
         "authors": authors
@@ -667,7 +677,7 @@ def fetch_huggingface_metadata(hf_id: str, is_dataset: bool = False) -> dict[str
                 "type": "huggingface_dataset" if is_dataset else "huggingface",
                 "source": "huggingface",
                 "full_name": data.get("id"),
-                "html_url": f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}",
+                "html_url": huggingface_url(hf_id, is_dataset),
                 "description": data.get("cardData", {}).get("description", "") or "No description provided.",
                 "stargazers_count": data.get("likes", 0),
                 "downloads": data.get("downloads", 0),
@@ -697,7 +707,7 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
                     "type": "huggingface_dataset" if is_dataset else "huggingface",
                     "source": "huggingface",
                     "full_name": hf_id,
-                    "html_url": f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}",
+                    "html_url": huggingface_url(hf_id, is_dataset),
                     "description": item.get("pipeline_tag", "No description provided."),
                     "stargazers_count": item.get("likes", 0),
                     "downloads": item.get("downloads", 0),
@@ -1432,16 +1442,16 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         discovered[unique_key]["count"] += 1
                 time.sleep(1.5)
 
-            # Look the linked arXiv papers up together, many to a request (#28).
+            # Look the linked arXiv papers up together, many to a request. Saved papers and models are in
+            # `seen` under the page they're listed at, so they aren't looked up again (#28).
             arxiv_ids = [item["id"] for item in discovered.values()
-                         if item["type"] == "arxiv" and item["id"] not in seen]
+                         if item["type"] == "arxiv" and arxiv_url(item["id"]) not in seen]
             print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists", file=sys.stderr)
             papers = fetch_arxiv_papers(arxiv_ids)
 
             for unique_key, item in discovered.items():
                 link_type = item["type"]
                 link_id = item["id"]
-                repo_url = item["url"]
 
                 if link_type == "github":
                     if link_id.lower() in seen:
@@ -1467,19 +1477,21 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         continue
                     meta["seed_discovered"] = True
                     category = "Research Papers & Articles"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
+                    grouped[category][meta["html_url"]] = meta
+                    seen.add(meta["html_url"])
                 elif link_type in ("huggingface", "huggingface_dataset"):
-                    if link_id in seen:
+                    is_dataset = link_type == "huggingface_dataset"
+                    page_url = huggingface_url(link_id, is_dataset)
+                    if page_url in seen:
                         continue
-                    meta = fetch_huggingface_metadata(link_id, is_dataset=(link_type == "huggingface_dataset"))
+                    meta = fetch_huggingface_metadata(link_id, is_dataset=is_dataset)
                     time.sleep(1.0)
                     if not meta:
                         continue
                     meta["seed_discovered"] = True
                     category = "AI Models & Datasets"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
+                    grouped[category][page_url] = meta
+                    seen.add(page_url)
 
         # 4. Keywords & SerpApi Discovery
         keywords_path = Path("data/scholar_keywords.txt")

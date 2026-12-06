@@ -28,7 +28,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     rejected by negative keywords (#26).
 16. Every curated repo loads and names a known section, and each name is curated once (#27).
 17. arXiv papers linked from seed lists are looked up 50 to a request, over https and 3 seconds apart,
-    as arXiv's API terms ask (#28).
+    as arXiv's API terms ask. Saved papers and models aren't looked up again, and SSRN links are
+    ignored (#28).
 """
 
 import contextlib
@@ -821,8 +822,8 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(len(deduped["Backtesting"]), 1)
         self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
 
-    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None):
-        """Run collect_repositories(skip_search=True) against temp files with all network stubbed.
+    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None, skip_search=True):
+        """Run collect_repositories() against temp files with all network stubbed.
 
         `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
         what fetch_repo_metadata returns; any other REST lookup fails the test. `candidates` is the
@@ -854,7 +855,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
-        return ur.collect_repositories(skip_search=True), fake
+        return ur.collect_repositories(skip_search=skip_search), fake
 
     def test_collect_refreshes_and_lists_each_repo_once(self):
         openbb_desc = "Open Data Platform for analysts, quants and AI agents."
@@ -999,6 +1000,70 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                          list(reversed(engines[1:])) + ["New-Owner/Small-Engine"])
         self.assertEqual([r["full_name"] for r in final["Source Lists"]],
                          list(reversed(lists[1:])) + ["Seed/Awesome-Small"])
+
+    SEED = "seed/awesome-quant"
+
+    def run_seed_pass(self, readme, data, table=None, arxiv=""):
+        """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
+
+        `arxiv` is the feed arXiv's API answers with. Returns the final lists, the GraphQL fake, and the URL
+        of every GET request.
+        """
+        urls = []
+
+        def get(url, timeout=None, **_):
+            urls.append(url)
+            if not url.startswith("https://export.arxiv.org/"):
+                raise AssertionError(f"unexpected HTTP GET: {url}")
+            response = ur.requests.Response()
+            response.status_code = 200
+            response._content = (arxiv or arxiv_feed()).encode("utf-8")
+            return response
+
+        seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
+                     "description": "A curated list of quant trading resources", "stargazers_count": 900}
+        with (
+            mock.patch.object(ur, "get_api_key", lambda name: "test-token" if name == "GITHUB_TOKEN" else None),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: []),
+            mock.patch.object(ur, "fetch_readme_text", lambda owner, repo, branch="main": readme),
+            mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
+            mock.patch.object(ur.requests, "get", get),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{self.SEED}"],
+                                           headers=self.TOKEN_HEADERS, table=table, rest={self.SEED: seed_meta},
+                                           skip_search=False)
+        return final, fake, urls
+
+    def test_seed_pass_skips_saved_papers_and_models(self):
+        """Saved papers and models are found by their page URL, so they aren't looked up again (#28)."""
+        saved_paper = {"type": "paper", "source": "arxiv", "full_name": "Saved Paper",
+                       "html_url": "https://arxiv.org/abs/2401.00001", "description": "Authors: A. An abstract.",
+                       "pushed_at": RECENT_PUSH, "seed_discovered": True}
+        saved_dataset = {"type": "huggingface_dataset", "source": "huggingface", "full_name": "quant/ticks",
+                         "html_url": "https://huggingface.co/datasets/quant/ticks", "description": "Tick data",
+                         "stargazers_count": 10, "downloads": 1000, "pushed_at": RECENT_PUSH}
+        readme = "\n".join([
+            "http://arxiv.org/abs/2401.00001",  # saved, linked over http
+            "https://arxiv.org/abs/2401.00002",
+            "https://huggingface.co/datasets/quant/ticks",
+            "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=123",
+        ])
+        final, _, urls = self.run_seed_pass(
+            readme,
+            {"Research Papers & Articles": [saved_paper], "AI Models & Datasets": [saved_dataset]},
+            arxiv=arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution")),
+        )
+        self.assertEqual(urls, ["https://export.arxiv.org/api/query?id_list=2401.00002&max_results=1"])
+        listed = sorted((cat, r["html_url"]) for cat, repos in final.items() for r in repos)
+        self.assertEqual(listed, [
+            ("AI Models & Datasets", "https://huggingface.co/datasets/quant/ticks"),
+            ("Research Papers & Articles", "https://arxiv.org/abs/2401.00001"),
+            ("Research Papers & Articles", "https://arxiv.org/abs/2401.00002"),
+            ("Source Lists", f"https://github.com/{self.SEED}"),
+        ])
+        new_paper = next(r for r in final["Research Papers & Articles"] if r["html_url"].endswith("2401.00002"))
+        self.assertTrue(new_paper["seed_discovered"])
 
 
 def api_response(status, body=None, headers=None):
