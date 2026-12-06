@@ -1158,25 +1158,29 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     def test_seed_pass_looks_up_pinned_papers(self):
         """Pinned papers that aren't saved are looked up with the linked ones, even when no list links them, and
-        one arXiv doesn't return is reported (#58)."""
+        those arXiv doesn't return are reported, whether a list links them or not (#58)."""
         saved_pinned = {"type": "paper", "source": "arxiv", "full_name": "Deep Hedging",
                         "html_url": "https://arxiv.org/abs/1802.03042", "description": "Authors: A. An abstract.",
                         "pushed_at": "2018-02-08T00:00:00Z"}
-        readme = "https://arxiv.org/abs/2401.00002\nhttps://arxiv.org/pdf/1706.10059v2\n"  # 1706.10059 is pinned too
+        # 1706.10059 and 2412.88888 are pinned too, and arXiv doesn't return 2412.88888.
+        readme = ("https://arxiv.org/abs/2401.00002\nhttps://arxiv.org/pdf/1706.10059v2\n"
+                  "https://arxiv.org/abs/2412.88888\n")
         feed = arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution"),
                           ("http://arxiv.org/abs/1706.10059v2", "Portfolio Management"),
                           ("http://arxiv.org/abs/1904.00745v4", "Deep Learning in Asset Pricing"))
+        pinned = ["1706.10059", "1802.03042", "1904.00745", "2412.88888", "2412.99999"]
         final, _, urls = self.run_seed_pass(readme, {"Research Papers & Articles": [saved_pinned]}, arxiv=feed,
-                                            pinned=["1706.10059", "1802.03042", "1904.00745", "2412.99999"])
+                                            pinned=pinned)
         # One request, without the saved paper
         self.assertEqual(urls, ["https://export.arxiv.org/api/query"
-                                "?id_list=1706.10059,1904.00745,2401.00002,2412.99999&max_results=4"])
+                                "?id_list=1706.10059,1904.00745,2401.00002,2412.88888,2412.99999&max_results=5"])
         papers = {r["html_url"].rsplit("/", 1)[1]: r for r in final["Research Papers & Articles"]}
         self.assertEqual(sorted(papers), ["1706.10059", "1802.03042", "1904.00745", "2401.00002"])
         self.assertTrue(papers["1706.10059"]["seed_discovered"])
         self.assertNotIn("seed_discovered", papers["1904.00745"])  # no list links it
-        self.assertIn("Pinned paper 2412.99999 isn't listed: arXiv didn't return it", self.seed_pass_log)
-        self.assertEqual(self.seed_pass_log.count("Pinned paper"), 1)
+        for arxiv_id in ("2412.88888", "2412.99999"):  # one linked, one not
+            self.assertIn(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", self.seed_pass_log)
+        self.assertEqual(self.seed_pass_log.count("Pinned paper"), 2)
 
 
 def api_response(status, body=None, headers=None):
