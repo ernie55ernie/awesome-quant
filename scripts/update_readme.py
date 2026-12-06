@@ -16,6 +16,7 @@ categories, and rewrites README.md.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import functools
 import html
@@ -91,11 +92,23 @@ fragment RepoFields on Repository {
 }
 """
 
+# A repo, model or dataset name in a GitHub or Hugging Face link: letters, digits, ".", "-" and "_", not
+# ending in ".". So the ")" closing a markdown link isn't part of it, and nor is a full stop ending a
+# sentence (#36).
+LINKED_NAME = r"[A-Za-z0-9_.-]*[A-Za-z0-9_-]"
 GITHUB_REPO_RE = re.compile(
-    r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"
+    rf"https?://github\.com/([A-Za-z0-9_.-]+)/({LINKED_NAME})"
 )
+# The first path segment of github.com pages that aren't repos, such as github.com/features/codespaces
+# (#36). No GitHub account has any of these names.
+GITHUB_NON_REPO_PAGES = frozenset({
+    "about", "apps", "collections", "enterprise", "features", "login", "marketplace", "orgs", "pricing",
+    "settings", "site", "sponsors", "topics",
+})
+# A paper's abstract, PDF or HTML page, from arxiv.org or www.arxiv.org (#36). Digits right after the id
+# mean it was mistyped, so it isn't read as another paper's id.
 ARXIV_RE = re.compile(
-    r"https?://arxiv\.org/abs/(\d+\.\d+)"
+    r"https?://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})(?!\d)"
 )
 # arXiv's API takes many ids per request, and its terms ask for no more than one request every three
 # seconds: https://info.arxiv.org/help/api/tou.html
@@ -105,10 +118,10 @@ ARXIV_REQUEST_INTERVAL = 3.0  # seconds
 ARXIV_ID_RE = re.compile(r"\d{4}\.\d{4,5}")  # arXiv's current ids, YYMM.NNNN or YYMM.NNNNN
 ARXIV_ENTRY_ID_RE = re.compile(r"arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v\d+)?$")  # e.g. http://arxiv.org/abs/1706.10059v2
 HUGGINGFACE_RE = re.compile(
-    r"https?://huggingface\.co/([^/\s]+/[^/\s]+)"
+    rf"https?://huggingface\.co/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 HUGGINGFACE_DATASET_RE = re.compile(
-    r"https?://huggingface\.co/datasets/([^/\s]+/[^/\s]+)"
+    rf"https?://huggingface\.co/datasets/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 
 CATEGORIES: dict[str, list[str]] = {
@@ -369,7 +382,7 @@ def load_seed_sources() -> list[str]:
 
 def normalize_github_repo_url(url: str) -> str | None:
     match = GITHUB_REPO_RE.search(url)
-    if not match:
+    if not match or match.group(1).lower() in GITHUB_NON_REPO_PAGES:
         return None
     owner, repo = match.group(1), match.group(2)
     repo = repo.removesuffix(".git")
@@ -721,21 +734,22 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
     return []
 
 
-def fetch_readme_text(owner: str, repo: str, default_branch: str = "main") -> str:
-    candidates = [
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{default_branch}/README.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{default_branch}/readme.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/main/README.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/master/README.md",
-    ]
-    for url in candidates:
-        try:
-            response = requests.get(url, timeout=30)
-            if response.status_code == 200 and response.text.strip():
-                return response.text
-        except requests.RequestException:
-            pass
-    return ""
+def fetch_readme_text(owner: str, repo: str, headers: dict[str, str]) -> str:
+    """Return a repo's README, whatever its file is called, or "" if it can't be read.
+
+    GitHub's readme endpoint returns the file the repo page shows, from the default branch, so a list
+    whose README is Readme.md or README.rst is read too (#56). A README that can't be read is reported,
+    since the list then adds no links.
+    """
+    try:
+        data = request_json(f"{GITHUB_API}/repos/{owner}/{repo}/readme", headers)
+        if data.get("encoding") != "base64":
+            # Such as a file over 1 MB, which GitHub's contents API sends without its content.
+            raise ValueError(f"content isn't base64 (encoding {data.get('encoding')!r})")
+        return base64.b64decode(data["content"]).decode("utf-8", errors="replace")
+    except Exception as exc:
+        print(f"Failed README: {owner}/{repo} — {exc}", file=sys.stderr)
+        return ""
 
 
 def extract_links(markdown_text: str) -> set[tuple[str, str, str]]:
@@ -1429,8 +1443,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 seen.add(f"{owner}/{repo}".lower())
                 seen.add(seed_normalized)
 
-                default_branch = seed_meta.get("default_branch") or "main"
-                readme_text = fetch_readme_text(owner, repo, default_branch)
+                readme_text = fetch_readme_text(owner, repo, headers)
                 for link_type, linked_url, link_id in extract_links(readme_text):
                     if link_type == "github" and linked_url == seed_normalized:
                         continue
