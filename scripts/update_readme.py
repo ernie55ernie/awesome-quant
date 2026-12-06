@@ -47,6 +47,8 @@ CURATED_MAPPINGS_PATH = DATA_DIR / "curated_mappings.json"
 CANDIDATES_JSON_PATH = DATA_DIR / "candidates_to_review.json"
 CANDIDATES_MD_PATH = DATA_DIR / "candidates_to_review.md"
 SEED_SOURCES_PATH = Path("data/seed_sources.txt")
+# Papers that Research Papers & Articles never cuts, by arXiv id (#58).
+PINNED_PAPERS_PATH = DATA_DIR / "pinned_papers.txt"
 CONFIG_PATH = Path("api_keys.json")
 
 INTERNAL_CATEGORIES = {
@@ -378,6 +380,25 @@ def load_seed_sources() -> list[str]:
         for line in SEED_SOURCES_PATH.read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.strip().startswith("#")
     ]
+
+
+def load_pinned_papers() -> list[str]:
+    """arXiv ids of the papers in data/pinned_papers.txt, which Research Papers & Articles never cuts (#58).
+
+    One id per line, and anything after "#" is a comment. A line that isn't an arXiv id is reported and skipped.
+    """
+    if not PINNED_PAPERS_PATH.exists():
+        return []
+    ids = []
+    for number, line in enumerate(PINNED_PAPERS_PATH.read_text(encoding="utf-8").splitlines(), 1):
+        entry = line.split("#", 1)[0].strip()
+        if not entry:
+            continue
+        if ARXIV_ID_RE.fullmatch(entry):
+            ids.append(entry)
+        else:
+            print(f"Skipping line {number} of {PINNED_PAPERS_PATH}: {entry!r} isn't an arXiv id", file=sys.stderr)
+    return ids
 
 
 def normalize_github_repo_url(url: str) -> str | None:
@@ -1301,15 +1322,16 @@ def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[s
 
 
 def finalize_categories(
-    grouped: dict[str, dict[str, dict[str, Any]]], curated: dict[str, str]
+    grouped: dict[str, dict[str, dict[str, Any]]], curated: dict[str, str], pinned_papers: Iterable[str] = ()
 ) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
     Research papers are cut to 50, other public sections to CATEGORY_LIMIT, and Candidates to Review
-    isn't cut. Repos whose lower-case name is in `curated` are never cut (#30): the other repos fill
-    the places left, so a section goes past its limit only when more repos than that are pinned in it.
-    Each section stays in score order.
+    isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv id is in
+    `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes past
+    its limit only when more entries than that are pinned in it. Each section stays in score order.
     """
+    pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
     for category, repos_by_url in grouped.items():
         repos = sorted(repos_by_url.values(), key=repo_score, reverse=True)
@@ -1317,7 +1339,8 @@ def finalize_categories(
             final[category] = repos
             continue
         limit = 50 if category == "Research Papers & Articles" else CATEGORY_LIMIT
-        pinned = [(repo.get("full_name") or "").strip().lower() in curated for repo in repos]
+        pinned = [(repo.get("full_name") or "").strip().lower() in curated or repo.get("html_url") in pinned_urls
+                  for repo in repos]
         room = limit - sum(pinned)
         kept: list[dict[str, Any]] = []
         for repo, is_pinned in zip(repos, pinned):
@@ -1333,6 +1356,7 @@ def finalize_categories(
 def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, Any]]]:
     headers = github_headers()
     curated_map, curated_seeds = load_curated_mappings()
+    pinned_papers = load_pinned_papers()
     # Seed lists always belong in Source Lists, even when seed discovery can't run,
     # so they are never classified into a second category by keyword.
     for seed_name in load_seed_repo_names():
@@ -1468,8 +1492,17 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                   file=sys.stderr)
             arxiv_ids = [item["id"] for item in discovered.values()
                          if item["type"] == "arxiv" and arxiv_url(item["id"]) not in seen]
-            print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists", file=sys.stderr)
-            papers = fetch_arxiv_papers(arxiv_ids)
+            # Pinned papers that aren't saved, and that no list links, are looked up in the same requests (#58).
+            pinned_ids = [arxiv_id for arxiv_id in pinned_papers
+                          if arxiv_url(arxiv_id) not in seen and f"arxiv:{arxiv_id}" not in discovered]
+            print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists and {len(pinned_ids)} pinned ones",
+                  file=sys.stderr)
+            papers = fetch_arxiv_papers(arxiv_ids + pinned_ids)
+            for arxiv_id in pinned_ids:
+                meta = papers.get(arxiv_id)
+                if meta:
+                    grouped["Research Papers & Articles"][meta["html_url"]] = meta
+                    seen.add(meta["html_url"])
 
             for unique_key, item in discovered.items():
                 link_type = item["type"]
@@ -1510,6 +1543,10 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     category = "AI Models & Datasets"
                     grouped[category][page_url] = meta
                     seen.add(page_url)
+
+            for arxiv_id in pinned_papers:
+                if arxiv_url(arxiv_id) not in seen:
+                    print(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", file=sys.stderr)
 
         # 4. Keywords & SerpApi Discovery
         keywords_path = Path("data/scholar_keywords.txt")
@@ -1629,7 +1666,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy.
     grouped = dedupe_repositories(grouped)
     # By now curated_map also holds the seed lists and the new names of renamed curated repos.
-    return finalize_categories(grouped, curated_map)
+    return finalize_categories(grouped, curated_map, pinned_papers)
 
 
 def repo_to_markdown(repo: dict[str, Any]) -> str:

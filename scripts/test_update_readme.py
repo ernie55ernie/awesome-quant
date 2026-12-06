@@ -34,6 +34,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 19. Seed lists' arXiv links are read whether they go to a paper's abstract, PDF or HTML page (#36).
 20. Seed lists' GitHub and Hugging Face links are read up to the end of the name, and GitHub pages
     that aren't repos are skipped (#36).
+21. Papers pinned in data/pinned_papers.txt are never cut from Research Papers & Articles, and the seed
+    pass looks up the ones that aren't saved, even when no list links them (#58).
+22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
 """
 
 import base64
@@ -95,6 +98,28 @@ class TestUpdateReadme(unittest.TestCase):
         pairs = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"), object_pairs_hook=list)
         names = [name.strip().lower() for name, _ in pairs]
         self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
+
+    def test_pinned_papers_are_read_one_id_a_line(self):
+        """Pinned papers are read one arXiv id per line, without comments, and another line is reported (#58)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pinned_papers.txt"
+            path.write_text("# Never cut\n\n2303.17564  # BloombergGPT\n  0907.4290\nBloombergGPT\n2412.20138v2\n",
+                            encoding="utf-8")
+            with mock.patch.object(ur, "PINNED_PAPERS_PATH", path), contextlib.redirect_stderr(io.StringIO()) as log:
+                self.assertEqual(ur.load_pinned_papers(), ["2303.17564", "0907.4290"])
+            self.assertIn(f"Skipping line 5 of {path}: 'BloombergGPT' isn't an arXiv id", log.getvalue())
+            self.assertIn(f"Skipping line 6 of {path}: '2412.20138v2' isn't an arXiv id", log.getvalue())
+            with mock.patch.object(ur, "PINNED_PAPERS_PATH", Path(tmp) / "missing.txt"):
+                self.assertEqual(ur.load_pinned_papers(), [])
+
+    def test_each_pinned_paper_is_an_arxiv_id_pinned_once(self):
+        """Each pinned paper is named once, by an arXiv id: a line that isn't one would be skipped (#58)."""
+        lines = ur.PINNED_PAPERS_PATH.read_text(encoding="utf-8").splitlines()
+        entries = [entry for entry in (line.split("#", 1)[0].strip() for line in lines) if entry]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(ur.load_pinned_papers(), entries)
+        self.assertEqual(log.getvalue(), "")
+        self.assertEqual(sorted({entry for entry in entries if entries.count(entry) > 1}), [])
 
     def test_blacklist_filter(self):
         """Verify that general-purpose software and ML libraries are rejected."""
@@ -831,12 +856,14 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(len(deduped["Backtesting"]), 1)
         self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
 
-    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None, skip_search=True):
+    def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None, skip_search=True,
+                    pinned=()):
         """Run collect_repositories() against temp files with all network stubbed.
 
         `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
         what fetch_repo_metadata returns; any other REST lookup fails the test. `candidates` is the
-        saved candidates list (data/candidates_to_review.json).
+        saved candidates list (data/candidates_to_review.json), and `pinned` the arXiv ids in
+        data/pinned_papers.txt.
         """
         def fake_fetch_repo_metadata(owner, repo, _headers):
             name = f"{owner}/{repo}".lower()
@@ -851,6 +878,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         (tmp / "candidates.json").write_text(json.dumps(candidates or []), encoding="utf-8")
         (tmp / "curated.json").write_text(json.dumps(curated), encoding="utf-8")
         (tmp / "seed_sources.txt").write_text("\n".join(seeds) + "\n", encoding="utf-8")
+        (tmp / "pinned_papers.txt").write_text("".join(f"{arxiv_id}\n" for arxiv_id in pinned), encoding="utf-8")
         fake = FakeGraphQL(table or {})
         for patcher in (
             mock.patch.object(ur, "DATA_PATH", tmp / "github_repos.json"),
@@ -858,6 +886,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             mock.patch.object(ur, "CANDIDATES_MD_PATH", tmp / "candidates.md"),
             mock.patch.object(ur, "CURATED_MAPPINGS_PATH", tmp / "curated.json"),
             mock.patch.object(ur, "SEED_SOURCES_PATH", tmp / "seed_sources.txt"),
+            mock.patch.object(ur, "PINNED_PAPERS_PATH", tmp / "pinned_papers.txt"),
             mock.patch.object(ur, "github_headers", lambda: dict(headers)),
             mock.patch.object(ur.requests, "post", fake),
             mock.patch.object(ur, "fetch_repo_metadata", fake_fetch_repo_metadata),
@@ -1012,11 +1041,12 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     SEED = "seed/awesome-quant"
 
-    def run_seed_pass(self, readme, data, table=None, arxiv=""):
+    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=()):
         """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
 
-        `arxiv` is the feed arXiv's API answers with. Returns the final lists, the GraphQL fake, and the URL
-        of every GET request.
+        `arxiv` is the feed arXiv's API answers with, and `pinned` the arXiv ids in data/pinned_papers.txt.
+        Returns the final lists, the GraphQL fake, and the URL of every GET request. The run's log is left
+        in self.seed_pass_log.
         """
         urls = []
 
@@ -1042,11 +1072,12 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
             mock.patch.object(ur.requests, "get", get),
-            contextlib.redirect_stderr(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as log,
         ):
             final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{self.SEED}"],
                                            headers=self.TOKEN_HEADERS, table=table, rest={self.SEED: seed_meta},
-                                           skip_search=False)
+                                           skip_search=False, pinned=pinned)
+        self.seed_pass_log = log.getvalue()
         return final, fake, urls
 
     def test_seed_pass_skips_saved_papers_and_models(self):
@@ -1108,6 +1139,48 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             ("Source Lists", self.SEED, False),
         ])
         self.assertEqual({r.get("type") for r in final["Backtesting"]}, {"github"})
+
+    def test_pinned_papers_are_never_cut(self):
+        """An old pinned paper keeps its place among more than 50 newer papers, and is listed by date (#58)."""
+        def paper(arxiv_id, pushed_at):
+            return {"type": "paper", "source": "arxiv", "full_name": f"Paper {arxiv_id}",
+                    "html_url": ur.arxiv_url(arxiv_id), "description": "Authors: A. An abstract.",
+                    "pushed_at": pushed_at}
+        old = paper("1706.10059", "2017-06-30T00:00:00Z")
+        data = {"Research Papers & Articles": [paper(f"2601.{i:05d}", RECENT_PUSH) for i in range(55)] + [old]}
+        final, _ = self.run_collect(data, curated={}, seeds=[], headers={})
+        unpinned = [r["html_url"] for r in final["Research Papers & Articles"]]
+        final, _ = self.run_collect(data, curated={}, seeds=[], headers={}, pinned=["1706.10059"])
+        pinned = [r["html_url"] for r in final["Research Papers & Articles"]]
+        self.assertEqual((len(unpinned), len(pinned)), (50, 50))
+        self.assertNotIn(old["html_url"], unpinned)
+        self.assertEqual(pinned[-1], old["html_url"])
+
+    def test_seed_pass_looks_up_pinned_papers(self):
+        """Pinned papers that aren't saved are looked up with the linked ones, even when no list links them, and
+        those arXiv doesn't return are reported, whether a list links them or not (#58)."""
+        saved_pinned = {"type": "paper", "source": "arxiv", "full_name": "Deep Hedging",
+                        "html_url": "https://arxiv.org/abs/1802.03042", "description": "Authors: A. An abstract.",
+                        "pushed_at": "2018-02-08T00:00:00Z"}
+        # 1706.10059 and 2412.88888 are pinned too, and arXiv doesn't return 2412.88888.
+        readme = ("https://arxiv.org/abs/2401.00002\nhttps://arxiv.org/pdf/1706.10059v2\n"
+                  "https://arxiv.org/abs/2412.88888\n")
+        feed = arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution"),
+                          ("http://arxiv.org/abs/1706.10059v2", "Portfolio Management"),
+                          ("http://arxiv.org/abs/1904.00745v4", "Deep Learning in Asset Pricing"))
+        pinned = ["1706.10059", "1802.03042", "1904.00745", "2412.88888", "2412.99999"]
+        final, _, urls = self.run_seed_pass(readme, {"Research Papers & Articles": [saved_pinned]}, arxiv=feed,
+                                            pinned=pinned)
+        # One request, without the saved paper
+        self.assertEqual(urls, ["https://export.arxiv.org/api/query"
+                                "?id_list=1706.10059,1904.00745,2401.00002,2412.88888,2412.99999&max_results=5"])
+        papers = {r["html_url"].rsplit("/", 1)[1]: r for r in final["Research Papers & Articles"]}
+        self.assertEqual(sorted(papers), ["1706.10059", "1802.03042", "1904.00745", "2401.00002"])
+        self.assertTrue(papers["1706.10059"]["seed_discovered"])
+        self.assertNotIn("seed_discovered", papers["1904.00745"])  # no list links it
+        for arxiv_id in ("2412.88888", "2412.99999"):  # one linked, one not
+            self.assertIn(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", self.seed_pass_log)
+        self.assertEqual(self.seed_pass_log.count("Pinned paper"), 2)
 
 
 def api_response(status, body=None, headers=None):
