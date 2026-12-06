@@ -27,6 +27,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     every rule files a repo, specific rules come before general ones, and curated repos aren't
     rejected by negative keywords (#26).
 16. Every curated repo loads and names a known section, and each name is curated once (#27).
+17. arXiv papers linked from seed lists are looked up 50 to a request, over https and 3 seconds apart,
+    as arXiv's API terms ask (#28).
 """
 
 import contextlib
@@ -1105,6 +1107,88 @@ class TestRequestJson(unittest.TestCase):
             self.assertIsNone(ur.fetch_repo_metadata("owner", "repo", {}))
         self.assertIn("Failed metadata: owner/repo — GitHub API error 403", log.getvalue())
         self.assertEqual(self.sleeps, [])
+
+
+def arxiv_feed(*entries):
+    """An answer from arXiv's API: an Atom feed with an entry for each (id URL, title) pair."""
+    items = "".join(
+        f"<entry><id>{id_url}</id><title>{title}</title><published>2017-06-30T08:31:28Z</published>"
+        "<summary>An abstract.</summary><author><name>A. Author</name></author><author><name>B. Author</name></author>"
+        "</entry>"
+        for id_url, title in entries
+    )
+    return f'<feed xmlns="http://www.w3.org/2005/Atom">{items}</feed>'
+
+
+class TestSeedLinkLookups(unittest.TestCase):
+    """Offline tests for looking up the links found in seed lists (#28)."""
+
+    def setUp(self):
+        self.sleeps, self.urls = [], []
+        for patcher in (
+            mock.patch.object(ur.time, "sleep", self.sleeps.append),
+            # Any real network call is a test failure.
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fetch_arxiv(self, ids, *answers):
+        """Call fetch_arxiv_papers while arXiv answers each request with the next of `answers`.
+
+        An answer is a feed, or an exception to raise. Returns the papers and the stderr log.
+        """
+        def get(url, timeout=None):
+            self.urls.append(url)
+            answer = answers[len(self.urls) - 1]
+            if isinstance(answer, Exception):
+                raise answer
+            response = ur.requests.Response()
+            response.status_code = 200
+            response._content = answer.encode("utf-8")
+            return response
+
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            papers = ur.fetch_arxiv_papers(ids)
+        return papers, log.getvalue()
+
+    def test_arxiv_papers_are_looked_up_fifty_to_a_request_three_seconds_apart(self):
+        ids = [f"2401.{n:05d}" for n in range(ur.ARXIV_BATCH_SIZE + 1)]
+        papers, _ = self.fetch_arxiv(
+            ["12.34"] + ids,  # not an arXiv id, so it isn't sent
+            arxiv_feed(("http://arxiv.org/abs/2401.00000v2", "Deep Hedging")),
+            arxiv_feed(("http://arxiv.org/abs/2401.00050v1", "Optimal Execution")),
+        )
+        self.assertEqual(self.urls, [
+            f"https://export.arxiv.org/api/query?id_list={','.join(ids[:50])}&max_results=50",
+            "https://export.arxiv.org/api/query?id_list=2401.00050&max_results=1",
+        ])
+        self.assertEqual(self.sleeps, [3.0])
+        self.assertEqual(sorted(papers), ["2401.00000", "2401.00050"])
+        self.assertEqual(papers["2401.00000"], {
+            "type": "paper",
+            "source": "arxiv",
+            "full_name": "Deep Hedging",
+            "html_url": "https://arxiv.org/abs/2401.00000",
+            "description": "Authors: A. Author, B. Author. An abstract.",
+            "pushed_at": "2017-06-30T00:00:00Z",
+            "authors": ["A. Author", "B. Author"],
+        })
+
+    def test_arxiv_papers_missing_or_in_a_failed_request_are_left_out(self):
+        ids = [f"2401.{n:05d}" for n in range(ur.ARXIV_BATCH_SIZE + 1)]
+        papers, log = self.fetch_arxiv(
+            ids,
+            ur.requests.ConnectionError("connection reset"),
+            arxiv_feed(
+                ("http://arxiv.org/abs/2401.00050v3", "Optimal Execution"),
+                ("http://arxiv.org/abs/2402.00001v1", "A paper that wasn't asked for"),
+                ("http://arxiv.org/api/errors#incorrect_id_format_for_1.2", "Error"),
+            ),
+        )
+        self.assertEqual(len(self.urls), 2)
+        self.assertEqual(list(papers), ["2401.00050"])
+        self.assertIn("Failed arXiv lookup of 50 papers: connection reset", log)
 
 
 class TestUnusableDataFiles(unittest.TestCase):

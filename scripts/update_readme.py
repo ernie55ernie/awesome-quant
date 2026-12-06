@@ -97,6 +97,13 @@ GITHUB_REPO_RE = re.compile(
 ARXIV_RE = re.compile(
     r"https?://arxiv\.org/abs/(\d+\.\d+)"
 )
+# arXiv's API takes many ids per request, and its terms ask for no more than one request every three
+# seconds: https://info.arxiv.org/help/api/tou.html
+ARXIV_API = "https://export.arxiv.org/api/query"
+ARXIV_BATCH_SIZE = 50
+ARXIV_REQUEST_INTERVAL = 3.0  # seconds
+ARXIV_ID_RE = re.compile(r"\d{4}\.\d{4,5}")  # arXiv's current ids, YYMM.NNNN or YYMM.NNNNN
+ARXIV_ENTRY_ID_RE = re.compile(r"arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v\d+)?$")  # e.g. http://arxiv.org/abs/1706.10059v2
 HUGGINGFACE_RE = re.compile(
     r"https?://huggingface\.co/([^/\s]+/[^/\s]+)"
 )
@@ -566,44 +573,65 @@ def refresh_github_records(
     return kept, renamed
 
 
-def fetch_arxiv_metadata(arxiv_id: str) -> dict[str, Any] | None:
-    url = f"http://export.arxiv.org/api/query?id_list={arxiv_id}"
-    try:
-        response = requests.get(url, timeout=30)
-        if response.status_code == 200:
-            root = ET.fromstring(response.text)
-            ns = {'atom': 'http://www.w3.org/2005/Atom'}
-            entry = root.find('atom:entry', ns)
-            if entry is not None:
-                title_elem = entry.find('atom:title', ns)
-                title = title_elem.text.replace('\n', ' ').strip() if title_elem is not None else "Unknown Title"
-                authors = []
-                for author in entry.findall('atom:author', ns):
-                    name_elem = author.find('atom:name', ns)
-                    if name_elem is not None and name_elem.text:
-                        authors.append(name_elem.text)
-                
-                pub_elem = entry.find('atom:published', ns)
-                published = pub_elem.text[:10] if pub_elem is not None else "N/A"
-                
-                sum_elem = entry.find('atom:summary', ns)
-                desc = sum_elem.text.replace('\n', ' ').strip() if sum_elem is not None else ""
-                # Shorten description if too long
-                if len(desc) > 300:
-                    desc = desc[:297] + "..."
-                
-                return {
-                    "type": "paper",
-                    "source": "arxiv",
-                    "full_name": title,
-                    "html_url": f"https://arxiv.org/abs/{arxiv_id}",
-                    "description": f"Authors: {', '.join(authors)}. {desc}",
-                    "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
-                    "authors": authors
-                }
-    except Exception as exc:
-        print(f"Failed arxiv: {arxiv_id} — {exc}", file=sys.stderr)
-    return None
+def arxiv_entry_to_record(entry: ET.Element, arxiv_id: str) -> dict[str, Any]:
+    """Convert an entry of the arXiv API's Atom feed into a paper record."""
+    ns = {'atom': 'http://www.w3.org/2005/Atom'}
+    title_elem = entry.find('atom:title', ns)
+    title = title_elem.text.replace('\n', ' ').strip() if title_elem is not None else "Unknown Title"
+    authors = []
+    for author in entry.findall('atom:author', ns):
+        name_elem = author.find('atom:name', ns)
+        if name_elem is not None and name_elem.text:
+            authors.append(name_elem.text)
+
+    pub_elem = entry.find('atom:published', ns)
+    published = pub_elem.text[:10] if pub_elem is not None else "N/A"
+
+    sum_elem = entry.find('atom:summary', ns)
+    desc = sum_elem.text.replace('\n', ' ').strip() if sum_elem is not None else ""
+    # Shorten description if too long
+    if len(desc) > 300:
+        desc = desc[:297] + "..."
+
+    return {
+        "type": "paper",
+        "source": "arxiv",
+        "full_name": title,
+        "html_url": f"https://arxiv.org/abs/{arxiv_id}",
+        "description": f"Authors: {', '.join(authors)}. {desc}",
+        "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
+        "authors": authors
+    }
+
+
+def fetch_arxiv_papers(arxiv_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Look arXiv papers up by id, ARXIV_BATCH_SIZE to a request, and return {id: record} for those arXiv has.
+
+    Requests are ARXIV_REQUEST_INTERVAL seconds apart. Ids not in arXiv's current form are skipped. A failed
+    request is reported and skipped, so its papers are looked up again on the next run.
+    """
+    ids = sorted({arxiv_id for arxiv_id in arxiv_ids if ARXIV_ID_RE.fullmatch(arxiv_id)})
+    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    papers: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(ids), ARXIV_BATCH_SIZE):
+        if start:
+            time.sleep(ARXIV_REQUEST_INTERVAL)
+        batch = ids[start:start + ARXIV_BATCH_SIZE]
+        # max_results defaults to 10, which would drop the rest of a batch.
+        url = f"{ARXIV_API}?id_list={','.join(batch)}&max_results={len(batch)}"
+        try:
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+            entries = ET.fromstring(response.text).findall("atom:entry", ns)
+        except Exception as exc:
+            print(f"Failed arXiv lookup of {len(batch)} papers: {exc}", file=sys.stderr)
+            continue
+        for entry in entries:
+            # arXiv leaves out ids it doesn't have, and gives each paper's id with its version.
+            match = ARXIV_ENTRY_ID_RE.search(entry.findtext("atom:id", "", ns).strip())
+            if match and match.group(1) in batch:
+                papers[match.group(1)] = arxiv_entry_to_record(entry, match.group(1))
+    return papers
 
 
 def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
@@ -1404,11 +1432,17 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         discovered[unique_key]["count"] += 1
                 time.sleep(1.5)
 
+            # Look the linked arXiv papers up together, many to a request (#28).
+            arxiv_ids = [item["id"] for item in discovered.values()
+                         if item["type"] == "arxiv" and item["id"] not in seen]
+            print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists", file=sys.stderr)
+            papers = fetch_arxiv_papers(arxiv_ids)
+
             for unique_key, item in discovered.items():
                 link_type = item["type"]
                 link_id = item["id"]
                 repo_url = item["url"]
-                
+
                 if link_type == "github":
                     if link_id.lower() in seen:
                         continue
@@ -1428,10 +1462,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if html_url:
                         seen.add(html_url)
                 elif link_type == "arxiv":
-                    if link_id in seen:
-                        continue
-                    meta = fetch_arxiv_metadata(link_id)
-                    time.sleep(1.0)
+                    meta = papers.get(link_id)
                     if not meta:
                         continue
                     meta["seed_discovered"] = True
