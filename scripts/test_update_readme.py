@@ -30,8 +30,13 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 17. Links in seed lists are looked up in bulk: repos with GraphQL, 50 to a query, and arXiv papers
     50 to a request, over https and 3 seconds apart, as arXiv's API terms ask. Saved papers and models
     aren't looked up again, and SSRN links are ignored (#28).
+18. A seed list's README is read whatever its file is called, and one that can't be read is reported (#56).
+19. Seed lists' arXiv links are read whether they go to a paper's abstract, PDF or HTML page (#36).
+20. Seed lists' GitHub and Hugging Face links are read up to the end of the name, and GitHub pages
+    that aren't repos are skipped (#36).
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -1024,12 +1029,17 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             response._content = (arxiv or arxiv_feed()).encode("utf-8")
             return response
 
+        def fetch_readme_text(owner, repo, headers):
+            # With the run's token, as the seed pass's other GitHub requests are made (#56).
+            self.assertEqual(headers, self.TOKEN_HEADERS)
+            return readme
+
         seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
                      "description": "A curated list of quant trading resources", "stargazers_count": 900}
         with (
             mock.patch.object(ur, "get_api_key", lambda name: "test-token" if name == "GITHUB_TOKEN" else None),
             mock.patch.object(ur, "search_repositories", lambda query, headers: []),
-            mock.patch.object(ur, "fetch_readme_text", lambda owner, repo, branch="main": readme),
+            mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
             mock.patch.object(ur.requests, "get", get),
             contextlib.redirect_stderr(io.StringIO()),
@@ -1288,6 +1298,97 @@ class TestSeedLinkLookups(unittest.TestCase):
         self.assertEqual(len(self.urls), 2)
         self.assertEqual(list(papers), ["2401.00050"])
         self.assertIn("Failed arXiv lookup of 50 papers: connection reset", log)
+
+
+class TestReadingSeedLists(unittest.TestCase):
+    """Offline tests for reading a seed list's README (#56)."""
+
+    def setUp(self):
+        self.sleeps = []
+        for patcher in (
+            mock.patch.object(ur.time, "sleep", self.sleeps.append),
+            # Any real network call is a test failure.
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def read_readme(self, response):
+        """Call fetch_readme_text while GitHub answers with `response`. Returns the text, the requests, and the log."""
+        requests_made = []
+
+        def get(url, headers=None, timeout=None):
+            requests_made.append((url, headers))
+            return response
+
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            text = ur.fetch_readme_text("owner", "list", {"Authorization": "Bearer test-token"})
+        return text, requests_made, log.getvalue()
+
+    def test_readme_is_read_whatever_its_file_is_called(self):
+        readme = "# 量化交易 A list\n- [Engine](https://github.com/new/engine): backtesting\n"
+        encoded = base64.b64encode(readme.encode("utf-8")).decode("ascii")
+        # GitHub breaks the base64 content into lines of 60 characters.
+        content = "".join(encoded[i:i + 60] + "\n" for i in range(0, len(encoded), 60))
+        text, requests_made, log = self.read_readme(
+            api_response(200, {"name": "Readme.md", "path": "Readme.md", "encoding": "base64", "content": content})
+        )
+        self.assertEqual(text, readme)
+        self.assertEqual(requests_made, [("https://api.github.com/repos/owner/list/readme",
+                                          {"Authorization": "Bearer test-token"})])
+        self.assertEqual(log, "")
+
+    def test_unreadable_readme_is_reported(self):
+        for label, response, reason in (
+            ("no README", api_response(404, {"message": "Not Found"}), "GitHub API error 404"),
+            ("over 1 MB", api_response(200, {"name": "README.md", "encoding": "none", "content": ""}),
+             "content isn't base64 (encoding 'none')"),
+        ):
+            with self.subTest(label):
+                text, _, log = self.read_readme(response)
+                self.assertEqual(text, "")
+                self.assertIn(f"Failed README: owner/list — {reason}", log)
+        self.assertEqual(self.sleeps, [])
+
+
+class TestLinksInSeedLists(unittest.TestCase):
+    """Offline tests for the links read from a seed list's README (#36)."""
+
+    def ids(self, markdown, link_type):
+        """The ids of the links of one type that extract_links() finds in `markdown`."""
+        return {link_id for kind, _, link_id in ur.extract_links(markdown) if kind == link_type}
+
+    def test_arxiv_papers_are_found_by_any_of_their_pages(self):
+        markdown = (
+            "- [A](https://arxiv.org/abs/1706.10059) and [its PDF](https://arxiv.org/pdf/1706.10059v2)\n"
+            "- [B](https://arxiv.org/pdf/2106.01345v2.pdf), [C](http://www.arxiv.org/abs/2311.00045)\n"
+            "- [D](https://arxiv.org/html/2602.19919v1), and a mistyped id: https://arxiv.org/abs/1801.123456\n"
+            "- [E](https://arxiv.org/abs/0907.4290), an id from before 2015, with four digits after the dot\n"
+            "- Not papers: https://arxiv.org/list/q-fin/recent, https://arxiv.org/archive/q-fin\n"
+        )
+        self.assertEqual(self.ids(markdown, "arxiv"),
+                         {"1706.10059", "2106.01345", "2311.00045", "2602.19919", "0907.4290"})
+
+    def test_github_links_are_read_as_repos(self):
+        markdown = (
+            "- [Engine](https://github.com/Owner/Engine): backtesting. See https://github.com/owner/tool.\n"
+            "- [Clone](https://github.com/owner/lib.git), [profile](https://github.com/owner/.github)\n"
+            "- [Agents](https://github.com/owner/agents_/tree/main)\n"
+            "- Not repos: https://github.com/features/codespaces, https://github.com/sponsors/someone,\n"
+            "  https://github.com/Topics/trading, https://github.com/orgs/team/projects/1,\n"
+            "  https://github.com/owner/...\n"
+        )
+        self.assertEqual(self.ids(markdown, "github"),
+                         {"Owner/Engine", "owner/tool", "owner/lib", "owner/.github", "owner/agents_"})
+
+    def test_hugging_face_ids_end_with_the_name(self):
+        markdown = (
+            "- [Model](https://huggingface.co/org/model), [data](https://huggingface.co/datasets/org/data)\n"
+            "- See https://huggingface.co/org/other. And [usage](https://huggingface.co/org/model-2?library=x#use)\n"
+            "- Not models: https://huggingface.co/docs/hub, https://huggingface.co/spaces/org/app\n"
+        )
+        self.assertEqual(self.ids(markdown, "huggingface"), {"org/model", "org/other", "org/model-2"})
+        self.assertEqual(self.ids(markdown, "huggingface_dataset"), {"org/data"})
 
 
 class TestUnusableDataFiles(unittest.TestCase):
