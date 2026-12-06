@@ -71,7 +71,7 @@ def get_api_key(service: str) -> str | None:
 
 GITHUB_API = "https://api.github.com"
 GITHUB_GRAPHQL_URL = f"{GITHUB_API}/graphql"
-# Repositories looked up per GraphQL query when refreshing saved metadata.
+# Repositories looked up per GraphQL query, by the metadata refresh and the seed pass.
 GRAPHQL_BATCH_SIZE = 50
 
 GITHUB_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -97,9 +97,13 @@ GITHUB_REPO_RE = re.compile(
 ARXIV_RE = re.compile(
     r"https?://arxiv\.org/abs/(\d+\.\d+)"
 )
-SSRN_RE = re.compile(
-    r"https?://papers\.ssrn\.com/sol3/papers\.cfm\?abstract_id=(\d+)"
-)
+# arXiv's API takes many ids per request, and its terms ask for no more than one request every three
+# seconds: https://info.arxiv.org/help/api/tou.html
+ARXIV_API = "https://export.arxiv.org/api/query"
+ARXIV_BATCH_SIZE = 50
+ARXIV_REQUEST_INTERVAL = 3.0  # seconds
+ARXIV_ID_RE = re.compile(r"\d{4}\.\d{4,5}")  # arXiv's current ids, YYMM.NNNN or YYMM.NNNNN
+ARXIV_ENTRY_ID_RE = re.compile(r"arxiv\.org/abs/(\d{4}\.\d{4,5})(?:v\d+)?$")  # e.g. http://arxiv.org/abs/1706.10059v2
 HUGGINGFACE_RE = re.compile(
     r"https?://huggingface\.co/([^/\s]+/[^/\s]+)"
 )
@@ -450,7 +454,8 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
 
     Returns {name.lower(): record} for repositories GitHub found (lookups follow renames and
     transfers) and {name.lower(): None} for those it reports as NOT_FOUND. Names whose lookup
-    failed for any other reason are left out, so callers keep their saved data.
+    failed for any other reason are left out: the refresh keeps their saved data, and the seed
+    pass skips them until the next run.
     """
     results: dict[str, dict[str, Any] | None] = {}
     names = sorted({name.strip().lower() for name in full_names if GITHUB_FULL_NAME_RE.match(name.strip())})
@@ -466,7 +471,7 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
         try:
             payload = post_graphql(query, headers)
         except Exception as exc:
-            print(f"Metadata refresh failed for a batch of {len(batch)} repos; keeping saved data: {exc}", file=sys.stderr)
+            print(f"GitHub lookup failed for a batch of {len(batch)} repos: {exc}", file=sys.stderr)
             continue
         data = payload.get("data") or {}
         not_found = {
@@ -569,67 +574,75 @@ def refresh_github_records(
     return kept, renamed
 
 
-def fetch_arxiv_metadata(arxiv_id: str) -> dict[str, Any] | None:
-    url = f"http://export.arxiv.org/api/query?id_list={arxiv_id}"
-    try:
-        response = requests.get(url, timeout=30)
-        if response.status_code == 200:
-            root = ET.fromstring(response.text)
-            ns = {'atom': 'http://www.w3.org/2005/Atom'}
-            entry = root.find('atom:entry', ns)
-            if entry is not None:
-                title_elem = entry.find('atom:title', ns)
-                title = title_elem.text.replace('\n', ' ').strip() if title_elem is not None else "Unknown Title"
-                authors = []
-                for author in entry.findall('atom:author', ns):
-                    name_elem = author.find('atom:name', ns)
-                    if name_elem is not None and name_elem.text:
-                        authors.append(name_elem.text)
-                
-                pub_elem = entry.find('atom:published', ns)
-                published = pub_elem.text[:10] if pub_elem is not None else "N/A"
-                
-                sum_elem = entry.find('atom:summary', ns)
-                desc = sum_elem.text.replace('\n', ' ').strip() if sum_elem is not None else ""
-                # Shorten description if too long
-                if len(desc) > 300:
-                    desc = desc[:297] + "..."
-                
-                return {
-                    "type": "paper",
-                    "source": "arxiv",
-                    "full_name": title,
-                    "html_url": f"https://arxiv.org/abs/{arxiv_id}",
-                    "description": f"Authors: {', '.join(authors)}. {desc}",
-                    "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
-                    "authors": authors
-                }
-    except Exception as exc:
-        print(f"Failed arxiv: {arxiv_id} — {exc}", file=sys.stderr)
-    return None
+def arxiv_url(arxiv_id: str) -> str:
+    """The abstract page an arXiv paper is listed under."""
+    return f"https://arxiv.org/abs/{arxiv_id}"
 
 
-def fetch_ssrn_metadata(ssrn_id: str) -> dict[str, Any] | None:
-    url = f"https://papers.ssrn.com/sol3/papers.cfm?abstract_id={ssrn_id}"
-    try:
-        # SSRN blocks headless requests often, add a common User-Agent
-        response = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-        if response.status_code == 200:
-            match = re.search(r"<title>(.*?)</title>", response.text, re.IGNORECASE)
-            title = match.group(1).strip() if match else f"SSRN Paper {ssrn_id}"
-            title = title.split(" :: SSRN")[0]
-            title = html.unescape(title)
-            return {
-                "type": "paper",
-                "source": "ssrn",
-                "full_name": title,
-                "html_url": url,
-                "description": "SSRN Research Paper",
-                "pushed_at": None,
-            }
-    except Exception as exc:
-        print(f"Failed ssrn: {ssrn_id} — {exc}", file=sys.stderr)
-    return None
+def huggingface_url(hf_id: str, is_dataset: bool = False) -> str:
+    """The page a Hugging Face model or dataset is listed under."""
+    return f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}"
+
+
+def arxiv_entry_to_record(entry: ET.Element, arxiv_id: str) -> dict[str, Any]:
+    """Convert an entry of the arXiv API's Atom feed into a paper record."""
+    ns = {'atom': 'http://www.w3.org/2005/Atom'}
+    title_elem = entry.find('atom:title', ns)
+    title = title_elem.text.replace('\n', ' ').strip() if title_elem is not None else "Unknown Title"
+    authors = []
+    for author in entry.findall('atom:author', ns):
+        name_elem = author.find('atom:name', ns)
+        if name_elem is not None and name_elem.text:
+            authors.append(name_elem.text)
+
+    pub_elem = entry.find('atom:published', ns)
+    published = pub_elem.text[:10] if pub_elem is not None else "N/A"
+
+    sum_elem = entry.find('atom:summary', ns)
+    desc = sum_elem.text.replace('\n', ' ').strip() if sum_elem is not None else ""
+    # Shorten description if too long
+    if len(desc) > 300:
+        desc = desc[:297] + "..."
+
+    return {
+        "type": "paper",
+        "source": "arxiv",
+        "full_name": title,
+        "html_url": arxiv_url(arxiv_id),
+        "description": f"Authors: {', '.join(authors)}. {desc}",
+        "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
+        "authors": authors
+    }
+
+
+def fetch_arxiv_papers(arxiv_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
+    """Look arXiv papers up by id, ARXIV_BATCH_SIZE to a request, and return {id: record} for those arXiv has.
+
+    Requests are ARXIV_REQUEST_INTERVAL seconds apart. Ids not in arXiv's current form are skipped. A failed
+    request is reported and skipped, so its papers are looked up again on the next run.
+    """
+    ids = sorted({arxiv_id for arxiv_id in arxiv_ids if ARXIV_ID_RE.fullmatch(arxiv_id)})
+    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    papers: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(ids), ARXIV_BATCH_SIZE):
+        if start:
+            time.sleep(ARXIV_REQUEST_INTERVAL)
+        batch = ids[start:start + ARXIV_BATCH_SIZE]
+        # max_results defaults to 10, which would drop the rest of a batch.
+        url = f"{ARXIV_API}?id_list={','.join(batch)}&max_results={len(batch)}"
+        try:
+            response = requests.get(url, timeout=30)
+            response.raise_for_status()
+            entries = ET.fromstring(response.text).findall("atom:entry", ns)
+        except Exception as exc:
+            print(f"Failed arXiv lookup of {len(batch)} papers: {exc}", file=sys.stderr)
+            continue
+        for entry in entries:
+            # arXiv leaves out ids it doesn't have, and gives each paper's id with its version.
+            match = ARXIV_ENTRY_ID_RE.search(entry.findtext("atom:id", "", ns).strip())
+            if match and match.group(1) in batch:
+                papers[match.group(1)] = arxiv_entry_to_record(entry, match.group(1))
+    return papers
 
 
 def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
@@ -665,7 +678,7 @@ def fetch_huggingface_metadata(hf_id: str, is_dataset: bool = False) -> dict[str
                 "type": "huggingface_dataset" if is_dataset else "huggingface",
                 "source": "huggingface",
                 "full_name": data.get("id"),
-                "html_url": f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}",
+                "html_url": huggingface_url(hf_id, is_dataset),
                 "description": data.get("cardData", {}).get("description", "") or "No description provided.",
                 "stargazers_count": data.get("likes", 0),
                 "downloads": data.get("downloads", 0),
@@ -695,7 +708,7 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
                     "type": "huggingface_dataset" if is_dataset else "huggingface",
                     "source": "huggingface",
                     "full_name": hf_id,
-                    "html_url": f"https://huggingface.co/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/{hf_id}",
+                    "html_url": huggingface_url(hf_id, is_dataset),
                     "description": item.get("pipeline_tag", "No description provided."),
                     "stargazers_count": item.get("likes", 0),
                     "downloads": item.get("downloads", 0),
@@ -737,10 +750,7 @@ def extract_links(markdown_text: str) -> set[tuple[str, str, str]]:
             
     for match in ARXIV_RE.finditer(markdown_text):
         links.add(("arxiv", match.group(0), match.group(1)))
-        
-    for match in SSRN_RE.finditer(markdown_text):
-        links.add(("ssrn", match.group(0), match.group(1)))
-        
+
     for match in HUGGINGFACE_DATASET_RE.finditer(markdown_text):
         hf_id = match.group(1)
         links.add(("huggingface_dataset", match.group(0), hf_id))
@@ -978,7 +988,7 @@ def lists_asset_classes(text: str) -> bool:
 
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
-    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "ssrn", "scholar"):
+    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return True
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return True
@@ -1016,7 +1026,7 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     # Papers and Hugging Face models/datasets are exempt from GitHub-specific repo thresholds
     if (
         repo.get("type") == "paper"
-        or repo.get("source") in ("arxiv", "ssrn", "scholar", "huggingface")
+        or repo.get("source") in ("arxiv", "scholar", "huggingface")
         or repo.get("type") in ("huggingface", "huggingface_dataset")
     ):
         return False
@@ -1053,7 +1063,7 @@ def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -
     if curated and full_name in curated:
         return curated[full_name]
 
-    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "ssrn", "scholar"):
+    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return "Research Papers & Articles"
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return "AI Models & Datasets"
@@ -1433,17 +1443,27 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         discovered[unique_key]["count"] += 1
                 time.sleep(1.5)
 
+            # Look the linked repos up with GraphQL, 50 to a query, and the linked arXiv papers with arXiv's API,
+            # many to a request. Saved papers and models are in `seen` under the page they're listed at, so
+            # they aren't looked up again (#28).
+            repo_names = sorted({item["id"].lower() for item in discovered.values()
+                                 if item["type"] == "github" and item["id"].lower() not in seen})
+            linked_repos = fetch_repos_graphql(repo_names, headers)
+            found = sum(1 for meta in linked_repos.values() if meta)
+            print(f"Looked up {len(repo_names)} GitHub repos linked from seed lists: {found} found, "
+                  f"{len(linked_repos) - found} not found, {len(repo_names) - len(linked_repos)} lookups failed",
+                  file=sys.stderr)
+            arxiv_ids = [item["id"] for item in discovered.values()
+                         if item["type"] == "arxiv" and arxiv_url(item["id"]) not in seen]
+            print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists", file=sys.stderr)
+            papers = fetch_arxiv_papers(arxiv_ids)
+
             for unique_key, item in discovered.items():
                 link_type = item["type"]
                 link_id = item["id"]
-                repo_url = item["url"]
-                
+
                 if link_type == "github":
-                    if link_id.lower() in seen:
-                        continue
-                    owner, repo = link_id.split("/")
-                    meta = fetch_repo_metadata(owner, repo, headers)
-                    time.sleep(1.0)
+                    meta = linked_repos.get(link_id.lower())
                     if not meta or is_bad_repo(meta, curated_map):
                         continue
                     meta["type"] = "github"
@@ -1457,38 +1477,26 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if html_url:
                         seen.add(html_url)
                 elif link_type == "arxiv":
-                    if link_id in seen:
-                        continue
-                    meta = fetch_arxiv_metadata(link_id)
-                    time.sleep(1.0)
+                    meta = papers.get(link_id)
                     if not meta:
                         continue
                     meta["seed_discovered"] = True
                     category = "Research Papers & Articles"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
-                elif link_type == "ssrn":
-                    if link_id in seen:
-                        continue
-                    meta = fetch_ssrn_metadata(link_id)
-                    time.sleep(1.0)
-                    if not meta:
-                        continue
-                    meta["seed_discovered"] = True
-                    category = "Research Papers & Articles"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
+                    grouped[category][meta["html_url"]] = meta
+                    seen.add(meta["html_url"])
                 elif link_type in ("huggingface", "huggingface_dataset"):
-                    if link_id in seen:
+                    is_dataset = link_type == "huggingface_dataset"
+                    page_url = huggingface_url(link_id, is_dataset)
+                    if page_url in seen:
                         continue
-                    meta = fetch_huggingface_metadata(link_id, is_dataset=(link_type == "huggingface_dataset"))
+                    meta = fetch_huggingface_metadata(link_id, is_dataset=is_dataset)
                     time.sleep(1.0)
                     if not meta:
                         continue
                     meta["seed_discovered"] = True
                     category = "AI Models & Datasets"
-                    grouped[category][repo_url] = meta
-                    seen.add(link_id)
+                    grouped[category][page_url] = meta
+                    seen.add(page_url)
 
         # 4. Keywords & SerpApi Discovery
         keywords_path = Path("data/scholar_keywords.txt")
