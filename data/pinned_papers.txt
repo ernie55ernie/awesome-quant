@@ -1,0 +1,15 @@
+# Papers that Research Papers & Articles never cuts, one arXiv id per line (#58). Anything after "#" is a comment.
+# The section ranks its other papers by date alone, so well-known papers would drop out as newer ones are linked.
+# These are the 12 most-cited papers the seed lists linked on 2026-12-06, by Semantic Scholar's counts.
+2303.17564  # BloombergGPT: A Large Language Model for Finance
+1911.13288  # Financial Time Series Forecasting with Deep Learning: A Systematic Literature Review: 2005-2019
+1908.10063  # FinBERT: Financial Sentiment Analysis with Pre-trained Language Models
+1706.10059  # A Deep Reinforcement Learning Framework for the Financial Portfolio Management Problem
+1802.03042  # Deep Hedging
+2304.07619  # Can ChatGPT Forecast Stock Price Movements? Return Predictability and Large Language Models
+1904.00745  # Deep Learning in Asset Pricing
+2311.11944  # FinanceBench: A New Benchmark for Financial Question Answering
+1712.02136  # Listening to Chaotic Whispers: A Deep Learning Framework for News-oriented Stock Trend Prediction
+0907.4290   # Dragon-Kings, Black Swans and the Prediction of Crises
+2311.13743  # FinMem: A Performance-Enhanced LLM Trading Agent with Layered Memory and Character Design
+2412.20138  # TradingAgents: Multi-Agents LLM Financial Trading Framework

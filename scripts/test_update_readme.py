@@ -36,6 +36,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     that aren't repos are skipped (#36).
 21. Papers pinned in data/pinned_papers.txt are never cut from Research Papers & Articles, and the seed
     pass looks up the ones that aren't saved, even when no list links them (#58).
+22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
 """
 
 import base64
@@ -110,6 +111,15 @@ class TestUpdateReadme(unittest.TestCase):
             self.assertIn(f"Skipping line 6 of {path}: '2412.20138v2' isn't an arXiv id", log.getvalue())
             with mock.patch.object(ur, "PINNED_PAPERS_PATH", Path(tmp) / "missing.txt"):
                 self.assertEqual(ur.load_pinned_papers(), [])
+
+    def test_each_pinned_paper_is_an_arxiv_id_pinned_once(self):
+        """Each pinned paper is named once, by an arXiv id: a line that isn't one would be skipped (#58)."""
+        lines = ur.PINNED_PAPERS_PATH.read_text(encoding="utf-8").splitlines()
+        entries = [entry for entry in (line.split("#", 1)[0].strip() for line in lines) if entry]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(ur.load_pinned_papers(), entries)
+        self.assertEqual(log.getvalue(), "")
+        self.assertEqual(sorted({entry for entry in entries if entries.count(entry) > 1}), [])
 
     def test_blacklist_filter(self):
         """Verify that general-purpose software and ML libraries are rejected."""
