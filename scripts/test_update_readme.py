@@ -31,6 +31,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     50 to a request, over https and 3 seconds apart, as arXiv's API terms ask. Saved papers and models
     aren't looked up again, and SSRN links are ignored (#28).
 18. A seed list's README is read whatever its file is called, and one that can't be read is reported (#56).
+19. Seed lists' arXiv links are read whether they go to a paper's abstract, PDF or HTML page (#36).
 """
 
 import base64
@@ -1346,6 +1347,23 @@ class TestReadingSeedLists(unittest.TestCase):
                 self.assertEqual(text, "")
                 self.assertIn(f"Failed README: owner/list — {reason}", log)
         self.assertEqual(self.sleeps, [])
+
+
+class TestLinksInSeedLists(unittest.TestCase):
+    """Offline tests for the links read from a seed list's README (#36)."""
+
+    def ids(self, markdown, link_type):
+        """The ids of the links of one type that extract_links() finds in `markdown`."""
+        return {link_id for kind, _, link_id in ur.extract_links(markdown) if kind == link_type}
+
+    def test_arxiv_papers_are_found_by_any_of_their_pages(self):
+        markdown = (
+            "- [A](https://arxiv.org/abs/1706.10059) and [its PDF](https://arxiv.org/pdf/1706.10059v2)\n"
+            "- [B](https://arxiv.org/pdf/2106.01345v2.pdf), [C](http://www.arxiv.org/abs/2311.00045)\n"
+            "- [D](https://arxiv.org/html/2602.19919v1), and a mistyped id: https://arxiv.org/abs/1801.123456\n"
+            "- Not papers: https://arxiv.org/list/q-fin/recent, https://arxiv.org/archive/q-fin\n"
+        )
+        self.assertEqual(self.ids(markdown, "arxiv"), {"1706.10059", "2106.01345", "2311.00045", "2602.19919"})
 
 
 class TestUnusableDataFiles(unittest.TestCase):

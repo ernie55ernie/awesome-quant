@@ -95,8 +95,10 @@ fragment RepoFields on Repository {
 GITHUB_REPO_RE = re.compile(
     r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)"
 )
+# A paper's abstract, PDF or HTML page, from arxiv.org or www.arxiv.org (#36). Digits right after the id
+# mean it was mistyped, so it isn't read as another paper's id.
 ARXIV_RE = re.compile(
-    r"https?://arxiv\.org/abs/(\d+\.\d+)"
+    r"https?://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5})(?!\d)"
 )
 # arXiv's API takes many ids per request, and its terms ask for no more than one request every three
 # seconds: https://info.arxiv.org/help/api/tou.html
