@@ -1077,7 +1077,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             "https://github.com/old/name",  # renamed to new/name
             "https://github.com/gone/repo",  # not found
             "https://github.com/tiny/repo",  # too few stars
-            "https://github.com/saved/engine",  # already listed, so not looked up
+            "https://github.com/Saved/Engine",  # already listed as saved/engine, so not looked up
         ])
         table = {
             "saved/engine": gql_node(1, "saved/engine"),
@@ -1097,6 +1097,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             ("Backtesting", "saved/engine", False),
             ("Source Lists", self.SEED, False),
         ])
+        self.assertEqual({r.get("type") for r in final["Backtesting"]}, {"github"})
 
 
 def api_response(status, body=None, headers=None):
