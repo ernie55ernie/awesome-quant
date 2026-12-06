@@ -1363,19 +1363,23 @@ class TestLinksInSeedLists(unittest.TestCase):
             "- [A](https://arxiv.org/abs/1706.10059) and [its PDF](https://arxiv.org/pdf/1706.10059v2)\n"
             "- [B](https://arxiv.org/pdf/2106.01345v2.pdf), [C](http://www.arxiv.org/abs/2311.00045)\n"
             "- [D](https://arxiv.org/html/2602.19919v1), and a mistyped id: https://arxiv.org/abs/1801.123456\n"
+            "- [E](https://arxiv.org/abs/0907.4290), an id from before 2015, with four digits after the dot\n"
             "- Not papers: https://arxiv.org/list/q-fin/recent, https://arxiv.org/archive/q-fin\n"
         )
-        self.assertEqual(self.ids(markdown, "arxiv"), {"1706.10059", "2106.01345", "2311.00045", "2602.19919"})
+        self.assertEqual(self.ids(markdown, "arxiv"),
+                         {"1706.10059", "2106.01345", "2311.00045", "2602.19919", "0907.4290"})
 
     def test_github_links_are_read_as_repos(self):
         markdown = (
             "- [Engine](https://github.com/Owner/Engine): backtesting. See https://github.com/owner/tool.\n"
             "- [Clone](https://github.com/owner/lib.git), [profile](https://github.com/owner/.github)\n"
+            "- [Agents](https://github.com/owner/agents_/tree/main)\n"
             "- Not repos: https://github.com/features/codespaces, https://github.com/sponsors/someone,\n"
             "  https://github.com/Topics/trading, https://github.com/orgs/team/projects/1,\n"
             "  https://github.com/owner/...\n"
         )
-        self.assertEqual(self.ids(markdown, "github"), {"Owner/Engine", "owner/tool", "owner/lib", "owner/.github"})
+        self.assertEqual(self.ids(markdown, "github"),
+                         {"Owner/Engine", "owner/tool", "owner/lib", "owner/.github", "owner/agents_"})
 
     def test_hugging_face_ids_end_with_the_name(self):
         markdown = (
