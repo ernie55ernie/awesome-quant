@@ -27,9 +27,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     every rule files a repo, specific rules come before general ones, and curated repos aren't
     rejected by negative keywords (#26).
 16. Every curated repo loads and names a known section, and each name is curated once (#27).
-17. arXiv papers linked from seed lists are looked up 50 to a request, over https and 3 seconds apart,
-    as arXiv's API terms ask. Saved papers and models aren't looked up again, and SSRN links are
-    ignored (#28).
+17. Links in seed lists are looked up in bulk: repos with GraphQL, 50 to a query, and arXiv papers
+    50 to a request, over https and 3 seconds apart, as arXiv's API terms ask. Saved papers and models
+    aren't looked up again, and SSRN links are ignored (#28).
 """
 
 import contextlib
@@ -612,6 +612,7 @@ class FakeGraphQL:
     `table` maps lower-case "owner/name" to a node (found), None (NOT_FOUND) or "ERROR"
     (another error type). Names not in the table are reported as NOT_FOUND. `status` is the
     HTTP status of every call, or a list with one status per call (the last one repeats).
+    `queries` lists the names each call looked up, lower-case and sorted.
     """
 
     QUERY_FIELD_RE = re.compile(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)')
@@ -620,6 +621,7 @@ class FakeGraphQL:
         self.table = table
         self.statuses = status if isinstance(status, list) else [status]
         self.calls = 0
+        self.queries = []
 
     def __call__(self, url, json=None, headers=None, timeout=None):
         response = mock.Mock()
@@ -627,8 +629,10 @@ class FakeGraphQL:
         self.calls += 1
         response.headers = {}
         response.text = "upstream error"
+        fields = self.QUERY_FIELD_RE.findall(json["query"])
+        self.queries.append(sorted(f"{owner}/{name}".lower() for _, owner, name in fields))
         data, errors = {}, []
-        for alias, owner, name in self.QUERY_FIELD_RE.findall(json["query"]):
+        for alias, owner, name in fields:
             node = self.table.get(f"{owner}/{name}".lower())
             data[alias] = node if isinstance(node, dict) else None
             if not isinstance(node, dict):
@@ -1064,6 +1068,35 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         ])
         new_paper = next(r for r in final["Research Papers & Articles"] if r["html_url"].endswith("2401.00002"))
         self.assertTrue(new_paper["seed_discovered"])
+
+    def test_seed_pass_looks_repos_up_with_graphql(self):
+        """Repos linked from a seed list are looked up together with GraphQL, not with a REST request each (#28)."""
+        readme = "\n".join([
+            "https://github.com/new/engine",
+            "https://github.com/New/Engine",  # the same repo, looked up once
+            "https://github.com/old/name",  # renamed to new/name
+            "https://github.com/gone/repo",  # not found
+            "https://github.com/tiny/repo",  # too few stars
+            "https://github.com/saved/engine",  # already listed, so not looked up
+        ])
+        table = {
+            "saved/engine": gql_node(1, "saved/engine"),
+            "new/engine": gql_node(2, "new/engine"),
+            "old/name": gql_node(3, "new/name"),
+            "tiny/repo": gql_node(4, "tiny/repo", stars=5),
+        }
+        final, fake, urls = self.run_seed_pass(readme, {"Backtesting": [saved_record("saved/engine")]}, table=table)
+        # The first query is the refresh of the saved repo and the seed list.
+        self.assertEqual(fake.queries[1:], [["gone/repo", "new/engine", "old/name", "tiny/repo"]])
+        self.assertEqual(urls, [])
+        listed = sorted((cat, r["full_name"], bool(r.get("seed_discovered")))
+                        for cat, repos in final.items() for r in repos)
+        self.assertEqual(listed, [
+            ("Backtesting", "new/engine", True),
+            ("Backtesting", "new/name", True),
+            ("Backtesting", "saved/engine", False),
+            ("Source Lists", self.SEED, False),
+        ])
 
 
 def api_response(status, body=None, headers=None):

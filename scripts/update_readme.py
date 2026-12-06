@@ -71,7 +71,7 @@ def get_api_key(service: str) -> str | None:
 
 GITHUB_API = "https://api.github.com"
 GITHUB_GRAPHQL_URL = f"{GITHUB_API}/graphql"
-# Repositories looked up per GraphQL query when refreshing saved metadata.
+# Repositories looked up per GraphQL query, by the metadata refresh and the seed pass.
 GRAPHQL_BATCH_SIZE = 50
 
 GITHUB_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
@@ -454,7 +454,8 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
 
     Returns {name.lower(): record} for repositories GitHub found (lookups follow renames and
     transfers) and {name.lower(): None} for those it reports as NOT_FOUND. Names whose lookup
-    failed for any other reason are left out, so callers keep their saved data.
+    failed for any other reason are left out: the refresh keeps their saved data, and the seed
+    pass skips them until the next run.
     """
     results: dict[str, dict[str, Any] | None] = {}
     names = sorted({name.strip().lower() for name in full_names if GITHUB_FULL_NAME_RE.match(name.strip())})
@@ -470,7 +471,7 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
         try:
             payload = post_graphql(query, headers)
         except Exception as exc:
-            print(f"Metadata refresh failed for a batch of {len(batch)} repos; keeping saved data: {exc}", file=sys.stderr)
+            print(f"GitHub lookup failed for a batch of {len(batch)} repos: {exc}", file=sys.stderr)
             continue
         data = payload.get("data") or {}
         not_found = {
@@ -1442,8 +1443,16 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         discovered[unique_key]["count"] += 1
                 time.sleep(1.5)
 
-            # Look the linked arXiv papers up together, many to a request. Saved papers and models are in
-            # `seen` under the page they're listed at, so they aren't looked up again (#28).
+            # Look the linked repos up with GraphQL, 50 to a query, and the linked arXiv papers with arXiv's API,
+            # many to a request. Saved papers and models are in `seen` under the page they're listed at, so
+            # they aren't looked up again (#28).
+            repo_names = sorted({item["id"].lower() for item in discovered.values()
+                                 if item["type"] == "github" and item["id"].lower() not in seen})
+            linked_repos = fetch_repos_graphql(repo_names, headers)
+            found = sum(1 for meta in linked_repos.values() if meta)
+            print(f"Looked up {len(repo_names)} GitHub repos linked from seed lists: {found} found, "
+                  f"{len(linked_repos) - found} not found, {len(repo_names) - len(linked_repos)} lookups failed",
+                  file=sys.stderr)
             arxiv_ids = [item["id"] for item in discovered.values()
                          if item["type"] == "arxiv" and arxiv_url(item["id"]) not in seen]
             print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists", file=sys.stderr)
@@ -1454,11 +1463,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 link_id = item["id"]
 
                 if link_type == "github":
-                    if link_id.lower() in seen:
-                        continue
-                    owner, repo = link_id.split("/")
-                    meta = fetch_repo_metadata(owner, repo, headers)
-                    time.sleep(1.0)
+                    meta = linked_repos.get(link_id.lower())
                     if not meta or is_bad_repo(meta, curated_map):
                         continue
                     meta["type"] = "github"
