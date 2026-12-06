@@ -30,8 +30,10 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 17. Links in seed lists are looked up in bulk: repos with GraphQL, 50 to a query, and arXiv papers
     50 to a request, over https and 3 seconds apart, as arXiv's API terms ask. Saved papers and models
     aren't looked up again, and SSRN links are ignored (#28).
+18. A seed list's README is read whatever its file is called, and one that can't be read is reported (#56).
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -1024,12 +1026,17 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             response._content = (arxiv or arxiv_feed()).encode("utf-8")
             return response
 
+        def fetch_readme_text(owner, repo, headers):
+            # With the run's token, as the seed pass's other GitHub requests are made (#56).
+            self.assertEqual(headers, self.TOKEN_HEADERS)
+            return readme
+
         seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
                      "description": "A curated list of quant trading resources", "stargazers_count": 900}
         with (
             mock.patch.object(ur, "get_api_key", lambda name: "test-token" if name == "GITHUB_TOKEN" else None),
             mock.patch.object(ur, "search_repositories", lambda query, headers: []),
-            mock.patch.object(ur, "fetch_readme_text", lambda owner, repo, branch="main": readme),
+            mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
             mock.patch.object(ur.requests, "get", get),
             contextlib.redirect_stderr(io.StringIO()),
@@ -1288,6 +1295,57 @@ class TestSeedLinkLookups(unittest.TestCase):
         self.assertEqual(len(self.urls), 2)
         self.assertEqual(list(papers), ["2401.00050"])
         self.assertIn("Failed arXiv lookup of 50 papers: connection reset", log)
+
+
+class TestReadingSeedLists(unittest.TestCase):
+    """Offline tests for reading a seed list's README (#56)."""
+
+    def setUp(self):
+        self.sleeps = []
+        for patcher in (
+            mock.patch.object(ur.time, "sleep", self.sleeps.append),
+            # Any real network call is a test failure.
+            mock.patch.object(ur.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def read_readme(self, response):
+        """Call fetch_readme_text while GitHub answers with `response`. Returns the text, the requests, and the log."""
+        requests_made = []
+
+        def get(url, headers=None, timeout=None):
+            requests_made.append((url, headers))
+            return response
+
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            text = ur.fetch_readme_text("owner", "list", {"Authorization": "Bearer test-token"})
+        return text, requests_made, log.getvalue()
+
+    def test_readme_is_read_whatever_its_file_is_called(self):
+        readme = "# 量化交易 A list\n- [Engine](https://github.com/new/engine): backtesting\n"
+        encoded = base64.b64encode(readme.encode("utf-8")).decode("ascii")
+        # GitHub breaks the base64 content into lines of 60 characters.
+        content = "".join(encoded[i:i + 60] + "\n" for i in range(0, len(encoded), 60))
+        text, requests_made, log = self.read_readme(
+            api_response(200, {"name": "Readme.md", "path": "Readme.md", "encoding": "base64", "content": content})
+        )
+        self.assertEqual(text, readme)
+        self.assertEqual(requests_made, [("https://api.github.com/repos/owner/list/readme",
+                                          {"Authorization": "Bearer test-token"})])
+        self.assertEqual(log, "")
+
+    def test_unreadable_readme_is_reported(self):
+        for label, response, reason in (
+            ("no README", api_response(404, {"message": "Not Found"}), "GitHub API error 404"),
+            ("over 1 MB", api_response(200, {"name": "README.md", "encoding": "none", "content": ""}),
+             "content isn't base64 (encoding 'none')"),
+        ):
+            with self.subTest(label):
+                text, _, log = self.read_readme(response)
+                self.assertEqual(text, "")
+                self.assertIn(f"Failed README: owner/list — {reason}", log)
+        self.assertEqual(self.sleeps, [])
 
 
 class TestUnusableDataFiles(unittest.TestCase):

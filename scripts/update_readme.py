@@ -16,6 +16,7 @@ categories, and rewrites README.md.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import functools
 import html
@@ -721,21 +722,22 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
     return []
 
 
-def fetch_readme_text(owner: str, repo: str, default_branch: str = "main") -> str:
-    candidates = [
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{default_branch}/README.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/{default_branch}/readme.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/main/README.md",
-        f"https://raw.githubusercontent.com/{owner}/{repo}/master/README.md",
-    ]
-    for url in candidates:
-        try:
-            response = requests.get(url, timeout=30)
-            if response.status_code == 200 and response.text.strip():
-                return response.text
-        except requests.RequestException:
-            pass
-    return ""
+def fetch_readme_text(owner: str, repo: str, headers: dict[str, str]) -> str:
+    """Return a repo's README, whatever its file is called, or "" if it can't be read.
+
+    GitHub's readme endpoint returns the file the repo page shows, from the default branch, so a list
+    whose README is Readme.md or README.rst is read too (#56). A README that can't be read is reported,
+    since the list then adds no links.
+    """
+    try:
+        data = request_json(f"{GITHUB_API}/repos/{owner}/{repo}/readme", headers)
+        if data.get("encoding") != "base64":
+            # Such as a file over 1 MB, which GitHub's contents API sends without its content.
+            raise ValueError(f"content isn't base64 (encoding {data.get('encoding')!r})")
+        return base64.b64decode(data["content"]).decode("utf-8", errors="replace")
+    except Exception as exc:
+        print(f"Failed README: {owner}/{repo} — {exc}", file=sys.stderr)
+        return ""
 
 
 def extract_links(markdown_text: str) -> set[tuple[str, str, str]]:
@@ -1429,8 +1431,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 seen.add(f"{owner}/{repo}".lower())
                 seen.add(seed_normalized)
 
-                default_branch = seed_meta.get("default_branch") or "main"
-                readme_text = fetch_readme_text(owner, repo, default_branch)
+                readme_text = fetch_readme_text(owner, repo, headers)
                 for link_type, linked_url, link_id in extract_links(readme_text):
                     if link_type == "github" and linked_url == seed_normalized:
                         continue
