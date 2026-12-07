@@ -860,13 +860,15 @@ def card_summary(card: str) -> str:
     The YAML header, HTML comments, code, headings, tables, HTML, quotes and lists are skipped, and so are
     paragraphs of fewer than 6 words, such as a lone link, and the text of Hugging Face's card templates.
     A paragraph that leads into a list keeps only its full sentences. Links keep their text, images and
-    markup are dropped, and a summary over 300 characters is cut at a word.
+    markup are dropped, and a summary over 300 characters is cut at a word. Only the first 32,768
+    characters after the YAML header are read.
     """
-    text = re.sub(r"<!--.*?-->", "", card.lstrip("\ufeff"), flags=re.S)
-    lines = text.split("\n")
-    if lines[0].strip() == "---":  # the YAML header
+    lines = card.lstrip("\ufeff").split("\n")
+    if lines[0].strip() == "---":  # the YAML header, which lists a dataset's columns, so it can be long
         end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), len(lines))
         lines = lines[end + 1:]
+    # Only the start of the rest is read: the time to parse it grows with the square of its size.
+    lines = re.sub(r"<!--.*?-->", "", "\n".join(lines)[:32_768], flags=re.S).split("\n")
     paragraph: list[str] = []
     in_code = False
     for line in lines + [""]:
@@ -915,7 +917,7 @@ def fetch_huggingface_card_summary(hf_id: str, is_dataset: bool = False) -> str 
     try:
         response = requests.get(f"{huggingface_url(hf_id, is_dataset)}/raw/main/README.md", timeout=15)
         if response.status_code == 200:
-            return card_summary(response.text[:32_768])  # the start: the time to parse grows with the square
+            return card_summary(response.text)
         if response.status_code in (401, 404):
             return ""
         print(f"Failed HF card: {hf_id} — HTTP {response.status_code}", file=sys.stderr)

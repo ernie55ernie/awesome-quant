@@ -50,8 +50,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     task are asked for, and its task is labeled, not given as its description: each listed entry is
     described by the first paragraph of prose in its card. Of the copies of a model or dataset uploaded
     by other owners, the best-scored is kept. A run without search asks nothing of Hugging Face (#33).
-    Markup a card writes with entities is dropped like the rest, only a card's first 32,768 characters are
-    read, and likes that fall to 0 are saved as 0.
+    Markup a card writes with entities is dropped like the rest, only the first 32,768 characters after a
+    card's YAML header are read, and likes that fall to 0 are saved as 0.
 """
 
 import base64
@@ -2098,6 +2098,16 @@ class TestHuggingFaceCards(unittest.TestCase):
         huggingface = FakeHuggingFace(cards={"quant/long": card})
         with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(ur.fetch_huggingface_card_summary("quant/long"), "")
+
+    def test_a_long_yaml_header_isnt_counted_in_the_start_that_is_read(self):
+        """A dataset card's YAML header lists every column, so it can run past the 32,768 characters read (#33)."""
+        columns = "".join(f"    - name: factor_{i:03d}\n      dtype: float64\n" for i in range(800))
+        card = ("---\ndataset_info:\n  features:\n" + columns
+                + "---\n\nDaily values of 800 equity factors for US stocks.\n")
+        huggingface = FakeHuggingFace(cards={"datasets/quant/factors": card})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/factors", is_dataset=True),
+                             "Daily values of 800 equity factors for US stocks.")
 
     def test_a_card_without_prose_has_no_summary(self):
         self.assertEqual(ur.card_summary(""), "")
