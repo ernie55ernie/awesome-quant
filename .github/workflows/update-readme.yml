@@ -40,6 +40,8 @@ jobs:
       - name: Update README
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Google Scholar searches, four a run (#32). Without this secret, the run skips them.
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
         run: python scripts/update_readme.py
 
       # Besides the code, the tests check the README and data files this run generated, before they are committed.
