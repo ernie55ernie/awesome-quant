@@ -29,7 +29,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, NoReturn
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, quote_plus, urlparse
 
 # Auto-detect local .venv site-packages if available
 _venv_lib = Path(__file__).resolve().parent.parent / ".venv" / "lib"
@@ -49,6 +49,8 @@ CANDIDATES_MD_PATH = DATA_DIR / "candidates_to_review.md"
 SEED_SOURCES_PATH = Path("data/seed_sources.txt")
 # Papers that Research Papers & Articles never cuts, by arXiv id (#58).
 PINNED_PAPERS_PATH = DATA_DIR / "pinned_papers.txt"
+# Google Scholar search keywords: each run searches four of them, picked by the date.
+SCHOLAR_KEYWORDS_PATH = DATA_DIR / "scholar_keywords.txt"
 CONFIG_PATH = Path("api_keys.json")
 
 INTERNAL_CATEGORIES = {
@@ -300,6 +302,10 @@ CATEGORY_LIMIT = 20
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20
 MAX_DAYS_SINCE_PUSH = 3650
+# Google Scholar results take at most 10 of Research Papers & Articles' 50 places. Each run's results
+# replace the last run's, unless it finds none, and a saved one is dropped 30 days after it was found (#32).
+SCHOLAR_LIMIT = 10
+SCHOLAR_MAX_AGE_DAYS = 30
 
 def github_headers() -> dict[str, str]:
     headers = {
@@ -679,6 +685,14 @@ def fetch_arxiv_papers(arxiv_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     return papers
 
 
+def without_key(text: str, key: str) -> str:
+    """`text` with `key` replaced by ***, as given and as URL-encoded.
+
+    SerpApi takes its key in the request URL, and requests' connection errors quote that URL (#32).
+    """
+    return text.replace(key, "***").replace(quote_plus(key), "***")
+
+
 def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
     url = "https://serpapi.com/search"
     params = {
@@ -695,10 +709,62 @@ def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
         elif response.status_code == 401:
             print("SerpApi Error: Invalid API key.", file=sys.stderr)
         else:
-            print(f"SerpApi Error {response.status_code}: {response.text[:200]}", file=sys.stderr)
+            body = without_key(response.text, api_key)[:200]
+            print(f"SerpApi Error {response.status_code}: {body}", file=sys.stderr)
     except Exception as exc:
-        print(f"Failed SerpApi: {query} — {exc}", file=sys.stderr)
+        print(f"Failed SerpApi: {query} — {without_key(str(exc), api_key)}", file=sys.stderr)
     return []
+
+
+def is_expired_scholar_result(paper: dict[str, Any]) -> bool:
+    """True for a Google Scholar result found SCHOLAR_MAX_AGE_DAYS or more days ago (#32).
+
+    Results saved before found_at was saved have no date, and count as expired.
+    """
+    return paper.get("source") == "scholar" and days_since(paper.get("found_at")) >= SCHOLAR_MAX_AGE_DAYS
+
+
+def add_scholar_results(
+    papers: dict[str, dict[str, Any]], seen: set[str], results_by_keyword: list[tuple[str, list[dict[str, Any]]]]
+) -> None:
+    """List this run's Google Scholar results in place of the saved ones, at most SCHOLAR_LIMIT of them (#32).
+
+    `papers` is Research Papers & Articles by URL, and `results_by_keyword` holds what each keyword's
+    search returned, best first. The places go to each keyword's best result, then each one's second,
+    and so on. A link that's already listed is skipped. Saved results' links aren't in `seen`, so a saved
+    result that's found again is listed again. If the searches found nothing, the saved results stay
+    until they expire.
+    """
+    if not any(results for _, results in results_by_keyword):
+        return
+    for url in [url for url, paper in papers.items() if paper.get("source") == "scholar"]:
+        del papers[url]
+    found_at = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    in_turn = sorted(
+        ((rank, keyword, result) for keyword, results in results_by_keyword for rank, result in enumerate(results)),
+        key=lambda item: item[0],
+    )
+    listed = 0
+    for _, keyword, result in in_turn:
+        if listed == SCHOLAR_LIMIT:
+            break
+        link = result.get("link")
+        if not link or link in seen:
+            continue
+        pub_info = result.get("publication_info", {}).get("summary", "")
+        papers[link] = {
+            "type": "paper",
+            "source": "scholar",
+            "search_keyword": keyword,
+            "full_name": result.get("title", "Unknown Title"),
+            "html_url": link,
+            "description": " ".join(f"{pub_info}. {result.get('snippet', '')}".split()),
+            "pushed_at": None,
+            "found_at": found_at,
+            "seed_discovered": True,
+        }
+        seen.add(link)
+        listed += 1
 
 
 
@@ -1394,7 +1460,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         seen.add(old_name)
 
     for repo in saved_records:
-        if is_bad_repo(repo, curated_map):
+        if is_bad_repo(repo, curated_map) or is_expired_scholar_result(repo):
             continue
         url = repo.get("html_url")
         if not url:
@@ -1412,7 +1478,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if full_name:
                 seen.add(full_name)
             seen.add(url)
-        else:
+        elif repo.get("source") != "scholar":
+            # A saved Scholar result doesn't claim its URL, so the seed pass lists a linked or pinned
+            # paper as an arXiv paper, in its place (#32).
             seen.add(url)
 
     if not skip_search:
@@ -1549,7 +1617,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     print(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", file=sys.stderr)
 
         # 4. Keywords & SerpApi Discovery
-        keywords_path = Path("data/scholar_keywords.txt")
+        keywords_path = SCHOLAR_KEYWORDS_PATH
         if not keywords_path.exists():
             print(f"Warning: {keywords_path} does not exist.", file=sys.stderr)
             keywords = []
@@ -1567,48 +1635,12 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         if not serpapi_key:
             print("Skipping SerpApi discovery because SERPAPI_KEY is not set.", file=sys.stderr)
         else:
-            category = "Research Papers & Articles"
-            if category in grouped:
-                urls_to_remove = []
-                for url, repo in grouped[category].items():
-                    if repo.get("search_keyword") in keywords:
-                        urls_to_remove.append(url)
-                for url in urls_to_remove:
-                    del grouped[category][url]
-                    if url in seen:
-                        seen.remove(url)
-
+            results_by_keyword = []
             for kw in keywords:
                 print(f"Fetching Google Scholar for: {kw}", file=sys.stderr)
-                results = fetch_serpapi_scholar(kw, serpapi_key)
-                for res in results:
-                    link = res.get("link")
-                    if not link:
-                        continue
-                    if link in seen:
-                        continue
-                    
-                    title = res.get("title", "Unknown Title")
-                    pub_info = res.get("publication_info", {}).get("summary", "")
-                    snippet = res.get("snippet", "")
-                    
-                    desc = f"{pub_info}. {snippet}".strip()
-                    desc = " ".join(desc.split())
-                    
-                    meta = {
-                        "type": "paper",
-                        "source": "scholar",
-                        "search_keyword": kw,
-                        "full_name": title,
-                        "html_url": link,
-                        "description": desc,
-                        "pushed_at": None,
-                        "seed_discovered": True,
-                    }
-                    category = "Research Papers & Articles"
-                    grouped[category][link] = meta
-                    seen.add(link)
+                results_by_keyword.append((kw, fetch_serpapi_scholar(kw, serpapi_key)))
                 time.sleep(1.0)
+            add_scholar_results(grouped["Research Papers & Articles"], seen, results_by_keyword)
 
 
         # 6. Hugging Face Automated Discovery
@@ -1794,7 +1826,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             forks = repo.get("forks_count") or repo.get("forks") or 0
             stars = repo.get("stargazers_count") or repo.get("stars") or 0
 
-            compact[category].append({
+            entry = {
                 "id": repo.get("id") if github_id_key(repo) else None,
                 "full_name": repo.get("full_name"),
                 "type": repo.get("type", "github"),
@@ -1811,7 +1843,10 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 "pushed_at": repo.get("pushed_at"),
                 "license": license_id,
                 "seed_discovered": repo.get("seed_discovered"),
-            })
+            }
+            if repo.get("source") == "scholar":
+                entry["found_at"] = repo.get("found_at")  # for its expiry (#32)
+            compact[category].append(entry)
 
     DATA_PATH.write_text(
         json.dumps(compact, indent=2, ensure_ascii=False) + "\n",
