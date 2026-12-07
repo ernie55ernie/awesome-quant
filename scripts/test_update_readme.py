@@ -6,7 +6,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 3. Domain relevance validation filters out non-quant repositories (e.g. HR dashboards, generic dev tools).
 4. Candidates to Review are completely purged from public README.md into internal artifacts.
 5. README formatting, markdown links, and data integrity remain valid.
-6. Hugging Face models and datasets are preserved and exempt from GitHub star thresholds.
+6. Hugging Face models and datasets need 5 likes or 500 downloads instead of GitHub's star and push
+   thresholds, and one without a date scores as old (#33).
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
 9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), Candidates to Review isn't cut,
@@ -44,6 +45,13 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     stay while later searches find nothing, and are dropped 30 days after they were found. A pinned or
     linked paper saved as a Scholar result is looked up and listed as an arXiv paper in its place, so
     replacing the Scholar results doesn't drop it (#32).
+25. In a run that searches, saved Hugging Face models and datasets are looked up again before they're held
+    to 5 likes or 500 downloads, as the ones the day's searches and seed lists find are. A model's date and
+    task are asked for, and its task is labeled, not given as its description: each listed entry is
+    described by the first paragraph of prose in its card. Of the copies of a model or dataset uploaded
+    by other owners, the best-scored is kept. A run without search asks nothing of Hugging Face (#33).
+    Markup a card writes with entities is dropped like the rest, only the first 32,768 characters after a
+    card's YAML header are read, and likes that fall to 0 are saved as 0.
 """
 
 import base64
@@ -203,15 +211,27 @@ class TestUpdateReadme(unittest.TestCase):
             dummy_repo = {"full_name": "quant/engine", "description": text}
             self.assertTrue(ur.is_domain_relevant(dummy_repo, self.cat_map), f"Real quant case failed: {text}")
 
-    def test_huggingface_exempt_from_bad_repo(self):
-        """Verify that Hugging Face models and datasets are not pruned due to low star counts."""
-        hf_models = [
-            {"type": "huggingface", "source": "huggingface", "full_name": "user/fin-model", "stars": 0, "stargazers_count": 0},
-            {"type": "huggingface_dataset", "source": "huggingface", "full_name": "user/fin-dataset", "stars": 1, "stargazers_count": 1},
-        ]
-        for item in hf_models:
-            self.assertFalse(ur.is_bad_repo(item, self.cat_map))
-            self.assertEqual(ur.classify_repo(item, self.cat_map), "AI Models & Datasets")
+    def test_huggingface_needs_likes_or_downloads(self):
+        """Hugging Face models and datasets need 5 likes or 500 downloads, not GitHub's stars and pushes (#33)."""
+        def item(kind, likes, downloads):
+            # No date and no description, which GitHub's checks would hold against a repo.
+            return {"type": kind, "source": "huggingface", "full_name": "user/fin-item",
+                    "stargazers_count": likes, "downloads": downloads}
+
+        for kind in ("huggingface", "huggingface_dataset"):
+            self.assertTrue(ur.is_bad_repo(item(kind, 4, 499), self.cat_map))
+            self.assertTrue(ur.is_bad_repo(item(kind, None, None), self.cat_map))
+            self.assertFalse(ur.is_bad_repo(item(kind, 5, 0), self.cat_map))
+            self.assertFalse(ur.is_bad_repo(item(kind, 0, 500), self.cat_map))
+            self.assertEqual(ur.classify_repo(item(kind, 5, 0), self.cat_map), "AI Models & Datasets")
+        # Curated, one is kept below the minimum, as a curated repo is kept below GitHub's.
+        self.assertFalse(ur.is_bad_repo(item("huggingface", 0, 0), {"user/fin-item": "AI Models & Datasets"}))
+
+    def test_huggingface_entry_without_a_date_scores_as_old(self):
+        """A Hugging Face entry without a date gets no recency score, not the full one (#33)."""
+        undated = {"type": "huggingface", "source": "huggingface", "stargazers_count": 10, "downloads": 1000}
+        self.assertEqual(ur.repo_score(undated), 1000 * 0.1 + 10 * 2.0)
+        self.assertGreater(ur.repo_score(dict(undated, pushed_at=RECENT_PUSH)), ur.repo_score(undated) + 190)
 
     def test_classification_and_candidates(self):
         """Verify category rules and candidate triage fallback."""
@@ -719,6 +739,67 @@ def saved_scholar_result(name, days_ago):
     return record
 
 
+def hf_item(hf_id, likes, downloads, pushed_at=RECENT_PUSH, task=None):
+    """A model or dataset as Hugging Face's API describes it, with each field a record is made from."""
+    item = {"id": hf_id, "likes": likes, "downloads": downloads, "lastModified": pushed_at}
+    if task:
+        item["pipeline_tag"] = task
+    return item
+
+
+def saved_hf_record(hf_id, likes, downloads, is_dataset=False, **extra):
+    """A Hugging Face model (or dataset) as stored in data/github_repos.json."""
+    record = {"type": "huggingface_dataset" if is_dataset else "huggingface", "source": "huggingface",
+              "full_name": hf_id, "html_url": ur.huggingface_url(hf_id, is_dataset), "description": "",
+              "stars": likes, "stargazers_count": likes,  # save_data() writes both
+              "downloads": downloads, "pushed_at": RECENT_PUSH, "seed_discovered": True}
+    record.update(extra)
+    return record
+
+
+class FakeHuggingFace:
+    """Stands in for requests.get against Hugging Face's API and its cards (#33).
+
+    `api` maps "models/<id>" or "datasets/<id>" to an item (see hf_item), and "models?<query>" or
+    "datasets?<query>" to the list a search finds. As from the real API, an item has only the fields asked
+    for with expand[], and its id, and asking for a dataset's pipeline_tag is refused with a 400.
+    `cards` maps "<id>" or "datasets/<id>" to a card's text. Whatever isn't there answers 404, and an int
+    answers with that HTTP status. `requests` lists what was asked for, in order, by those same keys.
+    """
+
+    CARD_PATH = "/raw/main/README.md"
+
+    def __init__(self, api=None, cards=None):
+        self.api, self.cards, self.requests = api or {}, cards or {}, []
+
+    def __call__(self, url, params=None, timeout=None):
+        prefix = "https://huggingface.co/"
+        if not url.startswith(prefix):
+            raise AssertionError(f"unexpected HTTP GET: {url}")
+        path = url[len(prefix):]
+        if path.endswith(self.CARD_PATH):
+            key = path[: -len(self.CARD_PATH)]
+            answer = self.cards.get(key, 404)
+        else:
+            if not path.startswith("api/"):
+                raise AssertionError(f"unexpected HTTP GET: {url}")
+            key = path[len("api/"):] + (f"?{params['search']}" if "search" in params else "")
+            fields = {"id", *params["expand[]"]}
+            answer = self.api.get(key, 404)
+            if key.startswith("datasets") and "pipeline_tag" in fields:
+                answer = 400
+            elif not isinstance(answer, int):
+                items = answer if isinstance(answer, list) else [answer]
+                items = [{name: value for name, value in item.items() if name in fields} for item in items]
+                answer = json.dumps(items if isinstance(answer, list) else items[0])
+        self.requests.append(key)
+        response = ur.requests.Response()
+        response.status_code = answer if isinstance(answer, int) else 200
+        response._content = ("error" if isinstance(answer, int) else answer).encode("utf-8")
+        response.encoding = "utf-8"
+        return response
+
+
 class TestMetadataRefreshAndDedupe(unittest.TestCase):
     """Offline tests for metadata refresh (#24) and cross-category dedupe (#25)."""
 
@@ -1067,19 +1148,23 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     SEED = "seed/awesome-quant"
 
-    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None):
+    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None, huggingface=None):
         """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
 
         `arxiv` is the feed arXiv's API answers with, and `pinned` the arXiv ids in data/pinned_papers.txt.
         With `scholar`, Google Scholar is searched too: it answers each of SCHOLAR_KEYWORDS with a
-        scholar_result() for each name in scholar[keyword], or with nothing.
+        scholar_result() for each name in scholar[keyword], or with nothing. `huggingface`, a
+        FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404.
         Returns the final lists, the GraphQL fake, and the URL of every GET request. The run's log is left
         in self.seed_pass_log.
         """
         urls = []
+        huggingface = huggingface or FakeHuggingFace()
 
-        def get(url, timeout=None, **_):
+        def get(url, timeout=None, params=None):
             urls.append(url)
+            if url.startswith("https://huggingface.co/"):
+                return huggingface(url, params=params, timeout=timeout)
             if not url.startswith("https://export.arxiv.org/"):
                 raise AssertionError(f"unexpected HTTP GET: {url}")
             response = ur.requests.Response()
@@ -1130,8 +1215,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             readme,
             {"Research Papers & Articles": [saved_paper], "AI Models & Datasets": [saved_dataset]},
             arxiv=arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution")),
+            huggingface=FakeHuggingFace(api={"datasets/quant/ticks": hf_item("quant/ticks", 10, 1000)}),
         )
-        self.assertEqual(urls, ["https://export.arxiv.org/api/query?id_list=2401.00002&max_results=1"])
+        # The saved dataset is looked up once, as every saved one is refreshed, and the seed pass doesn't look
+        # it up again. Listed, its card is read (#33).
+        self.assertEqual(urls, [
+            "https://huggingface.co/api/datasets/quant/ticks",
+            "https://export.arxiv.org/api/query?id_list=2401.00002&max_results=1",
+            "https://huggingface.co/datasets/quant/ticks/raw/main/README.md",
+        ])
         listed = sorted((cat, r["html_url"]) for cat, repos in final.items() for r in repos)
         self.assertEqual(listed, [
             ("AI Models & Datasets", "https://huggingface.co/datasets/quant/ticks"),
@@ -1141,6 +1233,21 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         ])
         new_paper = next(r for r in final["Research Papers & Articles"] if r["html_url"].endswith("2401.00002"))
         self.assertTrue(new_paper["seed_discovered"])
+
+    def test_seed_pass_lists_only_popular_huggingface_links(self):
+        """A model or dataset a seed list links needs 5 likes or 500 downloads too, and only a listed one's card
+        is read (#33)."""
+        readme = "https://huggingface.co/quant/popular-model and https://huggingface.co/datasets/quant/quiet-data"
+        huggingface = FakeHuggingFace(
+            api={"models/quant/popular-model": hf_item("quant/popular-model", 12, 40, task="time-series-forecasting"),
+                 "datasets/quant/quiet-data": hf_item("quant/quiet-data", 0, 499)},
+            cards={"quant/popular-model": "# Popular\n\nForecasts intraday volatility of the largest US stocks.\n"},
+        )
+        final, _, _ = self.run_seed_pass(readme, {}, huggingface=huggingface)
+        self.assertEqual([(r["full_name"], r["description"]) for r in final["AI Models & Datasets"]],
+                         [("quant/popular-model", "Forecasts intraday volatility of the largest US stocks.")])
+        self.assertCountEqual(huggingface.requests,
+                              ["models/quant/popular-model", "datasets/quant/quiet-data", "quant/popular-model"])
 
     def test_seed_pass_looks_repos_up_with_graphql(self):
         """Repos linked from a seed list are looked up together with GraphQL, not with a REST request each (#28)."""
@@ -1317,6 +1424,142 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         for final in (without_search, finding_nothing):
             self.assertEqual([paper["html_url"] for paper in final["Research Papers & Articles"]],
                              ["https://scholar.example/29-days"])
+
+    def run_huggingface(self, saved, huggingface, keywords=(), skip_search=False):
+        """Run collect_repositories() with `saved` as the saved AI Models & Datasets list, against `huggingface`,
+        a FakeHuggingFace. GitHub's search, seed lists and Google Scholar find nothing, and Hugging Face is
+        searched for `keywords`. Returns the final lists.
+        """
+        with (
+            mock.patch.object(ur, "get_api_key", lambda name: None),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: []),
+            mock.patch.object(ur.requests, "get", huggingface),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            final, _ = self.run_collect({"AI Models & Datasets": saved}, curated={}, seeds=[], headers={},
+                                        skip_search=skip_search, keywords=keywords)
+        return final
+
+    def test_saved_huggingface_entries_are_looked_up_again(self):
+        """Saved models and datasets are looked up again before they're held to 5 likes or 500 downloads, and each
+        listed one is described by its card. A failed lookup or card request keeps the saved data (#33)."""
+        # Saved before #33: the task as its description, and no date.
+        gold = saved_hf_record("quant/gold-ppo", 3, 100, description="reinforcement-learning", pushed_at=None,
+                               search_keyword="an old keyword")
+        no_card = saved_hf_record("quant/no-card", 6, 0, description="time-series-forecasting", pushed_at=None)
+        faded = saved_hf_record("quant/ticks", 10, 1000, is_dataset=True)
+        busy = saved_hf_record("quant/busy-card", 8, 0, description="A summary from its card in an earlier run.")
+        unreachable = saved_hf_record("quant/saved-model", 9, 50, description="A saved summary of the model.",
+                                      pushed_at="2025-01-01T00:00:00Z", pipeline_tag="tabular-regression")
+        huggingface = FakeHuggingFace(
+            api={
+                "models/quant/gold-ppo": hf_item("quant/gold-ppo", 40, 60, task="reinforcement-learning"),
+                "models/quant/no-card": hf_item("quant/no-card", 6, 0, task="time-series-forecasting"),
+                "datasets/quant/ticks": hf_item("quant/ticks", 0, 20),
+                "models/quant/saved-model": 500,
+                "models/quant/busy-card": hf_item("quant/busy-card", 8, 0, task="tabular-classification"),
+            },
+            cards={
+                "quant/gold-ppo": "---\nlicense: mit\n---\n# Gold PPO\n\n"
+                                  "A PPO agent that trades gold on 15-minute bars.\n",
+                "quant/saved-model": 503,
+                "quant/busy-card": 503,
+            },
+        )
+        final = self.run_huggingface([gold, no_card, faded, busy, unreachable], huggingface)
+        fields = ("stargazers_count", "downloads", "pushed_at", "pipeline_tag", "description", "search_keyword")
+        self.assertEqual([{field: repo.get(field) for field in fields} for repo in final["AI Models & Datasets"]], [
+            {"stargazers_count": 40, "downloads": 60, "pushed_at": RECENT_PUSH,
+             "pipeline_tag": "reinforcement-learning", "description": "A PPO agent that trades gold on 15-minute bars.",
+             "search_keyword": "an old keyword"},
+            {"stargazers_count": 8, "downloads": 0, "pushed_at": RECENT_PUSH, "pipeline_tag": "tabular-classification",
+             "description": "A summary from its card in an earlier run.", "search_keyword": None},
+            {"stargazers_count": 6, "downloads": 0, "pushed_at": RECENT_PUSH, "pipeline_tag": "time-series-forecasting",
+             "description": "", "search_keyword": None},
+            {field: unreachable.get(field) for field in fields},
+        ])
+        # Each saved entry is looked up once, and only the listed ones' cards are read.
+        self.assertEqual(huggingface.requests, [
+            "models/quant/gold-ppo", "models/quant/no-card", "datasets/quant/ticks", "models/quant/busy-card",
+            "models/quant/saved-model", "quant/gold-ppo", "quant/busy-card", "quant/no-card", "quant/saved-model",
+        ])
+
+    def test_huggingface_copies_keep_the_best_scored(self):
+        """Models (or datasets) with one name under different owners are copies, and only the best-scored is kept.
+        Names are compared without case or punctuation, and a model isn't a copy of a dataset (#33)."""
+        saved = [
+            saved_hf_record("sam/multi-agent-rl-trading-data", 33, 580, is_dataset=True),
+            saved_hf_record("ada/Multi-Agent_RL_Trading_Data", 26, 1700, is_dataset=True),
+            saved_hf_record("sam/Multi-Agent_RL_Trading_Data", 6, 10),
+        ]
+        final = self.run_huggingface(saved, FakeHuggingFace())  # lookups fail, so the saved data is kept
+        self.assertEqual([(repo["type"], repo["full_name"]) for repo in final["AI Models & Datasets"]], [
+            ("huggingface_dataset", "ada/Multi-Agent_RL_Trading_Data"),
+            ("huggingface", "sam/Multi-Agent_RL_Trading_Data"),
+        ])
+
+    def test_huggingface_search_results_need_likes_or_downloads(self):
+        """The day's search results need 5 likes or 500 downloads too. A model's date and task are asked for, and
+        the task is labeled: it isn't the description of a listed model whose card can't be read without signing
+        in, or whose card request fails (#33)."""
+        huggingface = FakeHuggingFace(
+            api={
+                "models?alpha": [
+                    hf_item("quant/lstm", 0, 263, task="time-series-forecasting"),
+                    hf_item("quant/finbert", 100, 170000, pushed_at="2026-01-21T10:00:00.000Z",
+                            task="text-classification"),
+                    hf_item("quant/busy", 50, 0, task="reinforcement-learning"),
+                ],
+                "datasets?alpha": [hf_item("quant/news", 185, 12000)],
+            },
+            cards={"quant/finbert": 401, "datasets/quant/news": "Market tweets, labeled bullish, bearish or neutral.",
+                   "quant/busy": 503},
+        )
+        final = self.run_huggingface([], huggingface, keywords=self.SCHOLAR_KEYWORDS)
+        listed = final["AI Models & Datasets"]
+        self.assertEqual([ur.repo_to_markdown(repo) for repo in listed], [
+            "- [quant/finbert](https://huggingface.co/quant/finbert) — No description provided. "
+            "🤗 · ❤️ 100 · ⬇️ 170,000 · updated 2026-01-21 · task text-classification",
+            "- [quant/news](https://huggingface.co/datasets/quant/news) — Market tweets, labeled bullish, bearish or "
+            f"neutral. 🤗 · ❤️ 185 · ⬇️ 12,000 · updated {RECENT_PUSH[:10]}",
+            "- [quant/busy](https://huggingface.co/quant/busy) — No description provided. "
+            f"🤗 · ❤️ 50 · ⬇️ 0 · updated {RECENT_PUSH[:10]} · task reinforcement-learning",
+        ])
+        cards_read = [key for key in huggingface.requests if "?" not in key]
+        self.assertEqual(cards_read, ["quant/finbert", "datasets/quant/news", "quant/busy"])
+        self.assertEqual([repo["search_keyword"] for repo in listed], ["alpha", "alpha", "alpha"])
+        # The task is saved, for the next run's README.
+        ur.save_data(final)
+        saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))["AI Models & Datasets"]
+        self.assertEqual([repo["pipeline_tag"] for repo in saved],
+                         ["text-classification", None, "reinforcement-learning"])
+
+    def test_skip_search_asks_nothing_of_huggingface(self):
+        """A run without search doesn't look saved models and datasets up, or read their cards (#33)."""
+        saved = saved_hf_record("quant/gold-ppo", 40, 60, description="A PPO agent that trades gold.")
+        huggingface = FakeHuggingFace()
+        final = self.run_huggingface([saved], huggingface, skip_search=True)
+        self.assertEqual(huggingface.requests, [])
+        self.assertEqual(final["AI Models & Datasets"][0]["description"], "A PPO agent that trades gold.")
+
+    def test_likes_that_fall_to_none_are_saved(self):
+        """A lookup that finds no likes saves 0, not the saved count (#33)."""
+        saved = saved_hf_record("quant/ticks", 26, 1700, is_dataset=True)
+        huggingface = FakeHuggingFace(api={"datasets/quant/ticks": hf_item("quant/ticks", 0, 900)})
+        ur.save_data(self.run_huggingface([saved], huggingface))
+        entry = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))["AI Models & Datasets"][0]
+        self.assertEqual((entry["stargazers_count"], entry["downloads"]), (0, 900))
+
+    def test_refreshed_huggingface_records_are_no_longer_cached(self):
+        """A record whose lookup worked is no longer marked as cached; GitHub repos aren't looked up there (#33)."""
+        records = [dict(saved_hf_record("quant/found", 5, 0), _cached=True),
+                   dict(saved_hf_record("quant/lost", 5, 0), _cached=True),
+                   dict(saved_record("quant/repo"), _cached=True)]
+        huggingface = FakeHuggingFace(api={"models/quant/found": hf_item("quant/found", 7, 0)})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            ur.refresh_huggingface_records(records)
+        self.assertEqual([record.get("_cached") for record in records], [None, True, True])
+        self.assertEqual(huggingface.requests, ["models/quant/found", "models/quant/lost"])
 
 
 def api_response(status, body=None, headers=None):
@@ -1744,6 +1987,137 @@ class TestScholarSearch(unittest.TestCase):
         log = self.search_log(error_page)
         self.assertIn("SerpApi Error 500: " + "." * 195 + "***..\n", log)  # cut at 200 characters
         self.assertNotIn("k3y", log)
+
+
+class TestHuggingFaceCards(unittest.TestCase):
+    """Offline tests for describing a Hugging Face model or dataset by its card (#33)."""
+
+    def test_summary_is_the_first_paragraph_of_prose(self):
+        card = "\n".join([
+            "---",
+            "license: mit",
+            "tags:",
+            "- finance",
+            "---",
+            "<!-- Provide a quick summary of what the model is,",
+            "in a comment over two lines. -->",
+            "# 🤖 Gold Trader, a PPO agent for trading gold",
+            "",
+            '<h1 align="center">Gold Trader, a PPO agent for trading gold</h1>',
+            "[![CI](https://img.shields.io/badge/ci-passing-green)](https://ci.example) [Code](https://github.com/u/r)",
+            "",
+            "> Research use only, and not investment advice of any kind.",
+            "- **Type**: a PPO agent trained on fifteen minute gold bars",
+            "1. Install the requirements, then run the training script",
+            "| Metric | Value of the metric on the test set |",
+            "    python train.py --episodes 1000 --symbol XAUUSD --bars 15m",
+            "```python",
+            "This line is code, and not a description of the model.",
+            "```",
+            "",
+            "~~~",
+            "This line is code too, in a fence of tildes.",
+            "~~~",
+            "",
+            "Gold Trader, an agent for trading gold",
+            "======================================",
+            "***",
+            "A **PPO** agent for __trading__ <b>[XAUUSD](https://en.wikipedia.org/wiki/Gold_as_an_investment)</b> on",
+            "`15-minute` bars. ![chart](chart.png)",
+            "",
+            "A second paragraph, which isn't used.",
+        ])
+        self.assertEqual(ur.card_summary(card), "A PPO agent for trading XAUUSD on 15-minute bars.")
+
+    def test_tags_and_links_written_with_entities_are_removed_too(self):
+        """clean_text() decodes entities for the README, so a tag or link a card writes with them would come back
+        there as a live one. A < that starts no tag is text (#33)."""
+        card = ("Prices options &lt;img src=x onerror=alert(1)&gt;with &amp;lt;b&amp;gt;boosted&amp;lt;/b&amp;gt; "
+                "trees &#91;from the paper&#93;(https://example.com), if p < 0.05 and accuracy > 90%.")
+        summary = ur.card_summary(card)
+        self.assertEqual(summary, "Prices options with boosted trees from the paper, if p < 0.05 and accuracy > 90%.")
+        self.assertEqual(ur.clean_text(summary), summary)  # nothing is left for the README to decode
+        # Prose isn't encoded three times over.
+        deep = "Prices options with boosted &amp;amp;amp;lt;b&amp;amp;amp;gt;trees, daily."
+        self.assertEqual(ur.card_summary(deep), "")
+
+    def test_a_paragraph_leading_into_a_list_keeps_its_full_sentences(self):
+        card = "\n".join([
+            # A second YAML header, which the card shows as text.
+            "license: apache-2.0",
+            "pretty_name: Algorithmic Trading Strategies Collection",
+            "tags:",
+            "  - finance",
+            "",
+            "This model is a fine-tuned version of distilroberta-base on financial news.",
+            "It achieves the following results on the evaluation set:",
+            "- Accuracy: 0.98",
+        ])
+        self.assertEqual(ur.card_summary(card),
+                         "This model is a fine-tuned version of distilroberta-base on financial news.")
+
+    def test_template_text_and_short_paragraphs_are_skipped(self):
+        card = "\n\n".join([
+            "More information is needed here",
+            "This is the model card of a 🤗 transformers model that has been pushed on the Hub. "
+            "This model card has been automatically generated.",
+            "This dataset card aims to be a base template for new datasets. It has been generated using a template.",
+            "Daily order book snapshots for 32 US equities, from 2020 to 2024.",
+        ])
+        self.assertEqual(ur.card_summary(card), "Daily order book snapshots for 32 US equities, from 2020 to 2024.")
+
+    def test_a_long_summary_is_cut_at_a_word(self):
+        summary = ur.card_summary(" ".join(["quant"] * 100))
+        self.assertEqual(summary, " ".join(["quant"] * 49) + "...")
+        self.assertLessEqual(len(summary), 300)
+
+    def test_fetching_a_card(self):
+        """A card that isn't there, or can't be read without signing in, has no summary. A request that fails
+        gives None, so the saved description is kept."""
+        huggingface = FakeHuggingFace(cards={"quant/model": "A PPO agent that trades gold on 15-minute bars.",
+                                             "datasets/quant/gated": 401, "quant/busy": 503,
+                                             "quant/tables": "# Results\n\n| Metric | Value |\n"})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/model"),
+                             "A PPO agent that trades gold on 15-minute bars.")
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/gated", is_dataset=True), "")
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/missing"), "")
+            self.assertIsNone(ur.fetch_huggingface_card_summary("quant/busy"))
+            # A card that's there but has no prose replaces the saved description, which may be an old run's task.
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/tables"), "")
+        self.assertEqual(huggingface.requests,
+                         ["quant/model", "datasets/quant/gated", "quant/missing", "quant/busy", "quant/tables"])
+        failure = ur.requests.ConnectionError("connection reset")
+        with mock.patch.object(ur.requests, "get", side_effect=failure), contextlib.redirect_stderr(io.StringIO()):
+            self.assertIsNone(ur.fetch_huggingface_card_summary("quant/model"))
+
+    def test_only_the_start_of_a_long_card_is_read(self):
+        """A card's prose past its first 32,768 characters isn't read: the time to parse a card grows with the
+        square of its size (#33)."""
+        card = "| a | b |\n" * 4000 + "\nPrices European options by boosting trees, daily.\n"
+        huggingface = FakeHuggingFace(cards={"quant/long": card})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/long"), "")
+
+    def test_a_long_yaml_header_isnt_counted_in_the_start_that_is_read(self):
+        """A dataset card's YAML header lists every column, so it can run past the 32,768 characters read (#33)."""
+        columns = "".join(f"    - name: factor_{i:03d}\n      dtype: float64\n" for i in range(800))
+        card = ("---\ndataset_info:\n  features:\n" + columns
+                + "---\n\nDaily values of 800 equity factors for US stocks.\n")
+        huggingface = FakeHuggingFace(cards={"datasets/quant/factors": card})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/factors", is_dataset=True),
+                             "Daily values of 800 equity factors for US stocks.")
+
+    def test_a_card_without_prose_has_no_summary(self):
+        self.assertEqual(ur.card_summary(""), "")
+        self.assertEqual(ur.card_summary("---\nlicense: mit\n---\n# Title\n\n| a | b |\n"), "")
+        # A YAML header that isn't closed is all header.
+        self.assertEqual(ur.card_summary("---\nlicense: mit\nA model for pricing European options by boosting.\n"), "")
+        # A byte order mark and Windows line ends don't hide the header, which may have blank lines.
+        card = "\ufeff---\r\nlicense: mit\r\npretty_name: Pricing options by boosting trees\r\n\r\n---\r\n"
+        self.assertEqual(ur.card_summary(card + "Prices European options by boosting trees.\r\n"),
+                         "Prices European options by boosting trees.")
 
 
 if __name__ == "__main__":
