@@ -50,6 +50,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     task are asked for, and its task is labeled, not given as its description: each listed entry is
     described by the first paragraph of prose in its card. Of the copies of a model or dataset uploaded
     by other owners, the best-scored is kept. A run without search asks nothing of Hugging Face (#33).
+    Markup a card writes with entities is dropped like the rest, only a card's first 32,768 characters are
+    read, and likes that fall to 0 are saved as 0.
 """
 
 import base64
@@ -749,7 +751,8 @@ def saved_hf_record(hf_id, likes, downloads, is_dataset=False, **extra):
     """A Hugging Face model (or dataset) as stored in data/github_repos.json."""
     record = {"type": "huggingface_dataset" if is_dataset else "huggingface", "source": "huggingface",
               "full_name": hf_id, "html_url": ur.huggingface_url(hf_id, is_dataset), "description": "",
-              "stargazers_count": likes, "downloads": downloads, "pushed_at": RECENT_PUSH, "seed_discovered": True}
+              "stars": likes, "stargazers_count": likes,  # save_data() writes both
+              "downloads": downloads, "pushed_at": RECENT_PUSH, "seed_discovered": True}
     record.update(extra)
     return record
 
@@ -1539,6 +1542,14 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(huggingface.requests, [])
         self.assertEqual(final["AI Models & Datasets"][0]["description"], "A PPO agent that trades gold.")
 
+    def test_likes_that_fall_to_none_are_saved(self):
+        """A lookup that finds no likes saves 0, not the saved count (#33)."""
+        saved = saved_hf_record("quant/ticks", 26, 1700, is_dataset=True)
+        huggingface = FakeHuggingFace(api={"datasets/quant/ticks": hf_item("quant/ticks", 0, 900)})
+        ur.save_data(self.run_huggingface([saved], huggingface))
+        entry = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))["AI Models & Datasets"][0]
+        self.assertEqual((entry["stargazers_count"], entry["downloads"]), (0, 900))
+
     def test_refreshed_huggingface_records_are_no_longer_cached(self):
         """A record whose lookup worked is no longer marked as cached; GitHub repos aren't looked up there (#33)."""
         records = [dict(saved_hf_record("quant/found", 5, 0), _cached=True),
@@ -2004,6 +2015,10 @@ class TestHuggingFaceCards(unittest.TestCase):
             "This line is code, and not a description of the model.",
             "```",
             "",
+            "~~~",
+            "This line is code too, in a fence of tildes.",
+            "~~~",
+            "",
             "Gold Trader, an agent for trading gold",
             "======================================",
             "***",
@@ -2013,6 +2028,18 @@ class TestHuggingFaceCards(unittest.TestCase):
             "A second paragraph, which isn't used.",
         ])
         self.assertEqual(ur.card_summary(card), "A PPO agent for trading XAUUSD on 15-minute bars.")
+
+    def test_tags_and_links_written_with_entities_are_removed_too(self):
+        """clean_text() decodes entities for the README, so a tag or link a card writes with them would come back
+        there as a live one. A < that starts no tag is text (#33)."""
+        card = ("Prices options &lt;img src=x onerror=alert(1)&gt;with &amp;lt;b&amp;gt;boosted&amp;lt;/b&amp;gt; "
+                "trees &#91;from the paper&#93;(https://example.com), if p < 0.05 and accuracy > 90%.")
+        summary = ur.card_summary(card)
+        self.assertEqual(summary, "Prices options with boosted trees from the paper, if p < 0.05 and accuracy > 90%.")
+        self.assertEqual(ur.clean_text(summary), summary)  # nothing is left for the README to decode
+        # Prose isn't encoded three times over.
+        deep = "Prices options with boosted &amp;amp;amp;lt;b&amp;amp;amp;gt;trees, daily."
+        self.assertEqual(ur.card_summary(deep), "")
 
     def test_a_paragraph_leading_into_a_list_keeps_its_full_sentences(self):
         card = "\n".join([
@@ -2048,17 +2075,29 @@ class TestHuggingFaceCards(unittest.TestCase):
         """A card that isn't there, or can't be read without signing in, has no summary. A request that fails
         gives None, so the saved description is kept."""
         huggingface = FakeHuggingFace(cards={"quant/model": "A PPO agent that trades gold on 15-minute bars.",
-                                             "datasets/quant/gated": 401, "quant/busy": 503})
+                                             "datasets/quant/gated": 401, "quant/busy": 503,
+                                             "quant/tables": "# Results\n\n| Metric | Value |\n"})
         with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(ur.fetch_huggingface_card_summary("quant/model"),
                              "A PPO agent that trades gold on 15-minute bars.")
             self.assertEqual(ur.fetch_huggingface_card_summary("quant/gated", is_dataset=True), "")
             self.assertEqual(ur.fetch_huggingface_card_summary("quant/missing"), "")
             self.assertIsNone(ur.fetch_huggingface_card_summary("quant/busy"))
-        self.assertEqual(huggingface.requests, ["quant/model", "datasets/quant/gated", "quant/missing", "quant/busy"])
+            # A card that's there but has no prose replaces the saved description, which may be an old run's task.
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/tables"), "")
+        self.assertEqual(huggingface.requests,
+                         ["quant/model", "datasets/quant/gated", "quant/missing", "quant/busy", "quant/tables"])
         failure = ur.requests.ConnectionError("connection reset")
         with mock.patch.object(ur.requests, "get", side_effect=failure), contextlib.redirect_stderr(io.StringIO()):
             self.assertIsNone(ur.fetch_huggingface_card_summary("quant/model"))
+
+    def test_only_the_start_of_a_long_card_is_read(self):
+        """A card's prose past its first 32,768 characters isn't read: the time to parse a card grows with the
+        square of its size (#33)."""
+        card = "| a | b |\n" * 4000 + "\nPrices European options by boosting trees, daily.\n"
+        huggingface = FakeHuggingFace(cards={"quant/long": card})
+        with mock.patch.object(ur.requests, "get", huggingface), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(ur.fetch_huggingface_card_summary("quant/long"), "")
 
     def test_a_card_without_prose_has_no_summary(self):
         self.assertEqual(ur.card_summary(""), "")

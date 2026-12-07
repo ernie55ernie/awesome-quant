@@ -847,6 +847,7 @@ def refresh_huggingface_records(records: list[dict[str, Any]]) -> None:
         if fresh:
             for key in ("stargazers_count", "downloads", "pipeline_tag", "pushed_at"):
                 repo[key] = fresh[key]
+            repo["stars"] = fresh["stargazers_count"]  # which save_data() falls back to when there are no likes
             repo.pop("_cached", None)
             refreshed += 1
     if saved:
@@ -881,15 +882,27 @@ def card_summary(card: str) -> str:
             paragraph.append(stripped)
             continue
         in_code = fence  # a fence starts code, and ends the paragraph like any line that isn't prose
-        summary = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", " ".join(paragraph))  # images and badges
-        summary = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", summary)  # links keep their text
-        summary = re.sub(r"<[^>]+>", "", summary).replace("**", "").replace("__", "").replace("`", "")
-        summary = " ".join(summary.split())
+        summary = " ".join(strip_card_markup(" ".join(paragraph)).split())
         paragraph = []
         if summary.endswith(":"):  # it leads into a list
             summary = summary[: max(summary.rfind(". "), summary.rfind("! "), summary.rfind("? ")) + 1]
         if len(summary.split()) >= 6 and not any(template in summary.lower() for template in HF_CARD_TEMPLATE_TEXT):
             return summary if len(summary) <= 300 else summary[:297].rsplit(" ", 1)[0] + "..."
+    return ""
+
+
+def strip_card_markup(text: str) -> str:
+    """A card's paragraph without its images, links, tags and emphasis marks, or "" if they're nested deeper
+    than prose needs. Entities are decoded first and the strips repeated until nothing changes: clean_text()
+    decodes entities again for the README, where a tag or link must not come back (#33)."""
+    for _ in range(3):
+        stripped = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", html.unescape(text))  # images and badges
+        stripped = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", stripped)  # links keep their text
+        stripped = re.sub(r"<[A-Za-z/!?][^>]*>", "", stripped)  # tags, comments, autolinks; not "p < 0.05"
+        stripped = stripped.replace("**", "").replace("__", "").replace("`", "")
+        if stripped == text:
+            return text
+        text = stripped
     return ""
 
 
@@ -902,7 +915,7 @@ def fetch_huggingface_card_summary(hf_id: str, is_dataset: bool = False) -> str 
     try:
         response = requests.get(f"{huggingface_url(hf_id, is_dataset)}/raw/main/README.md", timeout=15)
         if response.status_code == 200:
-            return card_summary(response.text)
+            return card_summary(response.text[:32_768])  # the start: the time to parse grows with the square
         if response.status_code in (401, 404):
             return ""
         print(f"Failed HF card: {hf_id} — HTTP {response.status_code}", file=sys.stderr)
