@@ -37,6 +37,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 21. Papers pinned in data/pinned_papers.txt are never cut from Research Papers & Articles, and the seed
     pass looks up the ones that aren't saved, even when no list links them (#58).
 22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
+23. A failed Google Scholar search is logged with the SerpApi key hidden, as given and as URL-encoded (#32).
 """
 
 import base64
@@ -1568,6 +1569,45 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.assertEqual([record for records in saved.values() for record in records], [])
         self.assertEqual(json.loads(self.files["CANDIDATES_JSON_PATH"].read_text(encoding="utf-8")), [])
         self.assertTrue(self.files["README_PATH"].exists())
+
+
+class TestScholarSearch(unittest.TestCase):
+    """Offline tests for Google Scholar searches through SerpApi (#32)."""
+
+    # URL encoding changes this key: its /, + and = become %2F, %2B and %3D.
+    KEY = "k3y/with+chars="
+
+    def search_log(self, get):
+        """Search Scholar while requests.get is `get`, and return what the search logged."""
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(ur.fetch_serpapi_scholar("Ethereum MEV", self.KEY), [])
+        return log.getvalue()
+
+    def test_failed_searches_are_logged_without_the_key(self):
+        """The key is sent, but a failed search's log shows *** in its place, URL-encoded or not."""
+        def unreachable(url, params=None, timeout=None):
+            self.assertEqual(params["api_key"], self.KEY)
+            # When the connection fails, requests' message quotes the request's URL, key and all.
+            path = ur.requests.Request("GET", url, params=params).prepare().path_url
+            raise ur.requests.ConnectionError(
+                f"HTTPSConnectionPool(host='serpapi.com', port=443): Max retries exceeded with url: {path}")
+
+        def error_page(url, params=None, timeout=None):
+            self.assertEqual(params["api_key"], self.KEY)
+            response = ur.requests.Response()
+            response.status_code = 500
+            # The key starts 5 characters before the log's 200-character cut, so hiding it only after
+            # the cut would leave its start showing.
+            response._content = ("." * 195 + self.KEY).encode("utf-8")
+            return response
+
+        log = self.search_log(unreachable)
+        self.assertIn("&api_key=***&num=5", log)
+        self.assertNotIn("k3y", log)
+
+        log = self.search_log(error_page)
+        self.assertIn("SerpApi Error 500: " + "." * 195 + "***", log)
+        self.assertNotIn("k3y", log)
 
 
 if __name__ == "__main__":

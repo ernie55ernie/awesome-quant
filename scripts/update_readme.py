@@ -29,7 +29,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, NoReturn
-from urllib.parse import quote, urlparse
+from urllib.parse import quote, quote_plus, urlparse
 
 # Auto-detect local .venv site-packages if available
 _venv_lib = Path(__file__).resolve().parent.parent / ".venv" / "lib"
@@ -679,6 +679,14 @@ def fetch_arxiv_papers(arxiv_ids: Iterable[str]) -> dict[str, dict[str, Any]]:
     return papers
 
 
+def without_key(text: str, key: str) -> str:
+    """`text` with `key` replaced by ***, as given and as URL-encoded.
+
+    SerpApi takes its key in the request URL, and requests' connection errors quote that URL (#32).
+    """
+    return text.replace(key, "***").replace(quote_plus(key), "***")
+
+
 def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
     url = "https://serpapi.com/search"
     params = {
@@ -695,9 +703,10 @@ def fetch_serpapi_scholar(query: str, api_key: str) -> list[dict[str, Any]]:
         elif response.status_code == 401:
             print("SerpApi Error: Invalid API key.", file=sys.stderr)
         else:
-            print(f"SerpApi Error {response.status_code}: {response.text[:200]}", file=sys.stderr)
+            body = without_key(response.text, api_key)[:200]
+            print(f"SerpApi Error {response.status_code}: {body}", file=sys.stderr)
     except Exception as exc:
-        print(f"Failed SerpApi: {query} — {exc}", file=sys.stderr)
+        print(f"Failed SerpApi: {query} — {without_key(str(exc), api_key)}", file=sys.stderr)
     return []
 
 
