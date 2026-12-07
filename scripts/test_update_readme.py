@@ -38,6 +38,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     pass looks up the ones that aren't saved, even when no list links them (#58).
 22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
 23. A failed Google Scholar search is logged with the SerpApi key hidden, as given and as URL-encoded (#32).
+24. Each run's Google Scholar results replace the last run's, 10 at most, each keyword's best first. They're
+    saved with the date they were found, stay while later searches find nothing, and are dropped 30 days
+    after they were found (#32).
 """
 
 import base64
@@ -696,6 +699,23 @@ def section(names_and_stars):
     return {record["html_url"]: record for record in records}
 
 
+def scholar_result(name):
+    """A Google Scholar result as SerpApi returns it, with its link at https://scholar.example/<name>."""
+    return {"title": f"Paper {name}", "link": f"https://scholar.example/{name}", "snippet": "An abstract.",
+            "publication_info": {"summary": "A Author - Journal, 2024 - example.org"}}
+
+
+def saved_scholar_result(name, days_ago):
+    """A Google Scholar result as saved `days_ago` days after it was found, or before found_at was saved, if None."""
+    record = {"type": "paper", "source": "scholar", "search_keyword": "saved keyword", "full_name": f"Paper {name}",
+              "html_url": f"https://scholar.example/{name}", "description": "An abstract.", "pushed_at": None,
+              "seed_discovered": True}
+    if days_ago is not None:
+        found = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)
+        record["found_at"] = found.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return record
+
+
 class TestMetadataRefreshAndDedupe(unittest.TestCase):
     """Offline tests for metadata refresh (#24) and cross-category dedupe (#25)."""
 
@@ -858,13 +878,13 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(len(deduped["Research Papers & Articles"]), 2)
 
     def run_collect(self, data, curated, seeds, headers, table=None, rest=None, candidates=None, skip_search=True,
-                    pinned=()):
+                    pinned=(), keywords=()):
         """Run collect_repositories() against temp files with all network stubbed.
 
         `table` answers GraphQL lookups (see FakeGraphQL). `rest` maps lower-case "owner/repo" to
         what fetch_repo_metadata returns; any other REST lookup fails the test. `candidates` is the
-        saved candidates list (data/candidates_to_review.json), and `pinned` the arXiv ids in
-        data/pinned_papers.txt.
+        saved candidates list (data/candidates_to_review.json), `pinned` the arXiv ids in
+        data/pinned_papers.txt, and `keywords` the Scholar keywords in data/scholar_keywords.txt.
         """
         def fake_fetch_repo_metadata(owner, repo, _headers):
             name = f"{owner}/{repo}".lower()
@@ -880,6 +900,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         (tmp / "curated.json").write_text(json.dumps(curated), encoding="utf-8")
         (tmp / "seed_sources.txt").write_text("\n".join(seeds) + "\n", encoding="utf-8")
         (tmp / "pinned_papers.txt").write_text("".join(f"{arxiv_id}\n" for arxiv_id in pinned), encoding="utf-8")
+        (tmp / "scholar_keywords.txt").write_text("".join(f"{keyword}\n" for keyword in keywords), encoding="utf-8")
         fake = FakeGraphQL(table or {})
         for patcher in (
             mock.patch.object(ur, "DATA_PATH", tmp / "github_repos.json"),
@@ -888,6 +909,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             mock.patch.object(ur, "CURATED_MAPPINGS_PATH", tmp / "curated.json"),
             mock.patch.object(ur, "SEED_SOURCES_PATH", tmp / "seed_sources.txt"),
             mock.patch.object(ur, "PINNED_PAPERS_PATH", tmp / "pinned_papers.txt"),
+            mock.patch.object(ur, "SCHOLAR_KEYWORDS_PATH", tmp / "scholar_keywords.txt"),
             mock.patch.object(ur, "github_headers", lambda: dict(headers)),
             mock.patch.object(ur.requests, "post", fake),
             mock.patch.object(ur, "fetch_repo_metadata", fake_fetch_repo_metadata),
@@ -1182,6 +1204,92 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         for arxiv_id in ("2412.88888", "2412.99999"):  # one linked, one not
             self.assertIn(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", self.seed_pass_log)
         self.assertEqual(self.seed_pass_log.count("Pinned paper"), 2)
+
+    SCHOLAR_KEYWORDS = ("alpha", "beta", "gamma", "delta")
+    ARXIV_PAPER = {"type": "paper", "source": "arxiv", "full_name": "An arXiv Paper", "pushed_at": RECENT_PUSH,
+                   "html_url": "https://arxiv.org/abs/2401.00001", "description": "Authors: A. An abstract."}
+
+    def run_scholar_search(self, data, results):
+        """Run collect_repositories() with discovery on, a SerpApi key and no GitHub token.
+
+        The four SCHOLAR_KEYWORDS are searched. Scholar answers each with `results[keyword]`, best first,
+        or with nothing: a name stands for scholar_result(name). Returns the final lists.
+        """
+        searched = []
+
+        def fetch_serpapi_scholar(query, api_key):
+            self.assertEqual(api_key, "test-serpapi-key")
+            searched.append(query)
+            answers = results.get(query, [])
+            return [scholar_result(answer) if isinstance(answer, str) else answer for answer in answers]
+
+        with (
+            mock.patch.object(ur, "get_api_key", lambda name: "test-serpapi-key" if name == "SERPAPI_KEY" else None),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: []),
+            mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
+            mock.patch.object(ur, "fetch_serpapi_scholar", fetch_serpapi_scholar),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            final, _ = self.run_collect(data, curated={}, seeds=[], headers={}, skip_search=False,
+                                        keywords=self.SCHOLAR_KEYWORDS)
+        self.assertEqual(searched, list(self.SCHOLAR_KEYWORDS))
+        return final
+
+    def test_scholar_results_replace_the_saved_ones_ten_at_most(self):
+        """A run's Scholar results replace the saved ones, up to 10: each keyword's best result, then each one's
+        second, and so on. A link that's already listed is skipped (#32)."""
+        data = {"Research Papers & Articles": [saved_scholar_result("saved", 1), saved_scholar_result("again", 1),
+                                               self.ARXIV_PAPER]}
+        results = {
+            # alpha's second result is the arXiv paper, which is listed already.
+            "alpha": ["again", {"title": "An arXiv Paper", "link": self.ARXIV_PAPER["html_url"]}, "a3", "a4", "a5"],
+            "beta": ["b1", "b2", "b3", "b4", "b5"],
+            "gamma": ["c1"],
+            "delta": ["d1", "d2", "d3", "d4", "d5"],
+        }
+        papers = self.run_scholar_search(data, results)["Research Papers & Articles"]
+        # Scholar results are still listed first, and the arXiv paper is listed as it was.
+        self.assertEqual([paper["html_url"].rsplit("/", 1)[1] for paper in papers],
+                         ["again", "b1", "c1", "d1", "b2", "d2", "a3", "b3", "d3", "a4", "2401.00001"])
+        self.assertEqual([paper["search_keyword"] for paper in papers[:10]],
+                         ["alpha", "beta", "gamma", "delta", "beta", "delta", "alpha", "beta", "delta", "alpha"])
+        self.assertEqual(papers[-1]["source"], "arxiv")
+        again = papers[0]
+        self.assertEqual((again["type"], again["source"], again["full_name"], again["pushed_at"]),
+                         ("paper", "scholar", "Paper again", None))
+        self.assertEqual(again["description"], "A Author - Journal, 2024 - example.org. An abstract.")
+        self.assertLess(dt.datetime.now(dt.timezone.utc) - ur.parse_date(again["found_at"]), dt.timedelta(minutes=1))
+        self.assertEqual({paper["found_at"] for paper in papers[:10]}, {again["found_at"]})
+
+    def test_scholar_results_stay_while_searches_find_nothing(self):
+        """Scholar results are saved with the date they were found, and stay listed while later searches find
+        nothing (#32)."""
+        first = self.run_scholar_search({"Research Papers & Articles": [self.ARXIV_PAPER]}, {"beta": ["b1", "b2"]})
+        ur.save_data(first)
+        saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))
+        found_at = first["Research Papers & Articles"][0]["found_at"]
+        self.assertEqual([paper.get("found_at") for paper in saved["Research Papers & Articles"]],
+                         [found_at, found_at, None])
+        self.assertNotIn("found_at", saved["Research Papers & Articles"][2])  # saved for Scholar results only
+
+        papers = self.run_scholar_search(saved, {})["Research Papers & Articles"]
+        self.assertEqual([(paper["html_url"], paper.get("found_at")) for paper in papers],
+                         [("https://scholar.example/b1", found_at), ("https://scholar.example/b2", found_at),
+                          (self.ARXIV_PAPER["html_url"], None)])
+
+    def test_scholar_results_expire_30_days_after_they_were_found(self):
+        """Saved Scholar results are dropped 30 days after they were found, and at once if saved before that date
+        was kept, whether a search finds nothing or none runs (#32)."""
+        data = {"Research Papers & Articles": [
+            saved_scholar_result("29-days", 29),
+            saved_scholar_result("30-days", 30),
+            saved_scholar_result("undated", None),
+        ]}
+        without_search, _ = self.run_collect(data, curated={}, seeds=[], headers={})
+        finding_nothing = self.run_scholar_search(data, {})
+        for final in (without_search, finding_nothing):
+            self.assertEqual([paper["html_url"] for paper in final["Research Papers & Articles"]],
+                             ["https://scholar.example/29-days"])
 
 
 def api_response(status, body=None, headers=None):
