@@ -306,6 +306,18 @@ MAX_DAYS_SINCE_PUSH = 3650
 # replace the last run's, unless it finds none, and a saved one is dropped 30 days after it was found (#32).
 SCHOLAR_LIMIT = 10
 SCHOLAR_MAX_AGE_DAYS = 30
+# Hugging Face models and datasets have no stars: one is listed with 5 likes, or 500 downloads in the last
+# 30 days, the count Hugging Face reports (#33).
+HF_MIN_LIKES = 5
+HF_MIN_DOWNLOADS = 500
+# The fields asked of Hugging Face's API: a models search sends no date unless it's asked for one (#33).
+# A dataset has no pipeline_tag (its task), and asking for one is refused.
+HF_DATASET_FIELDS = ("likes", "downloads", "lastModified")
+HF_MODEL_FIELDS = HF_DATASET_FIELDS + ("pipeline_tag",)
+# Text Hugging Face's model and dataset card templates start with, which describes no model or dataset.
+HF_CARD_TEMPLATE_TEXT = ("model card has been automatically generated", "aims to be a base template")
+# Card lines that aren't prose: headings, tables, HTML, quotes, list items and rules.
+CARD_MARKUP_RE = re.compile(r"[#|<>]|[-*+] |\d+[.)] |[-*_ ]+$")
 
 def github_headers() -> dict[str, str]:
     headers = {
@@ -768,23 +780,36 @@ def add_scholar_results(
 
 
 
+def huggingface_record(hf_id: str, item: dict[str, Any], is_dataset: bool) -> dict[str, Any]:
+    """A record for a Hugging Face model or dataset, from its item in Hugging Face's API.
+
+    Its description is left empty: it comes from the card, which is read only if the entry is listed (#33).
+    A model's pipeline_tag (its task, such as text-classification) is kept apart, for the README to label.
+    """
+    return {
+        "type": "huggingface_dataset" if is_dataset else "huggingface",
+        "source": "huggingface",
+        "full_name": item.get("id") or hf_id,
+        "html_url": huggingface_url(hf_id, is_dataset),
+        "description": "",
+        "pipeline_tag": item.get("pipeline_tag"),
+        "stargazers_count": item.get("likes", 0),
+        "downloads": item.get("downloads", 0),
+        "pushed_at": item.get("lastModified"),
+    }
+
+
+def huggingface_fields(is_dataset: bool) -> dict[str, list[str]]:
+    """Query parameters that ask Hugging Face's API for the fields a record is made from (#33)."""
+    return {"expand[]": list(HF_DATASET_FIELDS if is_dataset else HF_MODEL_FIELDS)}
+
+
 def fetch_huggingface_metadata(hf_id: str, is_dataset: bool = False) -> dict[str, Any] | None:
     api_url = f"https://huggingface.co/api/datasets/{hf_id}" if is_dataset else f"https://huggingface.co/api/models/{hf_id}"
     try:
-        response = requests.get(api_url, timeout=15)
+        response = requests.get(api_url, params=huggingface_fields(is_dataset), timeout=15)
         if response.status_code == 200:
-            data = response.json()
-            return {
-                "type": "huggingface_dataset" if is_dataset else "huggingface",
-                "source": "huggingface",
-                "full_name": data.get("id"),
-                "html_url": huggingface_url(hf_id, is_dataset),
-                "description": data.get("cardData", {}).get("description", "") or "No description provided.",
-                "stargazers_count": data.get("likes", 0),
-                "downloads": data.get("downloads", 0),
-                "tags": data.get("tags", []),
-                "pushed_at": data.get("lastModified"),
-            }
+            return huggingface_record(hf_id, response.json(), is_dataset)
     except Exception as exc:
         print(f"Failed HF: {hf_id} — {exc}", file=sys.stderr)
     return None
@@ -795,30 +820,111 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
         "search": query,
         "sort": "downloads",
         "direction": "-1",
-        "limit": 5
+        "limit": 5,
+        **huggingface_fields(is_dataset),
     }
     try:
         response = requests.get(api_url, params=params, timeout=15)
         if response.status_code == 200:
-            data = response.json()
-            results = []
-            for item in data:
-                hf_id = item.get("id")
-                results.append({
-                    "type": "huggingface_dataset" if is_dataset else "huggingface",
-                    "source": "huggingface",
-                    "full_name": hf_id,
-                    "html_url": huggingface_url(hf_id, is_dataset),
-                    "description": item.get("pipeline_tag", "No description provided."),
-                    "stargazers_count": item.get("likes", 0),
-                    "downloads": item.get("downloads", 0),
-                    "tags": item.get("tags", []),
-                    "pushed_at": item.get("lastModified"),
-                })
-            return results
+            return [huggingface_record(item.get("id"), item, is_dataset) for item in response.json()]
     except Exception as exc:
         print(f"Failed HF Search: {query} — {exc}", file=sys.stderr)
     return []
+
+
+def refresh_huggingface_records(records: list[dict[str, Any]]) -> None:
+    """Look saved Hugging Face models and datasets up again, a request each, so their likes, downloads, task and
+    date stay current (#33).
+
+    A record whose lookup fails, or that Hugging Face no longer serves, keeps its saved data. The rest of a
+    record is kept: its search keyword, its seed mark, and its description, which comes from its card.
+    """
+    saved = [repo for repo in records if repo.get("source") == "huggingface" and repo.get("full_name")]
+    refreshed = 0
+    for repo in saved:
+        fresh = fetch_huggingface_metadata(repo["full_name"], is_dataset=repo.get("type") == "huggingface_dataset")
+        time.sleep(1.0)
+        if fresh:
+            for key in ("stargazers_count", "downloads", "pipeline_tag", "pushed_at"):
+                repo[key] = fresh[key]
+            repo.pop("_cached", None)
+            refreshed += 1
+    if saved:
+        print(f"Refreshed {refreshed} of {len(saved)} saved Hugging Face models and datasets", file=sys.stderr)
+
+
+def card_summary(card: str) -> str:
+    """The first paragraph of prose in a Hugging Face model's or dataset's card (its README.md), or "" (#33).
+
+    The YAML header, HTML comments, code, headings, tables, HTML, quotes and lists are skipped, and so are
+    paragraphs of fewer than 6 words, such as a lone link, and the text of Hugging Face's card templates.
+    A paragraph that leads into a list keeps only its full sentences. Links keep their text, images and
+    markup are dropped, and a summary over 300 characters is cut at a word.
+    """
+    text = re.sub(r"<!--.*?-->", "", card.lstrip("\ufeff"), flags=re.S)
+    lines = text.split("\n")
+    if lines[0].strip() == "---":  # the YAML header
+        end = next((i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), len(lines))
+        lines = lines[end + 1:]
+    paragraph: list[str] = []
+    in_code = False
+    for line in lines + [""]:
+        stripped = line.strip()
+        fence = stripped.startswith(("```", "~~~"))
+        if in_code:
+            in_code = not fence  # a fence ends the code
+            continue
+        if paragraph and stripped and set(stripped) <= set("=-"):
+            paragraph = []  # the paragraph was a heading, underlined
+            continue
+        if stripped and not fence and not CARD_MARKUP_RE.match(stripped) and not line.startswith(("    ", "\t")):
+            paragraph.append(stripped)
+            continue
+        in_code = fence  # a fence starts code, and ends the paragraph like any line that isn't prose
+        summary = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", " ".join(paragraph))  # images and badges
+        summary = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", summary)  # links keep their text
+        summary = re.sub(r"<[^>]+>", "", summary).replace("**", "").replace("__", "").replace("`", "")
+        summary = " ".join(summary.split())
+        paragraph = []
+        if summary.endswith(":"):  # it leads into a list
+            summary = summary[: max(summary.rfind(". "), summary.rfind("! "), summary.rfind("? ")) + 1]
+        if len(summary.split()) >= 6 and not any(template in summary.lower() for template in HF_CARD_TEMPLATE_TEXT):
+            return summary if len(summary) <= 300 else summary[:297].rsplit(" ", 1)[0] + "..."
+    return ""
+
+
+def fetch_huggingface_card_summary(hf_id: str, is_dataset: bool = False) -> str | None:
+    """Summarize a Hugging Face model's or dataset's card with card_summary() (#33).
+
+    A card that isn't there, or that can't be read without signing in (a gated or private repo), gives "".
+    A request that fails gives None.
+    """
+    try:
+        response = requests.get(f"{huggingface_url(hf_id, is_dataset)}/raw/main/README.md", timeout=15)
+        if response.status_code == 200:
+            return card_summary(response.text)
+        if response.status_code in (401, 404):
+            return ""
+        print(f"Failed HF card: {hf_id} — HTTP {response.status_code}", file=sys.stderr)
+    except Exception as exc:
+        print(f"Failed HF card: {hf_id} — {exc}", file=sys.stderr)
+    return None
+
+
+def describe_huggingface_entries(grouped: dict[str, list[dict[str, Any]]]) -> None:
+    """Describe each listed Hugging Face model and dataset by its card, a request each (#33).
+
+    Only the entries left after the cut are read. One whose card can't be fetched keeps its saved description.
+    """
+    for repos in grouped.values():
+        for repo in repos:
+            if repo.get("source") != "huggingface":
+                continue
+            is_dataset = repo.get("type") == "huggingface_dataset"
+            summary = fetch_huggingface_card_summary(repo.get("full_name") or "", is_dataset)
+            time.sleep(1.0)
+            if summary is not None:
+                repo["description"] = summary
 
 
 def fetch_readme_text(owner: str, repo: str, headers: dict[str, str]) -> str:
@@ -1124,17 +1230,18 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     if full_name in BLACKLISTED_REPOS:
         return True
 
-    # Papers and Hugging Face models/datasets are exempt from GitHub-specific repo thresholds
-    if (
-        repo.get("type") == "paper"
-        or repo.get("source") in ("arxiv", "scholar", "huggingface")
-        or repo.get("type") in ("huggingface", "huggingface_dataset")
-    ):
+    # Papers are exempt from GitHub-specific repo thresholds
+    if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return False
 
     # Curated ground truth overrides the negative keywords and the star / push thresholds
     if curated and full_name in curated:
         return False
+
+    # Hugging Face models and datasets need likes or downloads instead of GitHub's thresholds (#33)
+    if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
+        likes = repo.get("stargazers_count") or 0
+        return likes < HF_MIN_LIKES and (repo.get("downloads") or 0) < HF_MIN_DOWNLOADS
 
     if mentions(repo_keyword_text(repo), *NEGATIVE_KEYWORDS):
         return True
@@ -1288,7 +1395,7 @@ def repo_score(repo: dict[str, Any]) -> float:
     if repo.get("source") == "huggingface":
         downloads = repo.get("downloads", 0) or 0
         likes = repo.get("stargazers_count", 0) or 0
-        pushed_days = days_since(repo.get("pushed_at")) if repo.get("pushed_at") else 0
+        pushed_days = days_since(repo.get("pushed_at"))  # no date counts as old, not as new (#33)
         recency_score = max(0.0, 1.0 - pushed_days / MAX_DAYS_SINCE_PUSH)
         return float((downloads * 0.1) + (likes * 2.0) + (recency_score * 200.0))
 
@@ -1345,6 +1452,30 @@ def load_seed_repo_names() -> set[str]:
         if parsed:
             names.add(f"{parsed[0]}/{parsed[1]}".lower())
     return names
+
+
+def drop_huggingface_copies(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
+    """Keep the best-scored of Hugging Face models (or datasets) that have one name under different owners,
+    such as copies of one trading-agent dataset uploaded by several accounts (#33).
+
+    Names are compared without the owner, case or punctuation. Entries are matched by URL, so run this
+    after dedupe_repositories().
+    """
+    best: dict[tuple[Any, str], tuple[str, float]] = {}
+    for repos in grouped.values():
+        for url, repo in repos.items():
+            if repo.get("source") != "huggingface":
+                continue
+            name = (repo.get("full_name") or "").rsplit("/", 1)[-1]
+            key = (repo.get("type"), re.sub(r"[\W_]+", "", name.lower()))
+            score = repo_score(repo)
+            if key not in best or score > best[key][1]:
+                best[key] = (url, score)
+    kept = {url for url, _ in best.values()}
+    return {
+        category: {url: repo for url, repo in repos.items() if repo.get("source") != "huggingface" or url in kept}
+        for category, repos in grouped.items()
+    }
 
 
 def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -1458,6 +1589,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             curated_map[new_name] = curated_map[old_name]
         # Seed links and curated keys that use the old name are handled under the new name.
         seen.add(old_name)
+    if not skip_search:
+        # Hugging Face needs no token, but only a run that searches looks anything up there (#33).
+        refresh_huggingface_records(saved_records)
 
     for repo in saved_records:
         if is_bad_repo(repo, curated_map) or is_expired_scholar_result(repo):
@@ -1605,7 +1739,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                         continue
                     meta = fetch_huggingface_metadata(link_id, is_dataset=is_dataset)
                     time.sleep(1.0)
-                    if not meta:
+                    if not meta or is_bad_repo(meta, curated_map):
                         continue
                     meta["seed_discovered"] = True
                     category = "AI Models & Datasets"
@@ -1662,7 +1796,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 datasets = fetch_huggingface_search(kw, is_dataset=True)
                 for res in models + datasets:
                     link = res.get("html_url")
-                    if not link or link in seen:
+                    if not link or link in seen or is_bad_repo(res, curated_map):
                         continue
                     res["search_keyword"] = kw
                     res["seed_discovered"] = True
@@ -1695,10 +1829,14 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 seen.add(new_name)
 
     # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
-    # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy.
-    grouped = dedupe_repositories(grouped)
+    # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy. Then one
+    # Hugging Face model (or dataset) is kept of those uploaded under the same name by different owners.
+    grouped = drop_huggingface_copies(dedupe_repositories(grouped))
     # By now curated_map also holds the seed lists and the new names of renamed curated repos.
-    return finalize_categories(grouped, curated_map, pinned_papers)
+    final = finalize_categories(grouped, curated_map, pinned_papers)
+    if not skip_search:
+        describe_huggingface_entries(final)
+    return final
 
 
 def repo_to_markdown(repo: dict[str, Any]) -> str:
@@ -1711,10 +1849,12 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
         downloads = repo.get("downloads") or 0
         pushed_at = repo.get("pushed_at")
         pushed_date = pushed_at[:10] if pushed_at else "N/A"
+        # A model's task is labeled, not given as its description (#33).
+        task = f" · task {clean_text(repo['pipeline_tag'])}" if repo.get("pipeline_tag") else ""
         return (
             f"- [{name}]({url}) — {desc} "
             f"🤗 · ❤️ {likes:,} · ⬇️ {downloads:,} · "
-            f"updated {pushed_date}"
+            f"updated {pushed_date}{task}"
         )
 
     if repo.get("type") == "paper":
@@ -1846,6 +1986,8 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             }
             if repo.get("source") == "scholar":
                 entry["found_at"] = repo.get("found_at")  # for its expiry (#32)
+            if repo.get("source") == "huggingface":
+                entry["pipeline_tag"] = repo.get("pipeline_tag")  # a model's task, labeled in the README (#33)
             compact[category].append(entry)
 
     DATA_PATH.write_text(
