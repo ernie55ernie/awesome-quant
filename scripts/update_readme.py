@@ -731,14 +731,14 @@ def add_scholar_results(
 
     `papers` is Research Papers & Articles by URL, and `results_by_keyword` holds what each keyword's
     search returned, best first. The places go to each keyword's best result, then each one's second,
-    and so on. A link that's already listed is skipped. If the searches found nothing, the saved
-    results stay until they expire.
+    and so on. A link that's already listed is skipped. Saved results' links aren't in `seen`, so a saved
+    result that's found again is listed again. If the searches found nothing, the saved results stay
+    until they expire.
     """
     if not any(results for _, results in results_by_keyword):
         return
     for url in [url for url, paper in papers.items() if paper.get("source") == "scholar"]:
         del papers[url]
-        seen.discard(url)
     found_at = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     in_turn = sorted(
         ((rank, keyword, result) for keyword, results in results_by_keyword for rank, result in enumerate(results)),
@@ -1478,7 +1478,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if full_name:
                 seen.add(full_name)
             seen.add(url)
-        else:
+        elif repo.get("source") != "scholar":
+            # A saved Scholar result doesn't claim its URL, so the seed pass lists a linked or pinned
+            # paper as an arXiv paper, in its place (#32).
             seen.add(url)
 
     if not skip_search:

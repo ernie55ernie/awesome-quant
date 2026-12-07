@@ -37,10 +37,13 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 21. Papers pinned in data/pinned_papers.txt are never cut from Research Papers & Articles, and the seed
     pass looks up the ones that aren't saved, even when no list links them (#58).
 22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
-23. A failed Google Scholar search is logged with the SerpApi key hidden, as given and as URL-encoded (#32).
-24. Each run's Google Scholar results replace the last run's, 10 at most, each keyword's best first. They're
-    saved with the date they were found, stay while later searches find nothing, and are dropped 30 days
-    after they were found (#32).
+23. A failed Google Scholar search is logged with the SerpApi key hidden, as given and as URL-encoded, and
+    an error page is cut to 200 characters after the key is hidden (#32).
+24. Each run's Google Scholar results replace the last run's, 10 at most, each keyword's best first. Links
+    already listed, and results without a link, are skipped. They're saved with the date they were found,
+    stay while later searches find nothing, and are dropped 30 days after they were found. A pinned or
+    linked paper saved as a Scholar result is looked up and listed as an arXiv paper in its place, so
+    replacing the Scholar results doesn't drop it (#32).
 """
 
 import base64
@@ -1064,10 +1067,12 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     SEED = "seed/awesome-quant"
 
-    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=()):
+    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None):
         """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
 
         `arxiv` is the feed arXiv's API answers with, and `pinned` the arXiv ids in data/pinned_papers.txt.
+        With `scholar`, Google Scholar is searched too: it answers each of SCHOLAR_KEYWORDS with a
+        scholar_result() for each name in scholar[keyword], or with nothing.
         Returns the final lists, the GraphQL fake, and the URL of every GET request. The run's log is left
         in self.seed_pass_log.
         """
@@ -1089,17 +1094,21 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
         seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
                      "description": "A curated list of quant trading resources", "stargazers_count": 900}
+        keys = {"GITHUB_TOKEN": "test-token", "SERPAPI_KEY": "test-serpapi-key" if scholar else None}
         with (
-            mock.patch.object(ur, "get_api_key", lambda name: "test-token" if name == "GITHUB_TOKEN" else None),
+            mock.patch.object(ur, "get_api_key", keys.get),
             mock.patch.object(ur, "search_repositories", lambda query, headers: []),
             mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
+            mock.patch.object(ur, "fetch_serpapi_scholar",
+                              lambda query, api_key: [scholar_result(name) for name in scholar.get(query, [])]),
             mock.patch.object(ur.requests, "get", get),
             contextlib.redirect_stderr(io.StringIO()) as log,
         ):
             final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{self.SEED}"],
                                            headers=self.TOKEN_HEADERS, table=table, rest={self.SEED: seed_meta},
-                                           skip_search=False, pinned=pinned)
+                                           skip_search=False, pinned=pinned,
+                                           keywords=self.SCHOLAR_KEYWORDS if scholar else ())
         self.seed_pass_log = log.getvalue()
         return final, fake, urls
 
@@ -1205,6 +1214,22 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             self.assertIn(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", self.seed_pass_log)
         self.assertEqual(self.seed_pass_log.count("Pinned paper"), 2)
 
+    def test_seed_pass_lists_papers_saved_as_scholar_results(self):
+        """A pinned paper, or one a list links, that's saved as a Google Scholar result is looked up, and listed
+        as an arXiv paper in its place. So it stays listed when the day's Scholar results replace the saved
+        ones (#32)."""
+        pinned, linked = saved_scholar_result("pinned", 1), saved_scholar_result("linked", 1)
+        pinned["html_url"], linked["html_url"] = "https://arxiv.org/abs/1706.10059", "https://arxiv.org/abs/2401.00002"
+        feed = arxiv_feed(("http://arxiv.org/abs/1706.10059v2", "Portfolio Management"),
+                          ("http://arxiv.org/abs/2401.00002v1", "Optimal Execution"))
+        final, _, _ = self.run_seed_pass("https://arxiv.org/abs/2401.00002\n",
+                                         {"Research Papers & Articles": [pinned, linked]}, arxiv=feed,
+                                         pinned=["1706.10059"], scholar={"alpha": ["a1"]})
+        sources = {r["html_url"]: r["source"] for r in final["Research Papers & Articles"]}
+        self.assertEqual(sources, {"https://arxiv.org/abs/1706.10059": "arxiv",
+                                   "https://arxiv.org/abs/2401.00002": "arxiv",
+                                   "https://scholar.example/a1": "scholar"})
+
     SCHOLAR_KEYWORDS = ("alpha", "beta", "gamma", "delta")
     ARXIV_PAPER = {"type": "paper", "source": "arxiv", "full_name": "An arXiv Paper", "pushed_at": RECENT_PUSH,
                    "html_url": "https://arxiv.org/abs/2401.00001", "description": "Authors: A. An abstract."}
@@ -1237,22 +1262,24 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     def test_scholar_results_replace_the_saved_ones_ten_at_most(self):
         """A run's Scholar results replace the saved ones, up to 10: each keyword's best result, then each one's
-        second, and so on. A link that's already listed is skipped (#32)."""
+        second, and so on. Links already listed, even by another of the day's keywords, are skipped, and so are
+        results without a link (#32)."""
         data = {"Research Papers & Articles": [saved_scholar_result("saved", 1), saved_scholar_result("again", 1),
                                                self.ARXIV_PAPER]}
         results = {
-            # alpha's second result is the arXiv paper, which is listed already.
+            # alpha's second result is the arXiv paper, which is listed already. gamma's best has no link, and
+            # delta's second is beta's best.
             "alpha": ["again", {"title": "An arXiv Paper", "link": self.ARXIV_PAPER["html_url"]}, "a3", "a4", "a5"],
             "beta": ["b1", "b2", "b3", "b4", "b5"],
-            "gamma": ["c1"],
-            "delta": ["d1", "d2", "d3", "d4", "d5"],
+            "gamma": [{"title": "A citation"}, "c1"],
+            "delta": ["d1", "b1", "d3", "d4", "d5"],
         }
         papers = self.run_scholar_search(data, results)["Research Papers & Articles"]
         # Scholar results are still listed first, and the arXiv paper is listed as it was.
         self.assertEqual([paper["html_url"].rsplit("/", 1)[1] for paper in papers],
-                         ["again", "b1", "c1", "d1", "b2", "d2", "a3", "b3", "d3", "a4", "2401.00001"])
+                         ["again", "b1", "d1", "b2", "c1", "a3", "b3", "d3", "a4", "b4", "2401.00001"])
         self.assertEqual([paper["search_keyword"] for paper in papers[:10]],
-                         ["alpha", "beta", "gamma", "delta", "beta", "delta", "alpha", "beta", "delta", "alpha"])
+                         ["alpha", "beta", "delta", "beta", "gamma", "alpha", "beta", "delta", "alpha", "beta"])
         self.assertEqual(papers[-1]["source"], "arxiv")
         again = papers[0]
         self.assertEqual((again["type"], again["source"], again["full_name"], again["pushed_at"]),
@@ -1692,7 +1719,8 @@ class TestScholarSearch(unittest.TestCase):
         return log.getvalue()
 
     def test_failed_searches_are_logged_without_the_key(self):
-        """The key is sent, but a failed search's log shows *** in its place, URL-encoded or not."""
+        """The key is sent, but a failed search's log shows *** in its place, URL-encoded or not. An error page
+        is cut to 200 characters after the key is hidden."""
         def unreachable(url, params=None, timeout=None):
             self.assertEqual(params["api_key"], self.KEY)
             # When the connection fails, requests' message quotes the request's URL, key and all.
@@ -1705,8 +1733,8 @@ class TestScholarSearch(unittest.TestCase):
             response = ur.requests.Response()
             response.status_code = 500
             # The key starts 5 characters before the log's 200-character cut, so hiding it only after
-            # the cut would leave its start showing.
-            response._content = ("." * 195 + self.KEY).encode("utf-8")
+            # the cut would leave its start showing. With the key hidden, the page still runs past the cut.
+            response._content = ("." * 195 + self.KEY + "." * 10).encode("utf-8")
             return response
 
         log = self.search_log(unreachable)
@@ -1714,7 +1742,7 @@ class TestScholarSearch(unittest.TestCase):
         self.assertNotIn("k3y", log)
 
         log = self.search_log(error_page)
-        self.assertIn("SerpApi Error 500: " + "." * 195 + "***", log)
+        self.assertIn("SerpApi Error 500: " + "." * 195 + "***..\n", log)  # cut at 200 characters
         self.assertNotIn("k3y", log)
 
 
