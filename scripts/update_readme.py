@@ -1167,10 +1167,11 @@ def keyword_text(value: str) -> str:
 def repo_keyword_text(repo: dict[str, Any]) -> str:
     """What the keyword rules read: the repo's name without its owner, then its description (#26).
 
-    An owner's name says nothing about the repo: grahammccain isn't about AMMs.
+    An owner's name says nothing about the repo: grahammccain isn't about AMMs. The name ends a clause of
+    its own, so a list that opens the description doesn't take the name's words as items (#51).
     """
     name = (repo.get("full_name") or "").rsplit("/", 1)[-1]
-    return keyword_text(f"{name} {repo.get('description') or ''}")
+    return keyword_text(f"{name}. {repo.get('description') or ''}")
 
 
 @functools.cache

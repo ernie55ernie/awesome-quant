@@ -655,7 +655,7 @@ class TestKeywordRules(unittest.TestCase):
 
     def test_the_owner_is_not_read(self):
         repo = {"full_name": "grahammccain/chart-library-mcp", "description": "MCP server for Chart Library"}
-        self.assertEqual(ur.repo_keyword_text(repo), "chart library mcp mcp server for chart library")
+        self.assertEqual(ur.repo_keyword_text(repo), "chart library mcp. mcp server for chart library")
 
     def test_negative_keywords_match_whole_words_and_yield_to_curated_repos(self):
         def repo(full_name, description):
@@ -920,6 +920,11 @@ class TestSectionScores(unittest.TestCase):
         self.assertEqual(kept("Backtests for stocks and futures"), ["backtests", "for", "stocks", "and", "futures"])
         self.assertEqual(kept("A framework for quants, with backtests"),
                          ["a", "framework", "for", "quants", "with", "backtests"])
+
+    def test_the_name_isnt_read_into_a_list_that_opens_the_description(self):
+        # "backtester" is a clause of its own, not an item of "Fast, simple and made for crypto traders", so it
+        # scores as much as the crypto the repo is for, and comes first
+        self.assert_classified([("dev/backtester", "Fast, simple and made for crypto traders", [], "Backtesting")])
 
     def test_an_asset_class_in_a_list_of_three_counts_nothing(self):
         self.assert_classified([
