@@ -1168,7 +1168,7 @@ def keyword_text(value: str) -> str:
 
 
 def repo_keyword_text(repo: dict[str, Any]) -> str:
-    """What the keyword rules read: the repo's name without its owner, then its description (#26).
+    """What the negative keywords read: the repo's name without its owner, then its description (#26).
 
     An owner's name says nothing about the repo: grahammccain isn't about AMMs. The name and description run
     together, so a negative keyword can start in one and end in the other: "best-forex", "Signals for EURUSD"
