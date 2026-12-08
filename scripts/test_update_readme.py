@@ -63,7 +63,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     curated. Every section with searches has a rule (#67).
 29. The repos the thin sections' new searches find pass the domain check and are filed under the sections of
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
-    Crypto Quant, is curated, and "non-options" isn't read as options (#69).
+    Crypto Quant, is curated, "non-options" isn't read as options, and two trading apps the FX search finds
+    are blacklisted (#69).
 """
 
 import base64
@@ -165,6 +166,22 @@ class TestUpdateReadme(unittest.TestCase):
         
         for repo in blacklisted_examples:
             self.assertTrue(ur.is_bad_repo(repo, self.cat_map), f"Repo {repo['full_name']} should have been rejected!")
+
+    def test_trading_apps_the_fx_search_finds_are_blacklisted(self):
+        """The "fx trading" search finds these two, and the other filters let them through, but they're trading
+        apps with no quant research in them: a real-time trading showcase that's no longer maintained, and a
+        workshop exercise (#69)."""
+        found = [
+            ("AdaptiveConsulting/ReactiveTraderCloud",
+             "Real-time FX trading showcase by Adaptive. THIS REPO IS NO LONGER MAINTAINED.", 1856,
+             ["credit", "finance", "finsemble", "fx", "openfin", "pwa", "react", "real-time", "rxjs", "typescript"]),
+            ("webtoknow/fx-trading-app", "Forex Trading Application workshop", 39,
+             ["angular", "exercise", "java", "workshop"]),
+        ]
+        for full_name, description, stars, topics in found:
+            repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""

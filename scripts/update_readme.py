@@ -1121,6 +1121,9 @@ BLACKLISTED_REPOS = {
     "qinwf/awesome-r",
     "oxnr/awesome-analytics",
     "t3chnoboy/awesome-awesome-awesome",
+    # Trading Apps Without Quant Research, Found by the FX Search (#69)
+    "adaptiveconsulting/reactivetradercloud",
+    "webtoknow/fx-trading-app",
 }
 
 QUANT_KEYWORDS = {
@@ -1258,7 +1261,7 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
 def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     full_name = (repo.get("full_name") or "").strip().lower()
 
-    # Tier 1: Explicit blacklist for general-purpose programming / ML libraries
+    # Tier 1: Explicit blacklist, mostly of general-purpose programming / ML libraries
     if full_name in BLACKLISTED_REPOS:
         return True
 
