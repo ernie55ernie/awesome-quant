@@ -310,5 +310,9 @@
   "chrisconlan/algorithmic-trading-with-python": {
     "category": "Academic Resources",
     "notes": "Code for the book Algorithmic Trading with Python (2020): metrics, indicators, signals, portfolio simulation"
+  },
+  "daniel3303/Equibles": {
+    "category": "Data and Feeds",
+    "notes": "Self-hosted financial data MCP server: SEC filings and XBRL financials, 13F holdings, insider and congressional trades, short interest, FRED and daily prices"
   }
 }

@@ -466,6 +466,7 @@ _No repositories found in this update._
 - [defeat-beta/defeatbeta-api](https://github.com/defeat-beta/defeatbeta-api) — An open-source alternative to Yahoo Finance's market data APIs with higher reliability. `Python` · ⭐ 818 · forks 60 · updated 2026-11-10 · license Apache-2.0
 - [piquette/finance-go](https://github.com/piquette/finance-go) — :bar_chart: Financial markets data library implemented in go. `Go` · ⭐ 792 · forks 107 · updated 2023-08-07 · license MIT
 - [hongtaocai/googlefinance](https://github.com/hongtaocai/googlefinance) — Python module to get real-time stock data from Google Finance API `Python` · ⭐ 836 · forks 173 · updated 2018-09-23 · license MIT
+- [daniel3303/Equibles](https://github.com/daniel3303/Equibles) — Self-hosted, open-source financial data MCP server for AI agents — SEC filings, XBRL financials, 13F holdings, insider & congressional trades, short interest, FRED, CFTC/CBOE and daily prices across 64 MCP tools. Equibles Cloud adds earnings call transcripts, live quotes, options chains with Greeks, guidance and a screener. `C#` · ⭐ 257 · forks 34 · updated 2026-12-08 · license AGPL-3.0
 
 ## Alternative Data & Web Scraping
 
