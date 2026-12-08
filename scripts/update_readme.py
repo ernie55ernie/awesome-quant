@@ -131,6 +131,10 @@ HUGGINGFACE_DATASET_RE = re.compile(
     rf"https?://huggingface\.co/datasets/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 
+# GitHub matches every word of a query against a repo's name, description and topics, so each word narrows the
+# search: with "quantitative finance" or "research" added, 16 of these queries found nothing (#69). Keep a query
+# to a phrase or a few words, and add a word only to keep out another field's repos: "value at risk" portfolio
+# leaves out safe reinforcement learning, which uses the phrase too. Check what a query finds before committing it.
 CATEGORIES: dict[str, list[str]] = {
     "Research Frameworks": [
         'quant research framework stars:>100 fork:false archived:false',
@@ -172,16 +176,16 @@ CATEGORIES: dict[str, list[str]] = {
         'time series analysis finance stars:>20 fork:false archived:false',
     ],
     "Factor Investing & Smart Beta": [
-        'smart beta quantitative finance stars:>20 fork:false archived:false',
-        'factor investing portfolio stars:>20 fork:false archived:false',
+        '"smart beta" stars:>20 fork:false archived:false',
+        '"factor investing" stars:>20 fork:false archived:false',
     ],
     "Fixed Income & Credit Models": [
-        'fixed income quantitative finance stars:>20 fork:false archived:false',
-        'credit risk model trading stars:>20 fork:false archived:false',
+        '"yield curve" stars:>20 fork:false archived:false',
+        '"credit risk" model stars:>20 fork:false archived:false',
     ],
     "Foreign Exchange (FX) & Commodities": [
-        'foreign exchange quantitative trading stars:>20 fork:false archived:false',
-        'commodities quantitative finance stars:>20 fork:false archived:false',
+        '"fx trading" stars:>20 fork:false archived:false',
+        '"commodity futures" stars:>20 fork:false archived:false',
     ],
     "Portfolio Optimization": [
         'portfolio optimization quantitative finance stars:>100 fork:false archived:false',
@@ -193,9 +197,9 @@ CATEGORIES: dict[str, list[str]] = {
         'quantitative finance dashboard stars:>20 fork:false archived:false',
     ],
     "Risk Modeling": [
-        'financial risk model Python stars:>100 fork:false archived:false',
-        'value at risk quantitative finance stars:>50 fork:false archived:false',
-        'risk management quantitative finance stars:>50 fork:false archived:false',
+        'risk model portfolio stars:>20 fork:false archived:false',
+        '"value at risk" portfolio stars:>20 fork:false archived:false',
+        '"risk management" finance stars:>50 fork:false archived:false',
     ],
     "Derivatives & Options Pricing": [
         'options pricing Python stars:>50 fork:false archived:false',
@@ -233,7 +237,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Financial NLP (Traditional)": [
         'financial sentiment analysis nlp stars:>20 fork:false archived:false',
-        'sec edgar parsing nlp stars:>20 fork:false archived:false',
+        '"financial sentiment" stars:>20 fork:false archived:false',
     ],
     "Crypto Quant": [
         'crypto quantitative trading research stars:>50 fork:false archived:false',
@@ -242,7 +246,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "DeFi & MEV": [
         'mev maximal extractable value stars:>20 fork:false archived:false',
-        'amm automated market maker quantitative stars:>20 fork:false archived:false',
+        '"impermanent loss" stars:>20 fork:false archived:false',
     ],
     "Data and Feeds": [
         'market data Python trading stars:>100 fork:false archived:false',
@@ -250,7 +254,7 @@ CATEGORIES: dict[str, list[str]] = {
         'limit order book data stars:>20 fork:false archived:false',
     ],
     "Alternative Data & Web Scraping": [
-        'alternative data quantitative finance stars:>20 fork:false archived:false',
+        '"alternative data" stars:>20 fork:false archived:false',
         'financial web scraper stars:>20 fork:false archived:false',
     ],
     "Time-Series Databases & Data Infrastructure": [
@@ -266,7 +270,7 @@ CATEGORIES: dict[str, list[str]] = {
     "LLM / AI Agents for Finance": [],
     "Quantum Finance": [
         'quantum computing finance stars:>10 fork:false archived:false',
-        'quantum quantitative finance stars:>10 fork:false archived:false',
+        '"quantum finance" stars:>10 fork:false archived:false',
     ],
     "Utilities": [
         'technical indicators Python stars:>500 fork:false archived:false',
@@ -1117,6 +1121,9 @@ BLACKLISTED_REPOS = {
     "qinwf/awesome-r",
     "oxnr/awesome-analytics",
     "t3chnoboy/awesome-awesome-awesome",
+    # Trading Apps Without Quant Research, Found by the FX Search (#69)
+    "adaptiveconsulting/reactivetradercloud",
+    "webtoknow/fx-trading-app",
 }
 
 QUANT_KEYWORDS = {
@@ -1254,7 +1261,7 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
 def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     full_name = (repo.get("full_name") or "").strip().lower()
 
-    # Tier 1: Explicit blacklist for general-purpose programming / ML libraries
+    # Tier 1: Explicit blacklist, mostly of general-purpose programming / ML libraries
     if full_name in BLACKLISTED_REPOS:
         return True
 
@@ -1387,12 +1394,14 @@ SECTION_RULES = (
 )
 
 # Names and phrases that hold another section's keyword, read as what they mean (#51): scikit-learn isn't a
-# lesson, Alpha Vantage sells market data, paper trading isn't a paper, and an automated market maker is DeFi's.
+# lesson, Alpha Vantage sells market data, paper trading isn't a paper, an automated market maker is DeFi's, and
+# non-options strategies aren't options (#69).
 READ_AS = {
     "scikit learn": "machine learning",
     "alpha vantage": "market data",
     "paper trading": "simulated trading",
     "automated market maker": "amm",
+    "non option": "other",
 }
 
 # Points toward a section (#51): its keywords in the repo's name and description, outside a list or only in

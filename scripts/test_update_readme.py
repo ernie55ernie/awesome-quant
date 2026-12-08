@@ -61,6 +61,10 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 27. A section with no entries is left out of the README, along with its link in the contents (#34).
 28. The repos the TCA searches find pass the domain check and are filed under TCA, and tcapy and ArcticDB are
     curated. Every section with searches has a rule (#67).
+29. The repos the thin sections' new searches find pass the domain check and are filed under the sections of
+    the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
+    Crypto Quant, is curated, "non-options" isn't read as options, and two trading apps the FX search finds
+    are blacklisted (#69).
 """
 
 import base64
@@ -162,6 +166,22 @@ class TestUpdateReadme(unittest.TestCase):
         
         for repo in blacklisted_examples:
             self.assertTrue(ur.is_bad_repo(repo, self.cat_map), f"Repo {repo['full_name']} should have been rejected!")
+
+    def test_trading_apps_the_fx_search_finds_are_blacklisted(self):
+        """The "fx trading" search finds these two, and the other filters let them through, but they're trading
+        apps with no quant research in them: a real-time trading showcase that's no longer maintained, and a
+        workshop exercise (#69)."""
+        found = [
+            ("AdaptiveConsulting/ReactiveTraderCloud",
+             "Real-time FX trading showcase by Adaptive. THIS REPO IS NO LONGER MAINTAINED.", 1856,
+             ["credit", "finance", "finsemble", "fx", "openfin", "pwa", "react", "real-time", "rxjs", "typescript"]),
+            ("webtoknow/fx-trading-app", "Forex Trading Application workshop", 39,
+             ["angular", "exercise", "java", "workshop"]),
+        ]
+        for full_name, description, stars, topics in found:
+            repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""
@@ -914,6 +934,69 @@ class TestSectionScores(unittest.TestCase):
         self.assertEqual(sorted(searched - ruled), [])
         self.assertEqual(sorted(ruled - set(ur.CATEGORIES)), [])
 
+    def test_repos_the_thin_sections_searches_find_are_filed_there(self):
+        """Each query that replaced one finding nothing or one repo in a section with five or fewer entries found
+        the repo beside it on 2026-12-08. The repo's real name, description and topics pass the domain check and
+        file it under the query's section, so the section fills once the run finds it. Each query keeps its star
+        threshold, which can leave a query finding nothing as surely as its words can (#69)."""
+        found = [
+            ('"fx trading" stars:>20', "raidastauras/Trading-Bot", "Code for automated FX trading",
+             ["forex-bot", "forex-trading", "oanda-api", "price-forecast", "time-series-forecast", "trading",
+              "trading-bot"]),
+            ('"commodity futures" stars:>20', "LowinLi/fushare",
+             "A utility for fundamentals data of China commodity futures", ["fundamental", "future", "quant"]),
+            ('"alternative data" stars:>20', "guanquann/Stocksera",
+             "Finance application that provides more than 60 different alternative data to retail investors",
+             ["cryptocurrency", "daytrading", "due-diligence", "finance", "financial-data", "ibkr", "investing",
+              "market-data", "options-trading", "reddit", "stock", "stock-market", "stocks", "trading",
+              "yahoo-finance"]),
+            ('"quantum finance" stars:>10', "siyuan-bruce/Quantum-Finance",
+             "This repository is a collection of papers on quantum finance.", []),
+            ('"smart beta" stars:>20', "sanjeevai/smart-beta-portfolio-optimization",
+             "Built a smart beta portfolio and compared it to a benchmark index by calculating the tracking error. "
+             "Built a portfolio using quadratic programming to optimize the weights..",
+             ["benchmark", "beta", "etf", "funds", "portfolio-management", "portfolio-optimization",
+              "smart-beta-portfolios", "stock"]),
+            ('"factor investing" stars:>20', "prmkowalski/filib", "Factor Investing Library", []),
+            ("risk model portfolio stars:>20", "datudar/equity-risk-model",
+             ":chart: A fundamental equity risk model that decomposes the risk of a portfolio by factors and "
+             "individual securities", ["equities", "risk-analysis", "risk-management", "risk-modelling"]),
+            ('"value at risk" portfolio stars:>20', "alaameloh/Stock-Risk-Analysis",
+             "Financial risk analysis on a stocks portfolio through the VaR (Value at Risk), using Monte Carlo "
+             "Simulation and Multiple Linear Regression.", []),
+            ('"risk management" finance stars:>50', "fortitudo-tech/pcrm-book",
+             "Portfolio Construction and Risk Management book's Python code.",
+             ["asset-allocation", "asset-management", "conditional-value-at-risk", "cvar", "cvar-optimization",
+              "efficient-frontier", "entropy-pooling", "finance", "investment", "investment-analysis", "investments",
+              "portfolio-construction", "portfolio-optimization", "quant", "quantamental", "quantitative-finance",
+              "risk", "risk-adjusted-return", "risk-management", "simulation"]),
+            ('"financial sentiment" stars:>20', "ProsusAI/finBERT", "Financial Sentiment Analysis with BERT", []),
+            ('"yield curve" stars:>20', "ahgperrin/PyCurve",
+             "PyCurve : Python Yield Curve is a package created in order to interpolate yield curve, create "
+             "parameterized curve and create stochastic simulation.",
+             ["curve", "finance", "hull-white", "stochastic-processes", "vasicek", "yield"]),
+            ('"credit risk" model stars:>20', "ing-bank/skorecard",
+             "scikit-learn compatible tools for building credit risk acceptance models",
+             ["credit-risk", "creditrisk", "logistic-regression", "machine-learning", "scikit-learn", "scorecard",
+              "scorecard-model", "scorecards"]),
+            ('"impermanent loss" stars:>20', "makemake-kbo/sdhasidhas",
+             "v4 hook to automatically hedge impermanent loss with options", []),
+        ]
+        sections = {query.split(" fork:")[0]: section
+                    for section, queries in ur.CATEGORIES.items() for query in queries}
+        for query, full_name, description, topics in found:
+            repo = {"full_name": full_name, "description": description, "topics": topics}
+            with self.subTest(query=query, repo=full_name):
+                self.assertIn(query, sections)
+                self.assertTrue(ur.is_domain_relevant(repo))
+                self.assertEqual(ur.classify_repo(repo, {}), sections[query])
+
+    def test_the_defi_toolkit_the_impermanent_loss_search_finds_is_curated(self):
+        """gauss314/defi names DeFi outside a list and impermanent loss only inside one, so the rules file it under
+        Crypto Quant, where the limit cuts it (#69)."""
+        curated, _ = ur.load_curated_mappings()
+        self.assertEqual(curated.get("gauss314/defi"), "DeFi & MEV")
+
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)
                                 for section, descriptions in self.KEYWORD_EXAMPLES.items()
@@ -938,6 +1021,8 @@ class TestSectionScores(unittest.TestCase):
             ("dev/example", "Alpha Vantage client", [], "Data and Feeds"),  # not alpha research
             ("dev/example", "Paper trading bot", [], "Candidates to Review"),  # not a paper
             ("dev/example", "Automated market maker", [], "DeFi & MEV"),  # not market making
+            ("dev/example", "Non-options volatility strategies", [], "Candidates to Review"),  # not options pricing
+            ("dev/example", "Non-option volatility strategy", [], "Candidates to Review"),  # singular too
             ("dev/example", "Python client", ["alpha-vantage", "stock-data"], "Data and Feeds"),  # in topics too
         ]
         self.assert_classified(cases)
