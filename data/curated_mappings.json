@@ -310,5 +310,17 @@
   "chrisconlan/algorithmic-trading-with-python": {
     "category": "Academic Resources",
     "notes": "Code for the book Algorithmic Trading with Python (2020): metrics, indicators, signals, portfolio simulation"
+  },
+  "NoFxAiOS/nofx": {
+    "category": "LLM / AI Agents for Finance",
+    "notes": "AI trading terminal assistant for stocks, commodities, forex and crypto; its description names only markets, so no section scores it (#51)"
+  },
+  "StockSharp/StockSharp": {
+    "category": "Research Frameworks",
+    "notes": "Algorithmic trading platform to develop trading robots, like vnpy; its description names only markets, so no section scores it (#51)"
+  },
+  "JerBouma/FinanceDatabase": {
+    "category": "Data and Feeds",
+    "notes": "Database of 300,000+ symbols: equities, ETFs, funds, indices, currencies, cryptocurrencies and money markets; its description names only asset types, so no section scores it (#51)"
   }
 }

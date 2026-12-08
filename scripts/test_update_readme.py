@@ -675,7 +675,7 @@ class TestSectionScores(unittest.TestCase):
     """A repo is filed under the section its name, description and topics score highest for (#51)."""
 
     # The repos from #51, with their real descriptions and topics. The first three name markets and no section,
-    # so no score files them.
+    # so no score files them: they're curated (see test_repos_no_section_scores_for_are_curated).
     ISSUE_EXAMPLES = [
         # Markets in a list, and topics that name them
         ("NoFxAiOS/nofx", "Your AI trading terminal assistant for US stocks, commodities, forex, and crypto.",
@@ -826,6 +826,12 @@ class TestSectionScores(unittest.TestCase):
 
     def test_repos_from_the_issue(self):
         self.assert_classified(self.ISSUE_EXAMPLES)
+
+    def test_repos_no_section_scores_for_are_curated(self):
+        curated, _ = ur.load_curated_mappings()
+        self.assertEqual(curated.get("nofxaios/nofx"), "LLM / AI Agents for Finance")
+        self.assertEqual(curated.get("stocksharp/stocksharp"), "Research Frameworks")  # a trading platform, like vnpy
+        self.assertEqual(curated.get("jerbouma/financedatabase"), "Data and Feeds")
 
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)
