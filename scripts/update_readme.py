@@ -1407,8 +1407,9 @@ TOPICS_TO_FILE = 2
 # What ends a clause, and what separates the items of a list, in English and Chinese
 CLAUSE_END_RE = re.compile(r"[.;:!?()\[\]。；：！？（）]")
 LIST_SEPARATOR_RE = re.compile(r"[,，、]")
-# Words that lead into a list after a comma: in "X, including A, B and C", X isn't one of the items
-LIST_LEAD_INS = ("including", "such", "like", "incl", "eg")
+# Words that lead into a list after a comma: in "X, including A, B and C", X isn't one of the items. "incl." and
+# "e.g." need no entry: their period ends the clause, which keeps X out of the list too.
+LIST_LEAD_INS = ("including", "such", "like")
 
 
 def outside_lists(text: str) -> str:

@@ -908,6 +908,10 @@ class TestSectionScores(unittest.TestCase):
                          ["pairs", "trading", "engine"])
         # A lead-in isn't an item
         self.assertEqual(kept("A toolkit, including backtests, risk models and alerts"), ["a", "toolkit"])
+        self.assertEqual(kept("A toolkit, such as backtests, risk models and alerts"), ["a", "toolkit"])
+        self.assertEqual(kept("A toolkit, like backtests, risk models and alerts"), ["a", "toolkit"])
+        # "e.g." ends a clause, which keeps the words before it out of the list too
+        self.assertEqual(kept("A toolkit, e.g. backtests, risk models and alerts"), ["a", "toolkit", "e", "g"])
         # A list ends with its clause
         self.assertEqual(kept("Backtesting engine. Charts, alerts and reports"), ["backtesting", "engine"])
         # Chinese commas separate items too
