@@ -1650,11 +1650,10 @@ def finalize_categories(
 ) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
-    Research papers are cut to 50 and Source Lists to 40 (see LONGER_CATEGORIES), other public sections to
-    CATEGORY_LIMIT, and Candidates to Review isn't cut. Repos whose lower-case name is in `curated` (#30),
-    and papers whose arXiv id is in `pinned_papers` (#58), are never cut: the other entries fill the places
-    left, so a section goes past its limit only when more entries than that are pinned in it. Each section
-    stays in score order.
+    Sections in LONGER_CATEGORIES are cut to their limit there, other public sections to CATEGORY_LIMIT, and
+    Candidates to Review isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv
+    id is in `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes
+    past its limit only when more entries than that are pinned in it. Each section stays in score order.
     """
     pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
