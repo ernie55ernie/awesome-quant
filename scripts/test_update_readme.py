@@ -1022,6 +1022,7 @@ class TestSectionScores(unittest.TestCase):
             ("dev/example", "Paper trading bot", [], "Candidates to Review"),  # not a paper
             ("dev/example", "Automated market maker", [], "DeFi & MEV"),  # not market making
             ("dev/example", "Non-options volatility strategies", [], "Candidates to Review"),  # not options pricing
+            ("dev/example", "Non-option volatility strategy", [], "Candidates to Review"),  # singular too
             ("dev/example", "Python client", ["alpha-vantage", "stock-data"], "Data and Feeds"),  # in topics too
         ]
         self.assert_classified(cases)
