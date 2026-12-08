@@ -658,7 +658,7 @@ class TestKeywordRules(unittest.TestCase):
 
     def test_the_owner_is_not_read(self):
         repo = {"full_name": "grahammccain/chart-library-mcp", "description": "MCP server for Chart Library"}
-        self.assertEqual(ur.repo_keyword_text(repo), "chart library mcp. mcp server for chart library")
+        self.assertEqual(ur.repo_keyword_text(repo), "chart library mcp mcp server for chart library")
 
     def test_negative_keywords_match_whole_words_and_yield_to_curated_repos(self):
         def repo(full_name, description):
@@ -667,6 +667,8 @@ class TestKeywordRules(unittest.TestCase):
         self.assertFalse(ur.is_bad_repo(repo("quant-dev/pumpkin-futures", "Seasonal spreads in pumpkin futures"), {}))
         self.assertFalse(ur.is_bad_repo(repo("casino-labs/heston-pricer", "Option pricing with the Heston model"), {}))
         self.assertTrue(ur.is_bad_repo(repo("quant-dev/signal-bot", "Binary-options signals for Telegram"), {}))
+        # A phrase can run from the name into the description: a telegram signal bot
+        self.assertTrue(ur.is_bad_repo(repo("quant-dev/crypto-telegram", "Signal bot for Binance futures"), {}))
         # "Binance pump trading signals": an English keyword next to Chinese characters
         self.assertTrue(ur.is_bad_repo(repo("quant-dev/signals", "币安pump交易信号"), {}))
         detector = repo("quant-dev/pump-detector", "Detects pump-and-dump schemes in crypto markets")

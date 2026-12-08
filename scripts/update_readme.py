@@ -1170,11 +1170,12 @@ def keyword_text(value: str) -> str:
 def repo_keyword_text(repo: dict[str, Any]) -> str:
     """What the keyword rules read: the repo's name without its owner, then its description (#26).
 
-    An owner's name says nothing about the repo: grahammccain isn't about AMMs. The name ends a clause of
-    its own, so a list that opens the description doesn't take the name's words as items (#51).
+    An owner's name says nothing about the repo: grahammccain isn't about AMMs. The name and description run
+    together, so a negative keyword can start in one and end in the other: "best-forex", "Signals for EURUSD"
+    is a forex signal. section_scores() reads the name as a clause of its own (#51).
     """
     name = (repo.get("full_name") or "").rsplit("/", 1)[-1]
-    return keyword_text(f"{name}. {repo.get('description') or ''}")
+    return keyword_text(f"{name} {repo.get('description') or ''}")
 
 
 @functools.cache
@@ -1466,11 +1467,12 @@ def section_scores(repo: dict[str, Any]) -> dict[str, int]:
     lists count nothing, and when the topics do, none of theirs count: such a repo covers many markets and
     isn't about one. Fallback keywords score only when nothing else does, and only in the name and description.
     """
-    text = read_as_meant(repo_keyword_text(repo))
+    name = keyword_text((repo.get("full_name") or "").rsplit("/", 1)[-1])
+    # The name is a clause of its own, so a list that opens the description doesn't take its words as items
+    text = read_as_meant(f"{name}. {keyword_text(repo.get('description') or '')}")
     outside = outside_lists(text)
     if lists_asset_classes(text):
         text = without_asset_classes(text)
-    name = keyword_text((repo.get("full_name") or "").rsplit("/", 1)[-1])
     topics = [read_as_meant(keyword_text(topic)) for topic in repo.get("topics") or []]
     if lists_asset_classes(" , ".join(topics)):
         topics = [without_asset_classes(topic) for topic in topics]
