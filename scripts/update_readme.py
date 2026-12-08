@@ -2012,10 +2012,11 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
 def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
-    # Exclude internal triage categories from public README
+    # Leave out internal triage categories, and sections with no entries (#34): a link in the contents
+    # shouldn't lead to an empty section
     public_grouped = {
         cat: repos for cat, repos in grouped.items()
-        if cat not in INTERNAL_CATEGORIES
+        if cat not in INTERNAL_CATEGORIES and repos
     }
 
     contents = "\n".join(
@@ -2039,11 +2040,8 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     for category, repos in public_grouped.items():
         lines.append(f"## {category}")
         lines.append("")
-        if not repos:
-            lines.append("_No repositories found in this update._")
-        else:
-            for repo in repos:
-                lines.append(repo_to_markdown(repo))
+        for repo in repos:
+            lines.append(repo_to_markdown(repo))
         lines.append("")
 
     lines.extend(
