@@ -366,5 +366,9 @@
   "man-group/ArcticDB": {
     "category": "Time-Series Databases & Data Infrastructure",
     "notes": "Man Group's serverless DataFrame database for time series, and the successor to man-group/arctic; curated because the domain check reads only a repo's name and description, and its description names no finance term (#67)"
+  },
+  "gauss314/defi": {
+    "category": "DeFi & MEV",
+    "notes": "DeFi tools for impermanent loss, staking and farming strategies, and liquidity pools; curated because its description names DeFi outside a list and impermanent loss only inside one, so the rules file it under Crypto Quant, where the limit cuts it, though the DeFi search for impermanent loss finds it (#69)"
   }
 }
