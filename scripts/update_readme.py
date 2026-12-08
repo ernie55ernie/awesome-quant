@@ -151,12 +151,12 @@ CATEGORIES: dict[str, list[str]] = {
         'market simulation trading stars:>20 fork:false archived:false',
     ],
     "Performance Analytics & Attribution": [
-        'performance attribution quantitative finance stars:>20 fork:false archived:false',
+        '"performance attribution" stars:>10 fork:false archived:false',
         'portfolio performance analytics stars:>20 fork:false archived:false',
     ],
     "Alpha Research": [
         'alpha research quantitative trading stars:>50 fork:false archived:false',
-        'factor investing research Python stars:>50 fork:false archived:false',
+        '"formulaic alpha" stars:>200 fork:false archived:false',
         'stock factor model quantitative stars:>50 fork:false archived:false',
     ],
     "Statistical Arbitrage": [
@@ -165,11 +165,11 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Event-Driven Trading": [
         'event driven trading stars:>20 fork:false archived:false',
-        'corporate action quantitative trading stars:>20 fork:false archived:false',
+        'earnings "trading bot" stars:>20 fork:false archived:false',
     ],
     "Market Making & Liquidity Provision": [
         'market making strategy stars:>20 fork:false archived:false',
-        'liquidity provision quantitative stars:>20 fork:false archived:false',
+        '"avellaneda stoikov" stars:>150 fork:false archived:false',
     ],
     "Time Series Analysis & Econometrics": [
         'econometrics python stars:>20 fork:false archived:false',
@@ -203,7 +203,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Derivatives & Options Pricing": [
         'options pricing Python stars:>50 fork:false archived:false',
-        'implied volatility quantitative finance stars:>20 fork:false archived:false',
+        '"implied volatility" stars:>100 fork:false archived:false',
     ],
     "Market Microstructure": [
         'market microstructure trading stars:>20 fork:false archived:false',
@@ -211,9 +211,9 @@ CATEGORIES: dict[str, list[str]] = {
         'order book imbalance trading stars:>20 fork:false archived:false',
     ],
     "Execution and HFT": [
-        'high frequency trading research stars:>50 fork:false archived:false',
+        '"high frequency trading" framework stars:>50 fork:false archived:false',
         'trade execution algorithm stars:>20 fork:false archived:false',
-        'market making trading bot research stars:>50 fork:false archived:false',
+        '"optimal execution" stars:>20 fork:false archived:false',
     ],
     # Exact phrases: with "finance" or "quantitative" added, these searches found nothing (#67)
     "Transaction Cost Analysis (TCA) & Market Impact": [
@@ -1393,15 +1393,16 @@ SECTION_RULES = (
                 fallback_keywords=("library", "util", "utility", "utilities")),
 )
 
-# Names and phrases that hold another section's keyword, read as what they mean (#51): scikit-learn isn't a
-# lesson, Alpha Vantage sells market data, paper trading isn't a paper, an automated market maker is DeFi's, and
-# non-options strategies aren't options (#69).
+# Names and phrases read as what they mean (#51), when they hold another section's keyword or hide their own:
+# scikit-learn isn't a lesson, Alpha Vantage sells market data, paper trading isn't a paper, an automated market
+# maker is DeFi's, non-options strategies aren't options, and NetFPGA is an FPGA platform (#69).
 READ_AS = {
     "scikit learn": "machine learning",
     "alpha vantage": "market data",
     "paper trading": "simulated trading",
     "automated market maker": "amm",
     "non option": "other",
+    "netfpga": "fpga",
 }
 
 # Points toward a section (#51): its keywords in the repo's name and description, outside a list or only in

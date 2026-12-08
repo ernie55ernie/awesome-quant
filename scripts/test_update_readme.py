@@ -61,10 +61,10 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 27. A section with no entries is left out of the README, along with its link in the contents (#34).
 28. The repos the TCA searches find pass the domain check and are filed under TCA, and tcapy and ArcticDB are
     curated. Every section with searches has a rule (#67).
-29. The repos the thin sections' new searches find pass the domain check and are filed under the sections of
+29. The repos that #69's new searches find pass the domain check and are filed under the sections of
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
-    Crypto Quant, is curated, "non-options" isn't read as options, and two trading apps the FX search finds
-    are blacklisted (#69).
+    Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
+    apps the FX search finds are blacklisted (#69).
 """
 
 import base64
@@ -934,12 +934,13 @@ class TestSectionScores(unittest.TestCase):
         self.assertEqual(sorted(searched - ruled), [])
         self.assertEqual(sorted(ruled - set(ur.CATEGORIES)), [])
 
-    def test_repos_the_thin_sections_searches_find_are_filed_there(self):
-        """Each query that replaced one finding nothing or one repo in a section with five or fewer entries found
-        the repo beside it on 2026-12-08. The repo's real name, description and topics pass the domain check and
-        file it under the query's section, so the section fills once the run finds it. Each query keeps its star
-        threshold, which can leave a query finding nothing as surely as its words can (#69)."""
+    def test_repos_the_replacement_searches_find_are_filed_there(self):
+        """Each query that replaced one finding nothing or one repo found the repo beside it on 2026-12-08. The
+        repo's real name, description and topics pass the domain check and file it under the query's section, so
+        the section gains it once the run finds it. Each query keeps its star threshold, which can leave a query
+        finding nothing as surely as its words can (#69)."""
         found = [
+            # Sections with five or fewer entries
             ('"fx trading" stars:>20', "raidastauras/Trading-Bot", "Code for automated FX trading",
              ["forex-bot", "forex-trading", "oanda-api", "price-forecast", "time-series-forecast", "trading",
               "trading-bot"]),
@@ -981,6 +982,25 @@ class TestSectionScores(unittest.TestCase):
               "scorecard-model", "scorecards"]),
             ('"impermanent loss" stars:>20', "makemake-kbo/sdhasidhas",
              "v4 hook to automatically hedge impermanent loss with options", []),
+            # The other sections below the 20-entry limit
+            ('earnings "trading bot" stars:>20', "Ben-Sherman/quarterly-earnings-machine-learning-algo",
+             "A Commission-Free Algo Trading Bot By Machine Learning Company SEC Filing Language", []),
+            ('"performance attribution" stars:>10', "yl2/pa", "Performance Attribution for Equity Portfolios", []),
+            ('"avellaneda stoikov" stars:>150', "fedecaccia/avellaneda-stoikov",
+             "Avellaneda-Stoikov HFT market making algorithm implementation", []),
+            ('"formulaic alpha" stars:>200', "yli188/WorldQuant_alpha101_code",
+             "Code implementation of the Quantigic 101 Formulaic Alphas", []),
+            ('"implied volatility" stars:>100', "boyac/pyOptionPricing",
+             "Option pricing based on Black-Scholes processes, Monte-Carlo simulations with Geometric Brownian "
+             "Motion, historical volatility, implied volatility, Greeks hedging",
+             ["blackscholes", "derivatives", "investment-banking", "option-pricing", "volatility"]),
+            ('"high frequency trading" framework stars:>50', "bradleyboyuyang/ML-HFT",
+             " High frequency trading (HFT) framework built for futures using machine learning and deep learning "
+             "techniques",
+             ["deep-learning", "futures", "high-frequency-trading", "machine-learning", "orderbook-imbalance",
+              "orderbook-tick-data"]),
+            ('"optimal execution" stars:>20', "joshuapjacob/almgren-chriss-optimal-execution",
+             "An optimal trading trajectory solver.", ["finance", "numerical-analysis", "trading"]),
         ]
         sections = {query.split(" fork:")[0]: section
                     for section, queries in ur.CATEGORIES.items() for query in queries}
@@ -1023,6 +1043,7 @@ class TestSectionScores(unittest.TestCase):
             ("dev/example", "Automated market maker", [], "DeFi & MEV"),  # not market making
             ("dev/example", "Non-options volatility strategies", [], "Candidates to Review"),  # not options pricing
             ("dev/example", "Non-option volatility strategy", [], "Candidates to Review"),  # singular too
+            ("dev/example", "HFT on NetFPGA", [], "Hardware Acceleration (FPGA & GPU)"),  # an FPGA platform
             ("dev/example", "Python client", ["alpha-vantage", "stock-data"], "Data and Feeds"),  # in topics too
         ]
         self.assert_classified(cases)
