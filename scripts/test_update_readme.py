@@ -836,6 +836,15 @@ class TestSectionScores(unittest.TestCase):
         self.assertEqual(curated.get("stocksharp/stocksharp"), "Research Frameworks")  # a trading platform, like vnpy
         self.assertEqual(curated.get("jerbouma/financedatabase"), "Data and Feeds")
 
+    def test_lists_that_move_to_source_lists_are_curated(self):
+        """The six lists the scores move to Source Lists are curated, so its limit never cuts them (#51)."""
+        curated, _ = ur.load_curated_mappings()
+        for name in ("firmai/financial-machine-learning", "botcrypto-io/awesome-crypto-trading-bots",
+                     "offciercia/ultimate-defi-research-base", "cbailes/awesome-deep-trading", "akfamily/akhub",
+                     "labinatorsolutions/awesome-institutional-trading"):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), "Source Lists")
+
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)
                                 for section, descriptions in self.KEYWORD_EXAMPLES.items()
