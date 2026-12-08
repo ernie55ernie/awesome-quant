@@ -10,8 +10,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
    thresholds, and one without a date scores as old (#33).
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), Candidates to Review isn't cut,
-   and curated repos and seed lists are never cut from a full section (#30).
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40), Candidates to
+   Review isn't cut, and curated repos and seed lists are never cut from a full section (#30, #51).
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -281,15 +281,18 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertIsInstance(days, int)
 
     def test_candidates_not_truncated(self):
-        """Candidates to Review isn't cut; research papers are cut to 50, other sections to CATEGORY_LIMIT."""
+        """Candidates to Review isn't cut; research papers are cut to 50, Source Lists to 40 (#51), other
+        sections to CATEGORY_LIMIT."""
         grouped = {
             "Candidates to Review": section((f"user/cand{i}", 100 + i) for i in range(35)),
             "Research Papers & Articles": section((f"user/paper{i}", 100 + i) for i in range(60)),
+            "Source Lists": section((f"user/awesome-list{i}", 100 + i) for i in range(45)),
             "Backtesting": section((f"user/engine{i}", 100 + i) for i in range(35)),
         }
         final = ur.finalize_categories(grouped, {})
         sizes = {category: len(repos) for category, repos in final.items()}
-        expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Backtesting": ur.CATEGORY_LIMIT}
+        expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Source Lists": 40,
+                    "Backtesting": ur.CATEGORY_LIMIT}
         self.assertEqual(sizes, expected)
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
@@ -308,7 +311,7 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_curated_repos_are_never_cut(self):
         """With more curated repos than places, every curated repo stays and no other repo gets in (#30)."""
-        lists = [f"seed/list{i}" for i in range(ur.CATEGORY_LIMIT + 2)]
+        lists = [f"seed/list{i}" for i in range(ur.LONGER_CATEGORIES["Source Lists"] + 2)]
         grouped = {"Source Lists": section([(name, 40) for name in lists] + [("big/awesome-quant", 9000)])}
         final = ur.finalize_categories(grouped, {name: "Source Lists" for name in lists})
         self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]), sorted(lists))
@@ -1517,7 +1520,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         """A seed list, and a repo curated under its old name, keep their places in full sections (#30)."""
         limit, list_desc = ur.CATEGORY_LIMIT, "A curated list of quant trading resources"
         engines = [f"big/engine{i}" for i in range(limit)]
-        lists = [f"big/awesome-quant{i}" for i in range(limit)]
+        lists = [f"big/awesome-quant{i}" for i in range(ur.LONGER_CATEGORIES["Source Lists"])]
         table = {name: gql_node(100 + i, name, stars=5000 + i) for i, name in enumerate(engines)}
         for i, name in enumerate(lists):
             table[name] = gql_node(200 + i, name, stars=5000 + i, description=list_desc)

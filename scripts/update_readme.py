@@ -302,6 +302,9 @@ NEGATIVE_KEYWORDS = {
 }
 
 CATEGORY_LIMIT = 20
+# Sections with more places than CATEGORY_LIMIT. Source Lists' 20 seed lists are never cut (#30), so it gets 20
+# places on top of them, for lists that are curated or found by search (#51).
+LONGER_CATEGORIES = {"Research Papers & Articles": 50, "Source Lists": 40}
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20
 MAX_DAYS_SINCE_PUSH = 3650
@@ -1645,10 +1648,11 @@ def finalize_categories(
 ) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
-    Research papers are cut to 50, other public sections to CATEGORY_LIMIT, and Candidates to Review
-    isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv id is in
-    `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes past
-    its limit only when more entries than that are pinned in it. Each section stays in score order.
+    Research papers are cut to 50 and Source Lists to 40 (see LONGER_CATEGORIES), other public sections to
+    CATEGORY_LIMIT, and Candidates to Review isn't cut. Repos whose lower-case name is in `curated` (#30),
+    and papers whose arXiv id is in `pinned_papers` (#58), are never cut: the other entries fill the places
+    left, so a section goes past its limit only when more entries than that are pinned in it. Each section
+    stays in score order.
     """
     pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
@@ -1657,7 +1661,7 @@ def finalize_categories(
         if category in INTERNAL_CATEGORIES:
             final[category] = repos
             continue
-        limit = 50 if category == "Research Papers & Articles" else CATEGORY_LIMIT
+        limit = LONGER_CATEGORIES.get(category, CATEGORY_LIMIT)
         pinned = [(repo.get("full_name") or "").strip().lower() in curated or repo.get("html_url") in pinned_urls
                   for repo in repos]
         room = limit - sum(pinned)
