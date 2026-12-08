@@ -58,6 +58,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     themselves only when two name the same section. Generic words decide only when nothing else does, and a
     list goes to Source Lists whatever it lists. Each keyword files a repo by itself. Topics are looked up with
     the rest of a repo's metadata, and saved (#51).
+27. A section with no entries is left out of the README, along with its link in the contents (#34).
 """
 
 import base64
@@ -327,6 +328,24 @@ class TestUpdateReadme(unittest.TestCase):
 
         self.assertTrue(Path("data/candidates_to_review.json").exists())
         self.assertTrue(Path("data/candidates_to_review.md").exists())
+
+    def test_empty_sections_are_left_out_of_the_readme(self):
+        """A section with no entries gets no heading and no link in the contents (#34)."""
+        def repo(name):
+            return {"full_name": f"dev/{name}", "html_url": f"https://github.com/dev/{name}", "description": name}
+
+        readme = ur.generate_readme({
+            "Backtesting": [repo("backtester")],
+            "Transaction Cost Analysis (TCA) & Market Impact": [],
+            "Utilities": [repo("indicators")],
+            "Candidates to Review": [repo("unsorted")],
+        })
+        self.assertIn("- [Backtesting](#backtesting)", readme)
+        self.assertIn("- [Utilities](#utilities)", readme)
+        self.assertLess(readme.index("## Backtesting"), readme.index("## Utilities"))
+        self.assertNotIn("Transaction Cost Analysis", readme)
+        self.assertNotIn("No repositories found", readme)
+        self.assertNotIn("Candidates to Review", readme)
 
     def test_saved_data_files_load(self):
         """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""
