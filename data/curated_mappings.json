@@ -346,5 +346,17 @@
   "LabinatorSolutions/awesome-institutional-trading": {
     "category": "Source Lists",
     "notes": "Collection of institutional trading resources: order flow, market microstructure, options GEX and algorithmic frameworks; curated so Source Lists' limit never cuts it (#51)"
+  },
+  "husainm97/quant-lab-alpha": {
+    "category": "Factor Investing & Smart Beta",
+    "notes": "Investment analytics platform: Fama-French five-factor risk decomposition, drawdown and CVaR dashboards, and Markowitz optimization; curated because its factor topics tip a tie in its text to Alpha Research (#51)"
+  },
+  "mirror29/inalpha": {
+    "category": "Research Frameworks",
+    "notes": "Quant agent framework whose agents pick factors, write strategies and evolve them in a sandbox; curated because its factor-investing topic tips a tie in its text to Alpha Research (#51)"
+  },
+  "je-suis-tm/web-scraping": {
+    "category": "Alternative Data & Web Scraping",
+    "notes": "Web scraping tutorials with financial and alternative data crawlers: WallStreetBets, CME, CFTC, Reuters, Bloomberg and more; curated because its financial-data topic tips a tie in its text to Data and Feeds, whose limit cuts it (#51)"
   }
 }

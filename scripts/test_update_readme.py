@@ -847,6 +847,15 @@ class TestSectionScores(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(curated.get(name), "Source Lists")
 
+    def test_repos_whose_topics_tip_a_tie_to_the_wrong_section_are_curated(self):
+        """Their text ties the right section with others, and their topics add a point to another of those (#51)."""
+        curated, _ = ur.load_curated_mappings()
+        for name, section in (("husainm97/quant-lab-alpha", "Factor Investing & Smart Beta"),
+                              ("mirror29/inalpha", "Research Frameworks"),
+                              ("je-suis-tm/web-scraping", "Alternative Data & Web Scraping")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
+
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)
                                 for section, descriptions in self.KEYWORD_EXAMPLES.items()
