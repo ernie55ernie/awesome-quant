@@ -59,6 +59,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     list goes to Source Lists whatever it lists. Each keyword files a repo by itself. Topics are looked up with
     the rest of a repo's metadata, and saved (#51).
 27. A section with no entries is left out of the README, along with its link in the contents (#34).
+28. The repos the TCA searches find pass the domain check and are filed under TCA, and tcapy and ArcticDB are
+    curated. Every section with searches has a rule (#67).
 """
 
 import base64
@@ -553,8 +555,8 @@ class TestKeywordRules(unittest.TestCase):
 
     # A repo for each rule that the cases above don't reach, so that switching off any rule fails a test.
     # Real repos with their real descriptions, which the substring rules filed the same way. Made-up dev/
-    # repos stand in where no saved repo is filed correctly: TCA and MLOps are empty (#34), and the one
-    # repo in Interview / Learning, a stock predictor, is there only because "scikit-learn" contains "learn".
+    # repos stand in where no saved repo was filed correctly when these were written: TCA was empty (#34), and
+    # the one repo in Interview / Learning, a stock predictor, was there only because "scikit-learn" contains "learn".
     RULE_EXAMPLES = [
         ("mhallsmoore/qstrader", "QuantStart.com - QSTrader backtesting simulation engine.", "Backtesting"),
         ("microsoft/MarS", "MarS: a Financial Market Simulation Engine Powered by Generative Foundation Model",
@@ -595,7 +597,6 @@ class TestKeywordRules(unittest.TestCase):
          "DeFi & MEV"),
         ("mvkro1/Web-Scraper", "A Python-based web scraper for extracting financial data from multiple sources.",
          "Alternative Data & Web Scraping"),
-        ("dev/feature-store", "A feature store for trading models", "MLOps & Data Pipelines for Finance"),
         ("JackJacquier/QuantumComputing", "Quantum Computing for Finance", "Quantum Finance"),
         ("dev/quant-interview-prep", "Practice questions for quant trading interviews", "Interview / Learning"),
     ]
@@ -831,7 +832,6 @@ class TestSectionScores(unittest.TestCase):
         "Crypto Quant": ("Cryptocurrency", "Bitcoin", "DeFi", "Binance", "KuCoin", "Huobi"),
         "Alternative Data & Web Scraping": ("Alternative data", "Finance scraper", "Financial news scraper",
                                             "Scraper for trading"),
-        "MLOps & Data Pipelines for Finance": ("Feature store", "MLOps for finance", "MLOps for trading"),
         "Data and Feeds": ("Financial data", "Stock data", "TradingView", "金融資料", "行情", "Data API", "Data feed",
                            "Market data", "Dataset API"),
         "Quantum Finance": ("Quantum finance", "Quantum computing for finance", "Quantum computing for trading"),
@@ -874,6 +874,45 @@ class TestSectionScores(unittest.TestCase):
                               ("je-suis-tm/web-scraping", "Alternative Data & Web Scraping")):
             with self.subTest(name=name):
                 self.assertEqual(curated.get(name), section)
+
+    def test_the_tca_library_and_arcticdb_are_curated(self):
+        """tcapy is curated so TCA keeps it whatever its searches return. ArcticDB is curated because the domain
+        check reads only a repo's name and description, and its description names no finance term (#67)."""
+        curated, _ = ur.load_curated_mappings()
+        for name, section in (("cuemacro/tcapy", "Transaction Cost Analysis (TCA) & Market Impact"),
+                              ("man-group/arcticdb", "Time-Series Databases & Data Infrastructure")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
+
+    def test_repos_the_tca_searches_find_are_filed_there(self):
+        """The phrase searches for TCA find these repos. Their real names, descriptions and topics pass the domain
+        check and file them under TCA, so the section fills once the run finds them (#67)."""
+        found = [
+            ("cuemacro/tcapy", "Open source TCA (transaction cost analysis) Python library for FX spot", []),
+            ("viai957/Optimal-Portfolio-Transactions",
+             "We consider the execution of portfolio transactions with the aim of minimizing a combination of "
+             "risk and transaction costs arising from permanent and temporary market impact. As an example, "
+             "assume that you have a certain number of stocks that you want to sell within a given time "
+             "frame. If you place this sell order directly to the market as it is, transaction costs may rise "
+             "due to temporary market impact. On the other hand, if you split up into pieces in time, cost "
+             "may rise due to volatility in the stock price", []),
+            ("shubhamcodez/Market-Impact-Model",
+             "The model focuses on predicting the impact of trading activities on stock prices using order "
+             "flow imbalance, trading volume and price change", ["algorithmic-trading", "quantitative-trading"]),
+        ]
+        for full_name, description, topics in found:
+            repo = {"full_name": full_name, "description": description, "topics": topics}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_domain_relevant(repo))
+                self.assertEqual(ur.classify_repo(repo, {}), "Transaction Cost Analysis (TCA) & Market Impact")
+
+    def test_sections_with_searches_have_rules(self):
+        """The rules file what the searches find, so a section with searches but no rule gets none of it. A rule
+        for a section missing from CATEGORIES would add a section of its own (#67)."""
+        ruled = {rule.section for rule in ur.SECTION_RULES}
+        searched = {section for section, queries in ur.CATEGORIES.items() if queries}
+        self.assertEqual(sorted(searched - ruled), [])
+        self.assertEqual(sorted(ruled - set(ur.CATEGORIES)), [])
 
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)
