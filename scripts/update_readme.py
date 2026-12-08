@@ -1201,7 +1201,7 @@ def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
 
 
 def mentions(text: str, *keywords: str) -> bool:
-    """True if text from repo_keyword_text() contains any of the keywords, as keyword_regex() matches them."""
+    """True if text from keyword_text() contains any of the keywords, as keyword_regex() matches them."""
     return keyword_regex(keywords).search(text) is not None
 
 
@@ -1220,7 +1220,7 @@ ASSET_CLASS_KEYWORDS = tuple(keyword for names in ASSET_CLASSES for keyword in n
 
 
 def lists_asset_classes(text: str) -> bool:
-    """True if text from repo_keyword_text() names three or more asset classes, as a multi-asset data API does."""
+    """True if text from keyword_text() names three or more asset classes, as a multi-asset data API does."""
     return sum(mentions(text, *names) for names in ASSET_CLASSES) >= 3
 
 
