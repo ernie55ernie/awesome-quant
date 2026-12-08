@@ -358,5 +358,13 @@
   "je-suis-tm/web-scraping": {
     "category": "Alternative Data & Web Scraping",
     "notes": "Web scraping tutorials with financial and alternative data crawlers: WallStreetBets, CME, CFTC, Reuters, Bloomberg and more; curated because its financial-data topic tips a tie in its text to Data and Feeds, whose limit cuts it (#51)"
+  },
+  "cuemacro/tcapy": {
+    "category": "Transaction Cost Analysis (TCA) & Market Impact",
+    "notes": "Open-source transaction cost analysis library for FX spot, by Cuemacro; curated so the section keeps its one established library whatever its searches return (#67)"
+  },
+  "man-group/ArcticDB": {
+    "category": "Time-Series Databases & Data Infrastructure",
+    "notes": "Man Group's serverless DataFrame database for time series, and the successor to man-group/arctic; curated because the domain check reads only a repo's name and description, and its description names no finance term (#67)"
   }
 }

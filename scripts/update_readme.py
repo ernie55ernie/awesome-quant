@@ -211,9 +211,10 @@ CATEGORIES: dict[str, list[str]] = {
         'trade execution algorithm stars:>20 fork:false archived:false',
         'market making trading bot research stars:>50 fork:false archived:false',
     ],
+    # Exact phrases: with "finance" or "quantitative" added, these searches found nothing (#67)
     "Transaction Cost Analysis (TCA) & Market Impact": [
-        'transaction cost analysis finance stars:>10 fork:false archived:false',
-        'market impact model quantitative stars:>10 fork:false archived:false',
+        '"transaction cost analysis" stars:>10 fork:false archived:false',
+        '"market impact" stars:>10 fork:false archived:false',
     ],
     "Hardware Acceleration (FPGA & GPU)": [
         'fpga high frequency trading stars:>10 fork:false archived:false',
@@ -254,10 +255,6 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Time-Series Databases & Data Infrastructure": [
         'time series database trading stars:>20 fork:false archived:false',
-    ],
-    "MLOps & Data Pipelines for Finance": [
-        'mlops quantitative finance stars:>10 fork:false archived:false',
-        'feature store finance stars:>10 fork:false archived:false',
     ],
     "Research Papers & Articles": [],
     "Academic Resources": [
@@ -1377,8 +1374,6 @@ SECTION_RULES = (
     SectionRule("Crypto Quant", ("crypto*", "bitcoin", "defi", "binance", "kucoin", "huobi")),
     SectionRule("Alternative Data & Web Scraping", ("alternative data",),
                 pairs=((("scraper",), ("finance", "financial", "trading")),)),
-    SectionRule("MLOps & Data Pipelines for Finance", ("feature store",),
-                pairs=((("mlops",), ("finance", "trading")),)),
     SectionRule("Data and Feeds", ("financial data", "stock data", "tradingview", "金融資料", "行情"),
                 pairs=((("data", "dataset"), ("api", "feed", "market")),)),
     SectionRule("Quantum Finance", ("quantum finance",), pairs=((("quantum computing",), ("finance", "trading")),)),

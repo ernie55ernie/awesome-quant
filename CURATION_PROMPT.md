@@ -81,7 +81,6 @@ A curated list of quantitative research, trading research, and market microstruc
 - Data and Feeds
 - Alternative Data & Web Scraping
 - Time-Series Databases & Data Infrastructure
-- MLOps & Data Pipelines for Finance
 - Research Papers & Articles
 - Academic Resources
 - Interview / Learning
