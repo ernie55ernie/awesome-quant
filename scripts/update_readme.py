@@ -1391,12 +1391,14 @@ SECTION_RULES = (
 )
 
 # Names and phrases that hold another section's keyword, read as what they mean (#51): scikit-learn isn't a
-# lesson, Alpha Vantage sells market data, paper trading isn't a paper, and an automated market maker is DeFi's.
+# lesson, Alpha Vantage sells market data, paper trading isn't a paper, an automated market maker is DeFi's, and
+# non-options strategies aren't options (#69).
 READ_AS = {
     "scikit learn": "machine learning",
     "alpha vantage": "market data",
     "paper trading": "simulated trading",
     "automated market maker": "amm",
+    "non option": "other",
 }
 
 # Points toward a section (#51): its keywords in the repo's name and description, outside a list or only in
