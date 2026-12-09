@@ -80,6 +80,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     when another repo has its name, and the run warns about both. It also warns when it follows a curated id to a
     repo under another name, as it would a mistyped id. Every curated entry has an id, each id loads and is the id
     of the repo saved under that name, and every seed list is curated under Source Lists with its id (#44).
+34. The script runs as the daily workflow runs it, `python scripts/update_readme.py`, which puts the script's folder
+    on the import path instead of the repo root that scripts.github_metadata is imported from (#45).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -90,6 +92,7 @@ import contextlib
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -2754,6 +2757,22 @@ class TestHuggingFaceCards(unittest.TestCase):
         card = "\ufeff---\r\nlicense: mit\r\npretty_name: Pricing options by boosting trees\r\n\r\n---\r\n"
         self.assertEqual(ur.card_summary(card + "Prices European options by boosting trees.\r\n"),
                          "Prices European options by boosting trees.")
+
+
+class TestRunningTheScript(unittest.TestCase):
+    """Offline test of the script, run as the daily workflow runs it (#45)."""
+
+    def test_the_script_runs_as_the_workflow_runs_it(self):
+        """`python scripts/update_readme.py` puts the script's folder on the import path, not the repo root, and the
+        file puts the root there itself to import scripts.github_metadata. These tests put the root there before they
+        import anything, so only a run of the script can show that it works. -E ignores a PYTHONPATH that may hold
+        the root already, and -B keeps the run from writing bytecode next to the scripts. With --help it stops before
+        it reads any data or asks anything, and it runs in an empty folder, so there's no api_keys.json to read."""
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run([sys.executable, "-B", "-E", str(_repo_root / "scripts" / "update_readme.py"),
+                                   "--help"], cwd=tmp, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("usage: update_readme.py", done.stdout)
 
 
 if __name__ == "__main__":
