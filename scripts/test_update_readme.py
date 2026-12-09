@@ -71,6 +71,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 31. The domain check reads a repo's topics, with "-" read as a space. A topic counts if any of its finance
     keywords isn't one of the four too broad for a topic: finance, broker, econometrics and causal inference. A
     finance topic also lets an awesome list in (#70).
+32. A saved repo whose name GitHub now gives to another repo is looked up by its saved id: it's refreshed under its
+    new name, and on that run a curated one keeps its section. It's dropped if no repo has that id any more, and
+    kept as saved if the lookup by id fails (#44).
 """
 
 import base64
@@ -1395,6 +1398,53 @@ class FakeGraphQL:
         return response
 
 
+def rest_repo(repo_id, name, stars=100, forks=10, description="Event-driven backtesting engine for trading", topics=()):
+    """A repository as GitHub's REST API returns it, as from GET /repositories/{id}, with a few of its other fields."""
+    return {
+        "id": repo_id,
+        "node_id": f"R_test{repo_id}",
+        "full_name": name,
+        "owner": {"login": name.split("/")[0]},
+        "html_url": f"https://github.com/{name}",
+        "description": description,
+        "fork": False,
+        "pushed_at": RECENT_PUSH,
+        "stargazers_count": stars,
+        "watchers_count": stars,
+        "language": "Python",
+        "forks_count": forks,
+        "archived": False,
+        "license": {"key": "mit", "name": "MIT License", "spdx_id": "MIT"},
+        "topics": list(topics),
+        "forks": forks,
+    }
+
+
+class FakeRestById:
+    """Stands in for requests.get against GitHub's REST lookup by id, GET /repositories/{id} (#44).
+
+    `answers` maps a repo id to a repository (see rest_repo), an HTTP status to answer with, or an
+    exception to raise. `ids` lists the ids asked for, in order. A GET of any other URL fails the test.
+    """
+
+    PREFIX = "https://api.github.com/repositories/"
+
+    def __init__(self, answers):
+        self.answers, self.ids = answers, []
+
+    def __call__(self, url, headers=None, timeout=None):
+        if not url.startswith(self.PREFIX):
+            raise AssertionError(f"unexpected HTTP GET: {url}")
+        repo_id = int(url[len(self.PREFIX):])
+        self.ids.append(repo_id)
+        answer = self.answers[repo_id]
+        if isinstance(answer, Exception):
+            raise answer
+        if isinstance(answer, int):
+            return api_response(answer, {"message": "Not Found" if answer == 404 else "Server Error"})
+        return api_response(200, answer)
+
+
 def saved_record(name, **extra):
     """A GitHub record as stored in data/github_repos.json before ids were saved."""
     record = {
@@ -1609,6 +1659,77 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                          list(range(ur.GRAPHQL_BATCH_SIZE + 1, len(names) + 1)))
         self.assertIn(f"::warning::Metadata refresh failed for {ur.GRAPHQL_BATCH_SIZE} of {len(names)} repos",
                       log.getvalue())
+
+    def refresh_with_ids(self, records, table, answers):
+        """Refresh `records` while GraphQL answers from `table`, and lookups by id from `answers` (see FakeRestById).
+
+        Returns the records kept, the renames, the ids looked up, and the stderr log.
+        """
+        by_id = FakeRestById(answers)
+        with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
+            kept, renamed, _ = self.refresh(records, table)
+        return kept, renamed, by_id.ids, log.getvalue()
+
+    def test_refresh_follows_the_saved_id_when_another_repo_has_the_name(self):
+        """A repo renamed after it was saved, whose old name another repo now has, is found by its id. No other
+        repo is looked up by id: not one found under its saved id, saved without one, not found, or whose lookup
+        failed (#44)."""
+        records = [
+            saved_record("foo/bar", id=1, description="Saved description"),
+            saved_record("owner/same", id=3),
+            saved_record("owner/no-id"),  # saved before ids were: it can't be checked, and gets one
+            saved_record("gone/repo", id=5),
+            saved_record("blocked/repo", id=6),
+        ]
+        table = {
+            "foo/bar": gql_node(2, "foo/bar", description="Another repo, created under the old name"),
+            "owner/same": gql_node(3, "owner/same"),
+            "owner/no-id": gql_node(4, "owner/no-id"),
+            "gone/repo": None,
+            "blocked/repo": "ERROR",
+        }
+        moved = rest_repo(1, "foo/bar-legacy", stars=900, description="The saved repo, renamed")
+        kept, renamed, ids, log = self.refresh_with_ids(records, table, {1: moved})
+        self.assertEqual(ids, [1])
+        self.assertEqual(renamed, {"foo/bar": "foo/bar-legacy"})
+        self.assertEqual([(r["full_name"], r["id"]) for r in kept],
+                         [("foo/bar-legacy", 1), ("owner/same", 3), ("owner/no-id", 4), ("blocked/repo", 6)])
+        self.assertEqual((kept[0]["html_url"], kept[0]["stars"], kept[0]["description"]),
+                         ("https://github.com/foo/bar-legacy", 900, "The saved repo, renamed"))
+        self.assertIn("reused name: foo/bar is now repo id 2, not the saved id 1", log)
+
+    def test_a_repo_looked_up_by_id_gets_the_fields_of_one_looked_up_by_name(self):
+        """GitHub's REST answer for a repo makes the same record as its GraphQL answer (#44)."""
+        node = gql_node(1, "foo/bar", stars=900, forks=120, archived=True, topics=("backtesting", "python"))
+        node["isFork"] = True
+        rest = rest_repo(1, "foo/bar", stars=900, forks=120, topics=("backtesting", "python"))
+        rest.update(archived=True, fork=True)
+        self.assertEqual(ur.rest_repo_to_record(rest), ur.graphql_repo_to_record(node))
+
+    def test_refresh_drops_a_saved_repo_that_is_gone_when_another_has_its_name(self):
+        """No repo has the saved id any more (deleted, maybe then created again): the record is dropped (#44)."""
+        records = [saved_record("foo/bar", id=1), saved_record("owner/same", id=3)]
+        table = {"foo/bar": gql_node(2, "foo/bar"), "owner/same": gql_node(3, "owner/same")}
+        kept, renamed, ids, log = self.refresh_with_ids(records, table, {1: 404})
+        self.assertEqual(([r["full_name"] for r in kept], renamed, ids), (["owner/same"], {}, [1]))
+        self.assertIn("  not found: foo/bar\n", log)
+
+    def test_refresh_keeps_saved_data_when_the_lookup_by_id_fails(self):
+        """If the saved repo can't be looked up by id, the record is kept as saved, as for any failed lookup (#44)."""
+        for failure in (500, ur.requests.ConnectionError("connection reset")):
+            with self.subTest(failure=failure):
+                records = [saved_record("foo/bar", id=1, _cached=True), saved_record("owner/same", id=3)]
+                table = {
+                    # The other repo under the name has moved since: that isn't a rename of the saved repo.
+                    "foo/bar": gql_node(2, "new-owner/bar", description="Another repo"),
+                    "owner/same": gql_node(3, "owner/same"),
+                }
+                kept, renamed, ids, log = self.refresh_with_ids(records, table, {1: failure})
+                self.assertEqual((renamed, ids), ({}, [1]))
+                self.assertEqual((kept[0]["full_name"], kept[0]["id"]), ("foo/bar", 1))
+                self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
+                self.assertIn("lookup by id failed for foo/bar (id 1)", log)
+                self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log)
 
     def test_refresh_keeps_saved_description_when_github_has_none(self):
         records = [saved_record("a/blank", description="Hand-written summary"),
@@ -1831,6 +1952,21 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(fake.calls, 0)
         listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Risk Modeling", "new-owner/arbkit")])
+
+    def test_collect_lists_the_curated_repo_not_the_one_now_under_its_name(self):
+        """On the run that finds another repo under a curated repo's saved name, the curated repo keeps its section
+        under its new name, and the other repo isn't listed there, or looked up by that name (#44)."""
+        self.assertEqual(ur.classify_repo({"full_name": "foo/bar-legacy", "description": self.ARB_DESC}, {}),
+                         "Statistical Arbitrage")
+        data = {"Risk Modeling": [saved_record("foo/bar", id=1, description=self.ARB_DESC)]}
+        table = {"foo/bar": gql_node(2, "foo/bar", description="Another repo, created under the old name")}
+        by_id = FakeRestById({1: rest_repo(1, "foo/bar-legacy", description=self.ARB_DESC)})
+        # run_collect's REST lookup by name fails the test, so the curated pass mustn't look foo/bar up.
+        with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()):
+            final, _ = self.run_collect(data, {"foo/bar": {"category": "Risk Modeling"}}, [], self.TOKEN_HEADERS, table)
+        listed = [(cat, r["full_name"], r["id"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Risk Modeling", "foo/bar-legacy", 1)])
+        self.assertEqual(by_id.ids, [1])
 
     def test_collect_keeps_pinned_repos_in_full_sections(self):
         """A seed list, and a repo curated under its old name, keep their places in full sections (#30)."""

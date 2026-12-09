@@ -366,10 +366,18 @@ def rate_limit_wait(response: requests.Response, attempt: int) -> float | None:
     return None
 
 
+class GitHubAPIError(RuntimeError):
+    """An error response from the GitHub REST API; `status` is its HTTP status code."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
 def request_json(url: str, headers: dict[str, str]) -> dict[str, Any]:
     """GET a GitHub REST API URL and return its JSON.
 
-    Waits and retries while rate-limited, making at most REST_ATTEMPTS requests. Raises RuntimeError
+    Waits and retries while rate-limited, making at most REST_ATTEMPTS requests. Raises GitHubAPIError
     for any other error response, or when the rate limit lasts longer than that. Network errors and
     bodies that aren't JSON raise requests exceptions instead.
     """
@@ -387,7 +395,7 @@ def request_json(url: str, headers: dict[str, str]) -> dict[str, Any]:
             file=sys.stderr,
         )
         time.sleep(wait + 1.0)
-    raise RuntimeError(f"GitHub API error {response.status_code}: {response.text[:300]}")
+    raise GitHubAPIError(response.status_code, f"GitHub API error {response.status_code}: {response.text[:300]}")
 
 
 def search_repositories(query: str, headers: dict[str, str]) -> list[dict[str, Any]]:
@@ -495,6 +503,28 @@ def graphql_repo_to_record(node: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def rest_repo_to_record(data: dict[str, Any]) -> dict[str, Any]:
+    """Convert a REST repository object into the fields graphql_repo_to_record() gives."""
+    stars = data.get("stargazers_count") or 0
+    forks = data.get("forks_count") or 0
+    return {
+        "id": data.get("id"),
+        "full_name": data.get("full_name"),
+        "html_url": data.get("html_url"),
+        "description": data.get("description"),
+        "language": data.get("language"),
+        "license": (data.get("license") or {}).get("spdx_id"),
+        "stargazers_count": stars,
+        "stars": stars,
+        "forks_count": forks,
+        "forks": forks,
+        "pushed_at": data.get("pushed_at"),
+        "archived": bool(data.get("archived")),
+        "fork": bool(data.get("fork")),
+        "topics": list(data.get("topics") or []),
+    }
+
+
 def post_graphql(query: str, headers: dict[str, str], attempts: int = 3) -> dict[str, Any]:
     """POST a GraphQL query, retrying briefly on server errors and on rate limits that say when to retry."""
     response = None
@@ -553,20 +583,64 @@ def fetch_repos_graphql(full_names: list[str], headers: dict[str, str]) -> dict[
     return results
 
 
+def fetch_repo_by_id(repo_id: int, headers: dict[str, str]) -> dict[str, Any] | None:
+    """Look a GitHub repository up by its id, which stays the same through renames and transfers.
+
+    Returns it under its current name, with the fields graphql_repo_to_record() gives, or None when
+    GitHub has no repository with that id (it was deleted, or the token can't see it). Raises for any
+    other failure.
+    """
+    try:
+        data = request_json(f"{GITHUB_API}/repositories/{repo_id}", headers)
+    except GitHubAPIError as exc:
+        if exc.status == 404:
+            return None
+        raise
+    return rest_repo_to_record(data)
+
+
+def follow_saved_ids(
+    records: list[dict[str, Any]], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str]
+) -> None:
+    """Answer a reused name with the saved repo that had it, looked up by id, not the repo now under it (#44).
+
+    GitHub redirects a renamed or transferred repo's old name to it until a repo is created under that
+    name; from then on, a lookup by name finds the new repo, which has another id. So when the id found
+    under a saved record's name isn't the saved id, the saved repo is looked up by id, and that answer
+    replaces the one in `fresh` for the name: the saved repo under its current name, or None (not found)
+    if GitHub has no repo with that id any more, as for a repo deleted and then created again under its
+    name. If the lookup by id fails, the name's answer is removed, so the record keeps its saved data, as
+    for any failed lookup. Records saved without an id can't be checked; the refresh gives them one.
+    """
+    for repo in records:
+        name = (repo.get("full_name") or "").strip().lower()
+        found = fresh.get(name)
+        if github_id_key(repo) is None or not found or found.get("id") == repo["id"]:
+            continue
+        print(f"  reused name: {name} is now repo id {found.get('id')}, not the saved id {repo['id']}; "
+              "looking the saved repo up by id", file=sys.stderr)
+        try:
+            fresh[name] = fetch_repo_by_id(repo["id"], headers)
+        except Exception as exc:
+            print(f"  lookup by id failed for {name} (id {repo['id']}): {exc}", file=sys.stderr)
+            del fresh[name]
+
+
 def refresh_github_records(
     records: list[dict[str, Any]], headers: dict[str, str], extra_names: Iterable[str] = ()
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
 
     Records GitHub reports as not found are dropped; records whose lookup failed keep their
-    saved data, and a saved description is kept when GitHub has none. Raises RuntimeError, so
-    the run fails and nothing is committed, when the answers point to a token or API problem:
-    every lookup failed, or more repos came back not found than real deletions explain (GitHub
-    also answers NOT_FOUND for repos the token can't see, and dropping those would empty the
-    list). `extra_names` (the curated keys) are looked up too, so a repo curated under an
-    old name is matched on every run, not only on the run that first sees the rename.
-    Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
-    repository that was renamed or transferred.
+    saved data, and a saved description is kept when GitHub has none. A record whose name GitHub
+    now gives to another repo is looked up by its saved id instead (see follow_saved_ids).
+    Raises RuntimeError, so the run fails and nothing is committed, when the answers point to a
+    token or API problem: every lookup failed, or more repos came back not found than real
+    deletions explain (GitHub also answers NOT_FOUND for repos the token can't see, and dropping
+    those would empty the list). `extra_names` (the curated keys) are looked up too, so a repo
+    curated under an old name is matched on every run, not only on the run that first sees the
+    rename. Returns the records to keep and a {old_name: new_name} map (lower-case) of every
+    looked-up repository that was renamed or transferred.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
     all_names = record_names | {name.strip().lower() for name in extra_names}
@@ -579,6 +653,7 @@ def refresh_github_records(
 
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
+    follow_saved_ids(records, fresh, headers)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
     # GitHub answers NOT_FOUND for repos the token can't see, too, and only a few listed repos are deleted
     # on any one day, so NOT_FOUND for more than a tenth of the answered lookups means a token or API problem.
