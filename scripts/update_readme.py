@@ -10,7 +10,8 @@ Optional:
 
 The script refreshes the metadata of previously listed repositories, searches
 GitHub for new ones, filters candidates, groups them into quant-related
-categories, and rewrites README.md.
+categories, and rewrites README.md. It uses the repo's README.md, data/ and
+api_keys.json whatever folder it's run from.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import functools
 import html
 import json
 import os
@@ -30,14 +32,15 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote, quote_plus, urlparse
 
-# Add the repo root to sys.path, for the imports from the scripts package below when this file is run as a
-# script, which puts only its own folder there (#45).
-_repo_root = Path(__file__).resolve().parent.parent
-if str(_repo_root) not in sys.path:
-    sys.path.insert(0, str(_repo_root))
+# The repo root. The run's files are found from it, whatever folder the run starts in (#37). It also goes on
+# sys.path, for the imports from the scripts package below when this file is run as a script, which puts only its
+# own folder there (#45).
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 # Auto-detect local .venv site-packages if available
-_venv_lib = _repo_root / ".venv" / "lib"
+_venv_lib = REPO_ROOT / ".venv" / "lib"
 if _venv_lib.exists():
     for _p in _venv_lib.glob("python*/site-packages"):
         if _p.is_dir() and str(_p) not in sys.path:
@@ -52,23 +55,26 @@ from scripts.github_metadata import (
 )
 from scripts.text_utils import clean_text
 
-README_PATH = Path("README.md")
-DATA_DIR = Path("data")
+README_PATH = REPO_ROOT / "README.md"
+DATA_DIR = REPO_ROOT / "data"
 DATA_PATH = DATA_DIR / "github_repos.json"
 CURATED_MAPPINGS_PATH = DATA_DIR / "curated_mappings.json"
 CANDIDATES_JSON_PATH = DATA_DIR / "candidates_to_review.json"
 CANDIDATES_MD_PATH = DATA_DIR / "candidates_to_review.md"
-SEED_SOURCES_PATH = Path("data/seed_sources.txt")
+SEED_SOURCES_PATH = DATA_DIR / "seed_sources.txt"
 # Papers that Research Papers & Articles never cuts, by arXiv id (#58).
 PINNED_PAPERS_PATH = DATA_DIR / "pinned_papers.txt"
 # Google Scholar search keywords: each run searches four of them, picked by the date.
 SCHOLAR_KEYWORDS_PATH = DATA_DIR / "scholar_keywords.txt"
-CONFIG_PATH = Path("api_keys.json")
+CONFIG_PATH = REPO_ROOT / "api_keys.json"
 
 INTERNAL_CATEGORIES = {
     "Candidates to Review",
 }
 
+# api_keys.json is read once, the first time get_api_key() needs a key that isn't in the environment. So importing
+# this file, or running it with --help, reads no keys (#37).
+@functools.cache
 def load_config() -> dict[str, str]:
     if CONFIG_PATH.exists():
         try:
@@ -78,13 +84,11 @@ def load_config() -> dict[str, str]:
             print(f"Warning: Failed to parse {CONFIG_PATH}: {exc}", file=sys.stderr)
     return {}
 
-CONFIG = load_config()
-
 def get_api_key(service: str) -> str | None:
     token = os.getenv(service)
     if token:
         return token
-    return CONFIG.get(service)
+    return load_config().get(service)
 
 # A repo, model or dataset name in a GitHub or Hugging Face link: letters, digits, ".", "-" and "_", not
 # ending in ".". So the ")" closing a markdown link isn't part of it, and nor is a full stop ending a

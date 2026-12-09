@@ -82,6 +82,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     of the repo saved under that name, and every seed list is curated under Source Lists with its id (#44).
 34. The script runs as the daily workflow runs it, `python scripts/update_readme.py`, which puts the script's folder
     on the import path instead of the repo root that scripts.github_metadata is imported from (#45).
+35. The run uses the repo's README.md, data files and api_keys.json whatever folder it starts in. A key in the
+    environment wins over one in api_keys.json, which is read the first time a key isn't in the environment, so
+    importing update_readme.py reads no keys (#37).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -96,6 +99,7 @@ import base64
 import contextlib
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -459,15 +463,15 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_candidates_purged_from_public_readme(self):
         """Verify Candidates to Review is absent from public README and preserved internally."""
-        readme_text = Path("README.md").read_text(encoding="utf-8")
+        readme_text = ur.README_PATH.read_text(encoding="utf-8")
         self.assertNotIn("- [Candidates to Review]", readme_text)
         self.assertNotIn("## Candidates to Review", readme_text)
 
-        data_json = json.loads(Path("data/github_repos.json").read_text(encoding="utf-8"))
+        data_json = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))
         self.assertNotIn("Candidates to Review", data_json)
 
-        self.assertTrue(Path("data/candidates_to_review.json").exists())
-        self.assertTrue(Path("data/candidates_to_review.md").exists())
+        self.assertTrue(ur.CANDIDATES_JSON_PATH.exists())
+        self.assertTrue(ur.CANDIDATES_MD_PATH.exists())
 
     def test_empty_sections_are_left_out_of_the_readme(self):
         """A section with no entries gets no heading and no link in the contents (#34)."""
@@ -496,7 +500,7 @@ class TestUpdateReadme(unittest.TestCase):
         """Verify cornerstone repos are present in public README."""
         # The daily job runs this before committing. GitHub names ignore case, so a rename upstream that only
         # changes case mustn't stop the update.
-        readme_text = Path("README.md").read_text(encoding="utf-8").lower()
+        readme_text = ur.README_PATH.read_text(encoding="utf-8").lower()
         cornerstones = [
             "QuantConnect/Lean",
             "vnpy/vnpy",
@@ -2096,19 +2100,69 @@ class TestHuggingFaceCards(unittest.TestCase):
 
 
 class TestRunningTheScript(unittest.TestCase):
-    """Offline test of the script, run as the daily workflow runs it (#45)."""
+    """Offline tests of how the script runs: as the daily workflow runs it (#45), and from any folder, with its keys
+    read only when it needs one (#37)."""
 
     def test_the_script_runs_as_the_workflow_runs_it(self):
         """`python scripts/update_readme.py` puts the script's folder on the import path, not the repo root, and the
         file puts the root there itself to import scripts.github_metadata. These tests put the root there before they
         import anything, so only a run of the script can show that it works. -E ignores a PYTHONPATH that may hold
-        the root already, and -B keeps the run from writing bytecode next to the scripts. With --help it stops before
-        it reads any data or asks anything, and it runs in an empty folder, so there's no api_keys.json to read."""
+        the root already, and -B keeps the run from writing bytecode next to the scripts. It runs in an empty folder,
+        as the script finds its files from its own location (#37). With --help it stops before it reads any data,
+        asks anything or needs a key, so it reads no api_keys.json."""
         with tempfile.TemporaryDirectory() as tmp:
             done = subprocess.run([sys.executable, "-B", "-E", str(_repo_root / "scripts" / "update_readme.py"),
                                    "--help"], cwd=tmp, capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("usage: update_readme.py", done.stdout)
+
+    def test_the_run_uses_the_repo_files_from_any_folder(self):
+        """The run reads and writes the repo's README.md, data files and api_keys.json whatever folder it starts in.
+        Started in scripts/, it used to run without its saved data, curated mappings or keys, and write a new
+        README.md and data/ there (#37)."""
+        paths = {name: value for name, value in vars(ur).items()
+                 if name.endswith(("_PATH", "_DIR")) and isinstance(value, Path)}
+        self.assertLessEqual({"README_PATH", "DATA_DIR", "SEED_SOURCES_PATH", "CONFIG_PATH"}, set(paths))
+        mappings = ur.load_curated_mappings()
+        cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as folder:
+            os.chdir(folder)
+            try:
+                outside = sorted(name for name, path in paths.items() if not path.resolve().is_relative_to(_repo_root))
+                mappings_from_folder = ur.load_curated_mappings()
+            finally:
+                os.chdir(cwd)
+        self.assertEqual(outside, [])
+        self.assertEqual(mappings_from_folder, mappings)
+
+    def test_a_key_in_the_environment_wins_over_api_keys_json(self):
+        """get_api_key() gives the key in the environment, or else the one in api_keys.json, which it reads when it
+        first needs a key (#37)."""
+        name = "AWESOME_QUANT_TEST_KEY"
+        ur.load_config.cache_clear()
+        self.addCleanup(ur.load_config.cache_clear)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            config = Path(folder) / "api_keys.json"
+            config.write_text(json.dumps({name: "from api_keys.json"}), encoding="utf-8")
+            os.environ.pop(name, None)
+            with mock.patch.object(ur, "CONFIG_PATH", config):
+                self.assertEqual(ur.get_api_key(name), "from api_keys.json")
+                os.environ[name] = "from the environment"
+                self.assertEqual(ur.get_api_key(name), "from the environment")
+
+    def test_importing_reads_no_api_keys(self):
+        """Importing update_readme.py reads no api_keys.json, as nothing looks up a key at import (#37). So importing
+        it here reads no keys, and nor does a run with --help. The import runs without GITHUB_TOKEN and SERPAPI_KEY
+        in its environment: a key looked up at import would be found there without reading the file, and this test
+        wouldn't see it."""
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import scripts.update_readme as ur; "
+                "print(ur.load_config.cache_info().misses)")
+        env = {name: value for name, value in os.environ.items() if name not in ("GITHUB_TOKEN", "SERPAPI_KEY")}
+        with tempfile.TemporaryDirectory() as tmp:
+            done = subprocess.run([sys.executable, "-B", "-E", "-c", code, str(_repo_root)], cwd=tmp, env=env,
+                                  capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), "0")
 
 
 if __name__ == "__main__":
