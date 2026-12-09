@@ -138,8 +138,8 @@ HUGGINGFACE_DATASET_RE = re.compile(
 CATEGORIES: dict[str, list[str]] = {
     "Research Frameworks": [
         'quant research framework stars:>100 fork:false archived:false',
-        'quantitative finance research framework stars:>100 fork:false archived:false',
-        'algorithmic trading research framework stars:>100 fork:false archived:false',
+        '"quantitative finance" framework stars:>100 fork:false archived:false',
+        '"quantitative trading framework" stars:>50 fork:false archived:false',
     ],
     "Backtesting": [
         'backtesting trading Python stars:>500 fork:false archived:false',
@@ -229,7 +229,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Machine Learning for Trading": [
         'machine learning trading Python stars:>500 fork:false archived:false',
-        'deep learning trading quantitative finance stars:>100 fork:false archived:false',
+        '"deep learning" trading stars:>100 fork:false archived:false',
         'reinforcement learning trading stars:>100 fork:false archived:false',
     ],
     "Reinforcement Learning for Trading": [
@@ -240,9 +240,9 @@ CATEGORIES: dict[str, list[str]] = {
         '"financial sentiment" stars:>20 fork:false archived:false',
     ],
     "Crypto Quant": [
-        'crypto quantitative trading research stars:>50 fork:false archived:false',
+        '"crypto quant" stars:>20 fork:false archived:false',
         'cryptocurrency backtesting trading stars:>100 fork:false archived:false',
-        'defi quantitative research stars:>20 fork:false archived:false',
+        'defi backtest stars:>20 fork:false archived:false',
     ],
     "DeFi & MEV": [
         'mev maximal extractable value stars:>20 fork:false archived:false',
@@ -263,7 +263,7 @@ CATEGORIES: dict[str, list[str]] = {
     "Research Papers & Articles": [],
     "Academic Resources": [
         'quantitative finance course stars:>50 fork:false archived:false',
-        'financial machine learning book code stars:>50 fork:false archived:false',
+        '"quantitative finance" book stars:>50 fork:false archived:false',
         'algorithmic trading course stars:>50 fork:false archived:false',
     ],
     "Interview / Learning": [],
@@ -1124,6 +1124,8 @@ BLACKLISTED_REPOS = {
     # Trading Apps Without Quant Research, Found by the FX Search (#69)
     "adaptiveconsulting/reactivetradercloud",
     "webtoknow/fx-trading-app",
+    # A Keyword-Stuffed Bot With a Telegram Link, Found by the Crypto Quant Search (#69)
+    "yeahrb/cex-option-futures-crypto-quant-algorithm-trading-bot",
 }
 
 QUANT_KEYWORDS = {

@@ -64,7 +64,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 29. The repos that #69's new searches find pass the domain check and are filed under the sections of
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
     Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
-    apps the FX search finds are blacklisted (#69).
+    apps the FX search finds and a spam bot the "crypto quant" search finds are blacklisted (#69).
 """
 
 import base64
@@ -182,6 +182,18 @@ class TestUpdateReadme(unittest.TestCase):
             repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics}
             with self.subTest(repo=full_name):
                 self.assertTrue(ur.is_bad_repo(repo))
+
+    def test_a_spam_bot_the_crypto_quant_search_finds_is_blacklisted(self):
+        """The "crypto quant" search finds this bot, and the other filters let it through, but its description is
+        a Telegram link followed by "binance trading bot" eleven times (#69)."""
+        description = ("https://t.me/ubuntuph Automated cex option futures spot algorithm crypto quant binance bitget "
+                       "bybit kucoin trading bot" + " binance trading bot" * 11 + " binance bot")
+        repo = {"full_name": "yeahrb/CEX-Option-Futures-Crypto-Quant-Algorithm-Trading-Bot",
+                "description": description, "stargazers_count": 497,
+                "topics": ["binance", "binancetrading", "bitget", "bot", "bybit", "cex", "crypto", "cryptocurrency",
+                           "futures", "futures-trading", "kucoin", "option", "quant", "stock", "trading",
+                           "trading-algorithm", "trading-algorithms-bot", "trading-strategy"]}
+        self.assertTrue(ur.is_bad_repo(repo))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""
@@ -936,9 +948,8 @@ class TestSectionScores(unittest.TestCase):
 
     def test_repos_the_replacement_searches_find_are_filed_there(self):
         """Each query that replaced one finding nothing or one repo found the repo beside it on 2026-12-08. The
-        repo's real name, description and topics pass the domain check and file it under the query's section, so
-        the section gains it once the run finds it. Each query keeps its star threshold, which can leave a query
-        finding nothing as surely as its words can (#69)."""
+        repo's real name, description and topics pass the domain check and file it under the query's section. Each
+        query keeps its star threshold, which can leave a query finding nothing as surely as its words can (#69)."""
         found = [
             # Sections with five or fewer entries
             ('"fx trading" stars:>20', "raidastauras/Trading-Bot", "Code for automated FX trading",
@@ -1001,6 +1012,32 @@ class TestSectionScores(unittest.TestCase):
               "orderbook-tick-data"]),
             ('"optimal execution" stars:>20', "joshuapjacob/almgren-chriss-optimal-execution",
              "An optimal trading trajectory solver.", ["finance", "numerical-analysis", "trading"]),
+            # Sections at the 20-entry limit
+            ('"crypto quant" stars:>20', "51bitquant/howtrader",
+             "Howtrader: A crypto quant framework for developing, backtesting, and executing your own trading "
+             "strategies. Seamlessly integrates with TradingView and other third-party signals. Simply send a post "
+             "request to automate trading and order placement. Supports Binance and Okex exchanges.",
+             ["51bitquant", "algo", "binance", "binance-api", "binance-bot", "binance-trader", "bitcoin",
+              "cryptocurrency", "eth", "okx-exchange", "okx-v5", "python", "quant", "quantitative", "trader", "trading",
+              "tradingview", "tradingview-alert", "tradingview-webhooks", "vnpy"]),
+            ("defi backtest stars:>20", "Logarithm-Labs/fractal-defi",
+             "Open-source Python research library for DeFi strategies.    Compose protocol-agnostic entities "
+             "(lending, perps, DEX and LP) into typed strategies - backtest, simulate, track experiments. ",
+             ["aave", "backtesting", "defi", "ethereum", "financial-engineering", "hyperliquid", "python", "uniswap"]),
+            ('"quantitative finance" framework stars:>100', "LLMQuant/quant-mind",
+             "QuantMind is an open source agent-native knowledge extraction and retrieval framework for quantitative "
+             "finance.",
+             ["agent", "context-engineering", "data", "harness-engineering", "knowledge", "llm", "pipeline",
+              "quantitative-finance", "quantitative-research", "workflow"]),
+            ('"quantitative trading framework" stars:>50', "paulran/aioquant",
+             "Asynchronous event I/O driven quantitative trading framework.", []),
+            ('"quantitative finance" book stars:>50', "souzatharsis/open-quant-live-book",
+             "An open source, hands-on and fully reproducible book in quantitative finance, data science and "
+             "econophysics. Join us and help Make Wall Street Great Again!",
+             ["algo-trading", "altdata", "data-science", "econophysics", "financial-analysis", "financial-markets",
+              "machine-learning", "open-source", "quantitative-finance"]),
+            ('"deep learning" trading stars:>100', "Rachnog/Deep-Trading",
+             "Algorithmic trading with deep learning experiments", []),
         ]
         sections = {query.split(" fork:")[0]: section
                     for section, queries in ur.CATEGORIES.items() for query in queries}
