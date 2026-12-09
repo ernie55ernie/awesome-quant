@@ -67,9 +67,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     apps the FX search finds and a spam bot the "crypto quant" search finds are blacklisted (#69).
 30. The domain check reads "_" as a space, as the section rules do, so it keeps repos like 0burak/imperial_hft,
     and the curated lookup keeps the real name (#73).
-31. The domain check reads a repo's topics, with "-" read as a space, except four finance keywords too broad for a
-    topic: finance, broker, econometrics and causal inference. A finance topic also passes the awesome-list
-    check (#70).
+31. The domain check reads a repo's topics, with "-" read as a space. A topic counts if any of its finance
+    keywords isn't one of the four too broad for a topic: finance, broker, econometrics and causal inference. A
+    finance topic also lets an awesome list in (#70).
 """
 
 import base64
@@ -280,10 +280,11 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_the_domain_check_reads_topics_that_name_finance(self):
         """A repo whose name and description have no finance word passes if one of its topics has one, read with
-        "-" as a space, as the section rules read topics. An awesome list passes the awesome-list check that way
-        too. A topic doesn't count when its only finance word is too broad: "finance" among a general tool's
-        fields, Redis's "message-broker", and "econometrics" and "causal-inference" on a research template. The
-        searches and seed lists found all six repos on 2026-12-09 (#70)."""
+        "-" as a space, as the section rules read topics. An awesome list passes that way too. A topic counts if
+        any of its finance words isn't too broad, even after one that is, as in "finance-market-trading", a topic
+        of the saved record yuriak/RLQuant. It doesn't count when all of them are too broad: "finance" among a
+        general tool's fields, Redis's "message-broker", and "econometrics" and "causal-inference" on a research
+        template. The searches and seed lists found the other six repos on 2026-12-09 (#70)."""
         def repo(full_name, description, topics):
             return {"full_name": full_name, "description": description, "topics": topics}
 
@@ -300,6 +301,13 @@ class TestUpdateReadme(unittest.TestCase):
             with self.subTest(repo=found["full_name"]):
                 self.assertTrue(ur.is_domain_relevant(found))
                 self.assertFalse(ur.is_domain_relevant(dict(found, topics=[])))
+
+        # RLQuant's description names finance too, so the case keeps only the topic, whose first finance word,
+        # "finance", is too broad
+        rlquant = repo("yuriak/RLQuant", None, ["finance-market-trading"])
+        with self.subTest(repo=rlquant["full_name"]):
+            self.assertTrue(ur.is_domain_relevant(rlquant))
+            self.assertFalse(ur.is_domain_relevant(dict(rlquant, topics=[])))
 
         too_broad = [
             repo("redis/redis",
@@ -981,8 +989,9 @@ class TestSectionScores(unittest.TestCase):
                 self.assertEqual(curated.get(name), section)
 
     def test_the_tca_library_and_arcticdb_are_curated(self):
-        """tcapy is curated so TCA keeps it whatever its searches return. ArcticDB is curated because the domain
-        check reads only a repo's name and description, and its description names no finance term (#67)."""
+        """tcapy is curated so TCA keeps it whatever its searches return. ArcticDB is curated because no section
+        rule files it, so it would go to Candidates to Review. Before #70, the domain check dropped it too, since
+        its description names no finance term (#67)."""
         curated, _ = ur.load_curated_mappings()
         for name, section in (("cuemacro/tcapy", "Transaction Cost Analysis (TCA) & Market Impact"),
                               ("man-group/arcticdb", "Time-Series Databases & Data Infrastructure")):
