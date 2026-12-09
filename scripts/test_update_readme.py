@@ -10,8 +10,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
    thresholds, and one without a date scores as old (#33).
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50), Candidates to Review isn't cut,
-   and curated repos and seed lists are never cut from a full section (#30).
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40), Candidates to
+   Review isn't cut, and curated repos and seed lists are never cut from a full section (#30, #51).
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -52,6 +52,19 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     by other owners, the best-scored is kept. A run without search asks nothing of Hugging Face (#33).
     Markup a card writes with entities is dropped like the rest, only the first 32,768 characters after a
     card's YAML header are read, and likes that fall to 0 are saved as 0.
+26. A repo is filed under the section its name, description and topics score highest for, and a tie goes to
+    the section listed first. A keyword in a list counts less than one outside it, and an asset class in a
+    list of three or more counts nothing. A topic adds to a section the text names, but topics file a repo by
+    themselves only when two name the same section. Generic words decide only when nothing else does, and a
+    list goes to Source Lists whatever it lists. Each keyword files a repo by itself. Topics are looked up with
+    the rest of a repo's metadata, and saved (#51).
+27. A section with no entries is left out of the README, along with its link in the contents (#34).
+28. The repos the TCA searches find pass the domain check and are filed under TCA, and tcapy and ArcticDB are
+    curated. Every section with searches has a rule (#67).
+29. The repos that #69's new searches find pass the domain check and are filed under the sections of
+    the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
+    Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
+    apps the FX search finds are blacklisted (#69).
 """
 
 import base64
@@ -153,6 +166,22 @@ class TestUpdateReadme(unittest.TestCase):
         
         for repo in blacklisted_examples:
             self.assertTrue(ur.is_bad_repo(repo, self.cat_map), f"Repo {repo['full_name']} should have been rejected!")
+
+    def test_trading_apps_the_fx_search_finds_are_blacklisted(self):
+        """The "fx trading" search finds these two, and the other filters let them through, but they're trading
+        apps with no quant research in them: a real-time trading showcase that's no longer maintained, and a
+        workshop exercise (#69)."""
+        found = [
+            ("AdaptiveConsulting/ReactiveTraderCloud",
+             "Real-time FX trading showcase by Adaptive. THIS REPO IS NO LONGER MAINTAINED.", 1856,
+             ["credit", "finance", "finsemble", "fx", "openfin", "pwa", "react", "real-time", "rxjs", "typescript"]),
+            ("webtoknow/fx-trading-app", "Forex Trading Application workshop", 39,
+             ["angular", "exercise", "java", "workshop"]),
+        ]
+        for full_name, description, stars, topics in found:
+            repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""
@@ -275,15 +304,18 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertIsInstance(days, int)
 
     def test_candidates_not_truncated(self):
-        """Candidates to Review isn't cut; research papers are cut to 50, other sections to CATEGORY_LIMIT."""
+        """Candidates to Review isn't cut; research papers are cut to 50, Source Lists to 40 (#51), other
+        sections to CATEGORY_LIMIT."""
         grouped = {
             "Candidates to Review": section((f"user/cand{i}", 100 + i) for i in range(35)),
             "Research Papers & Articles": section((f"user/paper{i}", 100 + i) for i in range(60)),
+            "Source Lists": section((f"user/awesome-list{i}", 100 + i) for i in range(45)),
             "Backtesting": section((f"user/engine{i}", 100 + i) for i in range(35)),
         }
         final = ur.finalize_categories(grouped, {})
         sizes = {category: len(repos) for category, repos in final.items()}
-        expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Backtesting": ur.CATEGORY_LIMIT}
+        expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Source Lists": 40,
+                    "Backtesting": ur.CATEGORY_LIMIT}
         self.assertEqual(sizes, expected)
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
@@ -302,7 +334,7 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_curated_repos_are_never_cut(self):
         """With more curated repos than places, every curated repo stays and no other repo gets in (#30)."""
-        lists = [f"seed/list{i}" for i in range(ur.CATEGORY_LIMIT + 2)]
+        lists = [f"seed/list{i}" for i in range(ur.LONGER_CATEGORIES["Source Lists"] + 2)]
         grouped = {"Source Lists": section([(name, 40) for name in lists] + [("big/awesome-quant", 9000)])}
         final = ur.finalize_categories(grouped, {name: "Source Lists" for name in lists})
         self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]), sorted(lists))
@@ -318,6 +350,24 @@ class TestUpdateReadme(unittest.TestCase):
 
         self.assertTrue(Path("data/candidates_to_review.json").exists())
         self.assertTrue(Path("data/candidates_to_review.md").exists())
+
+    def test_empty_sections_are_left_out_of_the_readme(self):
+        """A section with no entries gets no heading and no link in the contents (#34)."""
+        def repo(name):
+            return {"full_name": f"dev/{name}", "html_url": f"https://github.com/dev/{name}", "description": name}
+
+        readme = ur.generate_readme({
+            "Backtesting": [repo("backtester")],
+            "Transaction Cost Analysis (TCA) & Market Impact": [],
+            "Utilities": [repo("indicators")],
+            "Candidates to Review": [repo("unsorted")],
+        })
+        self.assertIn("- [Backtesting](#backtesting)", readme)
+        self.assertIn("- [Utilities](#utilities)", readme)
+        self.assertLess(readme.index("## Backtesting"), readme.index("## Utilities"))
+        self.assertNotIn("Transaction Cost Analysis", readme)
+        self.assertNotIn("No repositories found", readme)
+        self.assertNotIn("Candidates to Review", readme)
 
     def test_saved_data_files_load(self):
         """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""
@@ -393,6 +443,27 @@ class TestUpdateReadme(unittest.TestCase):
             ur.CANDIDATES_JSON_PATH = original_json_path
             ur.CANDIDATES_MD_PATH = original_md_path
             ur.DATA_PATH = original_data_path
+
+    def test_topics_are_saved(self):
+        """GitHub repos and candidates are saved with their topics, so a run that can't look them up still
+        classifies on them (#51)."""
+        repo = {"full_name": "dev/engine", "type": "github", "html_url": "https://github.com/dev/engine",
+                "description": "Backtesting engine", "topics": ["backtesting", "python"]}
+        paper = {"full_name": "A paper", "type": "paper", "html_url": "https://arxiv.org/abs/2401.00001"}
+        candidate = {"full_name": "dev/tool", "html_url": "https://github.com/dev/tool", "description": "Tools",
+                     "topics": ["trading"]}
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp = Path(tmp_dir)
+            with mock.patch.object(ur, "DATA_PATH", tmp / "github_repos.json"), \
+                    mock.patch.object(ur, "CANDIDATES_JSON_PATH", tmp / "candidates.json"), \
+                    mock.patch.object(ur, "CANDIDATES_MD_PATH", tmp / "candidates.md"):
+                ur.save_data({"Backtesting": [repo], "Research Papers & Articles": [paper],
+                              "Candidates to Review": [candidate]})
+                saved = json.loads((tmp / "github_repos.json").read_text(encoding="utf-8"))
+                candidates = json.loads((tmp / "candidates.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["Backtesting"][0]["topics"], ["backtesting", "python"])
+        self.assertNotIn("topics", saved["Research Papers & Articles"][0])  # only GitHub repos have topics
+        self.assertEqual(candidates[0]["topics"], ["trading"])
 
 
 class TestKeywordRules(unittest.TestCase):
@@ -504,8 +575,8 @@ class TestKeywordRules(unittest.TestCase):
 
     # A repo for each rule that the cases above don't reach, so that switching off any rule fails a test.
     # Real repos with their real descriptions, which the substring rules filed the same way. Made-up dev/
-    # repos stand in where no saved repo is filed correctly: TCA and MLOps are empty (#34), and the one
-    # repo in Interview / Learning, a stock predictor, is there only because "scikit-learn" contains "learn".
+    # repos stand in where no saved repo was filed correctly when these were written: TCA was empty (#34), and
+    # the one repo in Interview / Learning, a stock predictor, was there only because "scikit-learn" contains "learn".
     RULE_EXAMPLES = [
         ("mhallsmoore/qstrader", "QuantStart.com - QSTrader backtesting simulation engine.", "Backtesting"),
         ("microsoft/MarS", "MarS: a Financial Market Simulation Engine Powered by Generative Foundation Model",
@@ -546,7 +617,6 @@ class TestKeywordRules(unittest.TestCase):
          "DeFi & MEV"),
         ("mvkro1/Web-Scraper", "A Python-based web scraper for extracting financial data from multiple sources.",
          "Alternative Data & Web Scraping"),
-        ("dev/feature-store", "A feature store for trading models", "MLOps & Data Pipelines for Finance"),
         ("JackJacquier/QuantumComputing", "Quantum Computing for Finance", "Quantum Finance"),
         ("dev/quant-interview-prep", "Practice questions for quant trading interviews", "Interview / Learning"),
     ]
@@ -570,11 +640,12 @@ class TestKeywordRules(unittest.TestCase):
         self.assert_classified([
             # Hyphens in the name: pairs-trading
             ("marketneutral/pairs-trading-with-ML", "", "Statistical Arbitrage"),
-            # A model trained on a GPU isn't hardware acceleration
+            # A model trained on a GPU isn't hardware acceleration. Its deep neural network ties with crypto, and
+            # machine learning comes first (#51).
             ("stefanoviana/deepalpha",
              "AI crypto trading bot with deep neural network (84.9% accuracy, 25 coins). BiLSTM + Attention trained on "
              "GPU. Bybit, Binance, OKX, Gate.io. Free cloud or self-hosted.",
-             "Crypto Quant"),
+             "Machine Learning for Trading"),
             # Not "alpha" in AIAlpha, and supervised learning isn't a lesson
             ("VivekPa/AIAlpha", "Use unsupervised and supervised learning to predict stocks", "Candidates to Review"),
             # Not "alpha" in AlphaQuanter: "Agentic Reinforcement Learning" decides
@@ -587,8 +658,9 @@ class TestKeywordRules(unittest.TestCase):
     def test_market_data_for_three_asset_classes_is_a_data_feed(self):
         self.assert_classified([
             ("dev/multi-asset-feed", "Real-time market data for stocks, futures and commodities", "Data and Feeds"),
+            # Two asset classes still count, and FX & Commodities comes first in a tie with market data (#51)
             ("dev/commodity-feed", "Market data for commodities and futures", "Foreign Exchange (FX) & Commodities"),
-            # The check overrules FX & Commodities only, not the rules after it
+            # An asset class outside the list still counts, and so do the brokers: both come first in a tie
             ("dev/feed-bot", "Crypto trading bot using market data for bitcoin, stocks and futures", "Crypto Quant"),
             ("dev/broker-sdk", "Broker API for stocks, futures, forex and real-time market data",
              "Brokerage & Exchange APIs (Execution Frameworks)"),
@@ -635,6 +707,8 @@ class TestKeywordRules(unittest.TestCase):
         self.assertFalse(ur.is_bad_repo(repo("quant-dev/pumpkin-futures", "Seasonal spreads in pumpkin futures"), {}))
         self.assertFalse(ur.is_bad_repo(repo("casino-labs/heston-pricer", "Option pricing with the Heston model"), {}))
         self.assertTrue(ur.is_bad_repo(repo("quant-dev/signal-bot", "Binary-options signals for Telegram"), {}))
+        # A phrase can run from the name into the description: a telegram signal bot
+        self.assertTrue(ur.is_bad_repo(repo("quant-dev/crypto-telegram", "Signal bot for Binance futures"), {}))
         # "Binance pump trading signals": an English keyword next to Chinese characters
         self.assertTrue(ur.is_bad_repo(repo("quant-dev/signals", "币安pump交易信号"), {}))
         detector = repo("quant-dev/pump-detector", "Detects pump-and-dump schemes in crypto markets")
@@ -642,11 +716,500 @@ class TestKeywordRules(unittest.TestCase):
         self.assertFalse(ur.is_bad_repo(detector, {"quant-dev/pump-detector": "Crypto Quant"}))
 
 
+class TestSectionScores(unittest.TestCase):
+    """A repo is filed under the section its name, description and topics score highest for (#51)."""
+
+    # The repos from #51, with their real descriptions and topics. The first three name markets and no section,
+    # so no score files them: they're curated (see test_repos_no_section_scores_for_are_curated).
+    ISSUE_EXAMPLES = [
+        # Markets in a list, and topics that name them
+        ("NoFxAiOS/nofx", "Your AI trading terminal assistant for US stocks, commodities, forex, and crypto.",
+         ["ai-trading", "agentictrading", "ai", "trading", "arbitrage", "binance", "bitcoin", "exchange",
+          "hyperliquid", "perp-dex", "forex", "metals", "stocks", "x402", "x402-agent", "commodities", "us-stocks"],
+         "Candidates to Review"),
+        # Markets in a list, and one topic each for backtesting, brokers and HFT
+        ("StockSharp/StockSharp",
+         "Algorithmic trading and quantitative trading open source platform to develop trading robots (stock "
+         "markets, forex, crypto, bitcoins, and options).",
+         ["trading-strategies", "trading-robots", "trading-platform", "algorithmic-trading-engine", "forex",
+          "bitcoins", "broker", "quantitative-finance", "trading", "fixprotocol", "finance", "hft-trading",
+          "interactive-brokers", "crypto", "cryptocurrency", "stocks", "backtesting", "c-sharp", "brokers",
+          "algorithmic-trading"],
+         "Candidates to Review"),
+        # Asset types in a list
+        ("JerBouma/FinanceDatabase",
+         "This is a database of 300.000+ symbols containing Equities, ETFs, Funds, Indices, Currencies, "
+         "Cryptocurrencies and Money Markets.",
+         ["finance", "database", "financials", "analysis", "equities", "etfs", "funds", "indices", "futures",
+          "currencies", "cryptocurrencies", "fundamental-analysis", "sector-analysis", "fundamentals", "stock-data",
+          "stock-market", "moneymarkets", "openbb", "python"],
+         "Candidates to Review"),
+        # A curated list, whatever it lists
+        ("firmai/financial-machine-learning",
+         "A curated list of practical financial machine learning tools and applications.",
+         ["quant", "quantitative-finance", "stock-market", "finance", "cryptocurrency", "trading-strategies",
+          "algorithmic-trading", "investment"],
+         "Source Lists"),
+        # AI agents, outside the list of tasks they do
+        ("The-Swarm-Corporation/AutoHedge",
+         "Build your autonomous hedge fund in minutes. AutoHedge harnesses the power of swarm intelligence and AI "
+         "agents to automate market analysis, risk management, and trade execution.",
+         ["ai", "blackrock", "finance", "goldmansachs", "hedgefund", "jpmorgan", "ml", "quant",
+          "quantitative-finance", "quantitative-trading", "trading"],
+         "LLM / AI Agents for Finance"),
+        # Alpha Vantage sells market data: it isn't alpha
+        ("RomelTorres/alpha_vantage", "A python wrapper for Alpha Vantage API for financial data.",
+         ["alpha-vantage", "pandas", "financial-data", "python", "stock", "alphavantage", "json", "finance",
+          "api-wrapper", "cryptocurrency", "bitcoin"],
+         "Data and Feeds"),
+        # Market data for AI agents, who aren't what it is
+        ("Hithink-Tech-Org/Financial-API",
+         "同花顺官方 A股金融数据服务，提供股票实时行情、历史行情、财务报表、指数、板块、涨停等数据，"
+         "适用于 AI Agent、量化研究和应用开发，支持 API、MCP、CLI 和 Python。Official "
+         "Tonghuashun (HiThink) A-share financial data service providing real-time and historical stock market "
+         "data, financial statements, indices, sectors and limit-up data for AI agents, quantitative research and "
+         "application development.",
+         ["a-share", "ai-agent", "china-stock-market", "cli", "duckdb", "financial-data", "mcp", "npm-package",
+          "quantitative-finance", "rest-api"],
+         "Data and Feeds"),
+        # An AI trading agent that manages risk
+        ("alsk1992/CloddsBot",
+         "Open Source AI trading agent that operates autonomously across 1000+ markets - Polymarket, Kalshi, "
+         "Binance, Hyperliquid, Solana DEXs, 5 EVM chains. Scans for edge, executes instantly, manages risk while "
+         "you sleep. Agent commerce protocol for machine-to-machine payments. Self-hosted. Built on Claude.",
+         ["ai", "arbitrage", "claude", "crypto", "defi", "ethereum", "futures", "kalshi", "polymarket",
+          "prediction-markets", "solana", "telegram-bot", "trading", "trading-bot", "typescript", "agi", "hft",
+          "hyperliquid", "pumpswap", "x402"],
+         "LLM / AI Agents for Finance"),
+        # scikit-learn is machine learning, not a lesson
+        ("robertmartin8/MachineLearningStocks", "Using python and scikit-learn to make stock predictions",
+         ["stock-prediction", "machine-learning", "scikit-learn", "python", "yahoo-finance", "stock",
+          "historical-stock-fundamentals", "quantitative-finance", "algorithmic-trading", "trading", "sklearn",
+          "tutorial", "guide", "data-science", "stock-prices"],
+         "Machine Learning for Trading"),
+        # Markets in a list, and indicator topics that break a tie with market data
+        ("facioquo/stock-indicators-dotnet",
+         "Stock Indicators for .NET is a C# NuGet package that transforms raw equity, commodity, forex, or "
+         "cryptocurrency financial market price quotes into technical indicators and trading insights. You'll need "
+         "this essential data in the investment tools that you're building for algorithmic trading, technical "
+         "analysis, machine learning, or visual charting.",
+         ["stock-trading", "stock-market", "indicators", "quantitative-finance", "algorithmic-trading",
+          "historical-quotes", "stock-indicators", "technical-indicators", "nuget", "forex", "cryptocurrency",
+          "stock-analysis", "package", "technical-analysis", "backtesting", "stock", "indicator"],
+         "Utilities"),
+    ]
+
+    # A repo for each keyword, pair of words and fallback word in SECTION_RULES that mentions no other of its
+    # section's, so that dropping any one fails a test. Each is "dev/example" with one of these descriptions.
+    KEYWORD_EXAMPLES = {
+        "Research Frameworks": ("A research framework", "A quantitative framework"),
+        "Backtesting": ("Backtesting engine",),
+        "Simulation & Synthetic Data": ("Synthetic data generator", "Market simulation", "Trading simulation",
+                                        "Exchange simulation", "Simulation of synthetic prices"),
+        "Performance Analytics & Attribution": ("Performance attribution", "Portfolio analytics",
+                                                "Portfolio performance reports", "Performance analytics",
+                                                "Tearsheets", "QuantStats reports", "Pyfolio reports"),
+        "Factor Investing & Smart Beta": ("Smart beta strategies", "Factor investing", "Factor models",
+                                          "Factor portfolios"),
+        "Alpha Research": ("Alpha signals", "Factor mining"),
+        "Statistical Arbitrage": ("Statistical arbitrage", "Pairs trading", "Pair trading", "Stat arb",
+                                  "Arbitrage trading", "Crypto arbitrage"),
+        "Event-Driven Trading": ("Corporate actions", "Event-driven trading", "Earnings trading"),
+        "Market Making & Liquidity Provision": ("Market making", "Market makers", "Liquidity provision",
+                                                "Avellaneda-Stoikov quotes"),
+        "Time-Series Databases & Data Infrastructure": ("Timeseries database", "Tick database", "kdb+ scripts",
+                                                        "QuestDB client", "Database for tick data",
+                                                        "Datastore for time series", "Orderbook database",
+                                                        "Order book database"),
+        "Time Series Analysis & Econometrics": ("Econometrics", "Time series analysis", "Cointegration tests",
+                                                "Causal inference", "计量经济学", "Statistical forecasting",
+                                                "Probabilistic forecasting", "Hierarchical forecasting"),
+        "Fixed Income & Credit Models": ("Fixed income analytics", "Bond pricing", "Yield curves",
+                                         "Interest rate models", "Credit risk scoring"),
+        "Foreign Exchange (FX) & Commodities": ("Foreign exchange rates", "FX trading", "Commodity prices"),
+        "Portfolio Optimization": ("Portfolio optimisation", "Portfolio allocation", "Risk parity portfolios"),
+        "Financial Visualization & Dashboards": ("Trading dashboard", "mplfinance plots", "Candlestick charts",
+                                                 "Candlestick plots", "Financial visualization", "Option plotter"),
+        "Hardware Acceleration (FPGA & GPU)": ("FPGA designs", "GPU accelerated", "GPU kernels in CUDA"),
+        "Derivatives & Options Pricing": ("Option pricing", "Option greeks", "Option volatility surfaces",
+                                          "Black-Scholes for options", "Heston model for options",
+                                          "Derivatives pricing"),
+        "Risk Modeling": ("Risk models", "Risk management", "Value at risk"),
+        "Market Microstructure": ("Market microstructure", "Order book replay", "Order flow imbalance"),
+        "Transaction Cost Analysis (TCA) & Market Impact": ("Transaction cost analysis", "Market impact",
+                                                            "Slippage models", "TCA reports"),
+        "Brokerage & Exchange APIs (Execution Frameworks)": ("Interactive Brokers", "IBKR", "Alpaca", "CCXT",
+                                                             "Brokerage API"),
+        "Execution and HFT": ("HFT", "High frequency", "Execution algorithms"),
+        "Reinforcement Learning for Trading": ("Reinforcement learning", "Q-learning", "强化学习", "FinRL",
+                                               "DRL trading"),
+        "LLM / AI Agents for Finance": ("LLM", "GPT", "Large language models", "AI agents", "Agentic",
+                                        "Multi-agent", "Financial agents", "Trading agents"),
+        "Financial NLP (Traditional)": ("Financial NLP", "Finance sentiment", "NLP for SEC filings",
+                                        "EDGAR sentiment", "10-K NLP"),
+        "Machine Learning for Trading": ("Deep learning", "Machine learning", "Neural networks"),
+        "DeFi & MEV": ("MEV bots", "Maximal extractable value", "AMM", "Impermanent loss"),
+        "Crypto Quant": ("Cryptocurrency", "Bitcoin", "DeFi", "Binance", "KuCoin", "Huobi"),
+        "Alternative Data & Web Scraping": ("Alternative data", "Finance scraper", "Financial news scraper",
+                                            "Scraper for trading"),
+        "Data and Feeds": ("Financial data", "Stock data", "TradingView", "金融資料", "行情", "Data API", "Data feed",
+                           "Market data", "Dataset API"),
+        "Quantum Finance": ("Quantum finance", "Quantum computing for finance", "Quantum computing for trading"),
+        "Academic Resources": ("Online course", "Code for the book", "Cookbook", "Handbook", "Notebooks",
+                               "Academic", "Code for a paper"),
+        "Interview / Learning": ("Interview questions", "Tutorials", "Learn to trade"),
+        "Source Lists": ("A curated list", "An awesome list"),
+        "Utilities": ("Indicators", "Technical analysis", "A library", "Utils", "Utility", "Utilities"),
+    }
+
+    def assert_classified(self, cases):
+        for full_name, description, topics, section in cases:
+            with self.subTest(repo=full_name, description=description, topics=topics):
+                repo = {"full_name": full_name, "description": description, "topics": topics}
+                self.assertEqual(ur.classify_repo(repo, {}), section)
+
+    def test_repos_from_the_issue(self):
+        self.assert_classified(self.ISSUE_EXAMPLES)
+
+    def test_repos_no_section_scores_for_are_curated(self):
+        curated, _ = ur.load_curated_mappings()
+        self.assertEqual(curated.get("nofxaios/nofx"), "LLM / AI Agents for Finance")
+        self.assertEqual(curated.get("stocksharp/stocksharp"), "Research Frameworks")  # a trading platform, like vnpy
+        self.assertEqual(curated.get("jerbouma/financedatabase"), "Data and Feeds")
+
+    def test_lists_that_move_to_source_lists_are_curated(self):
+        """The six lists the scores move to Source Lists are curated, so its limit never cuts them (#51)."""
+        curated, _ = ur.load_curated_mappings()
+        for name in ("firmai/financial-machine-learning", "botcrypto-io/awesome-crypto-trading-bots",
+                     "offciercia/ultimate-defi-research-base", "cbailes/awesome-deep-trading", "akfamily/akhub",
+                     "labinatorsolutions/awesome-institutional-trading"):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), "Source Lists")
+
+    def test_repos_whose_topics_tip_a_tie_to_the_wrong_section_are_curated(self):
+        """Their text ties the right section with others, and their topics add a point to another of those (#51)."""
+        curated, _ = ur.load_curated_mappings()
+        for name, section in (("husainm97/quant-lab-alpha", "Factor Investing & Smart Beta"),
+                              ("mirror29/inalpha", "Research Frameworks"),
+                              ("je-suis-tm/web-scraping", "Alternative Data & Web Scraping")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
+
+    def test_the_tca_library_and_arcticdb_are_curated(self):
+        """tcapy is curated so TCA keeps it whatever its searches return. ArcticDB is curated because the domain
+        check reads only a repo's name and description, and its description names no finance term (#67)."""
+        curated, _ = ur.load_curated_mappings()
+        for name, section in (("cuemacro/tcapy", "Transaction Cost Analysis (TCA) & Market Impact"),
+                              ("man-group/arcticdb", "Time-Series Databases & Data Infrastructure")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
+
+    def test_repos_the_tca_searches_find_are_filed_there(self):
+        """The phrase searches for TCA find these repos. Their real names, descriptions and topics pass the domain
+        check and file them under TCA, so the section fills once the run finds them (#67)."""
+        found = [
+            ("cuemacro/tcapy", "Open source TCA (transaction cost analysis) Python library for FX spot", []),
+            ("viai957/Optimal-Portfolio-Transactions",
+             "We consider the execution of portfolio transactions with the aim of minimizing a combination of "
+             "risk and transaction costs arising from permanent and temporary market impact. As an example, "
+             "assume that you have a certain number of stocks that you want to sell within a given time "
+             "frame. If you place this sell order directly to the market as it is, transaction costs may rise "
+             "due to temporary market impact. On the other hand, if you split up into pieces in time, cost "
+             "may rise due to volatility in the stock price", []),
+            ("shubhamcodez/Market-Impact-Model",
+             "The model focuses on predicting the impact of trading activities on stock prices using order "
+             "flow imbalance, trading volume and price change", ["algorithmic-trading", "quantitative-trading"]),
+        ]
+        for full_name, description, topics in found:
+            repo = {"full_name": full_name, "description": description, "topics": topics}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_domain_relevant(repo))
+                self.assertEqual(ur.classify_repo(repo, {}), "Transaction Cost Analysis (TCA) & Market Impact")
+
+    def test_sections_with_searches_have_rules(self):
+        """The rules file what the searches find, so a section with searches but no rule gets none of it. A rule
+        for a section missing from CATEGORIES would add a section of its own (#67)."""
+        ruled = {rule.section for rule in ur.SECTION_RULES}
+        searched = {section for section, queries in ur.CATEGORIES.items() if queries}
+        self.assertEqual(sorted(searched - ruled), [])
+        self.assertEqual(sorted(ruled - set(ur.CATEGORIES)), [])
+
+    def test_repos_the_replacement_searches_find_are_filed_there(self):
+        """Each query that replaced one finding nothing or one repo found the repo beside it on 2026-12-08. The
+        repo's real name, description and topics pass the domain check and file it under the query's section, so
+        the section gains it once the run finds it. Each query keeps its star threshold, which can leave a query
+        finding nothing as surely as its words can (#69)."""
+        found = [
+            # Sections with five or fewer entries
+            ('"fx trading" stars:>20', "raidastauras/Trading-Bot", "Code for automated FX trading",
+             ["forex-bot", "forex-trading", "oanda-api", "price-forecast", "time-series-forecast", "trading",
+              "trading-bot"]),
+            ('"commodity futures" stars:>20', "LowinLi/fushare",
+             "A utility for fundamentals data of China commodity futures", ["fundamental", "future", "quant"]),
+            ('"alternative data" stars:>20', "guanquann/Stocksera",
+             "Finance application that provides more than 60 different alternative data to retail investors",
+             ["cryptocurrency", "daytrading", "due-diligence", "finance", "financial-data", "ibkr", "investing",
+              "market-data", "options-trading", "reddit", "stock", "stock-market", "stocks", "trading",
+              "yahoo-finance"]),
+            ('"quantum finance" stars:>10', "siyuan-bruce/Quantum-Finance",
+             "This repository is a collection of papers on quantum finance.", []),
+            ('"smart beta" stars:>20', "sanjeevai/smart-beta-portfolio-optimization",
+             "Built a smart beta portfolio and compared it to a benchmark index by calculating the tracking error. "
+             "Built a portfolio using quadratic programming to optimize the weights..",
+             ["benchmark", "beta", "etf", "funds", "portfolio-management", "portfolio-optimization",
+              "smart-beta-portfolios", "stock"]),
+            ('"factor investing" stars:>20', "prmkowalski/filib", "Factor Investing Library", []),
+            ("risk model portfolio stars:>20", "datudar/equity-risk-model",
+             ":chart: A fundamental equity risk model that decomposes the risk of a portfolio by factors and "
+             "individual securities", ["equities", "risk-analysis", "risk-management", "risk-modelling"]),
+            ('"value at risk" portfolio stars:>20', "alaameloh/Stock-Risk-Analysis",
+             "Financial risk analysis on a stocks portfolio through the VaR (Value at Risk), using Monte Carlo "
+             "Simulation and Multiple Linear Regression.", []),
+            ('"risk management" finance stars:>50', "fortitudo-tech/pcrm-book",
+             "Portfolio Construction and Risk Management book's Python code.",
+             ["asset-allocation", "asset-management", "conditional-value-at-risk", "cvar", "cvar-optimization",
+              "efficient-frontier", "entropy-pooling", "finance", "investment", "investment-analysis", "investments",
+              "portfolio-construction", "portfolio-optimization", "quant", "quantamental", "quantitative-finance",
+              "risk", "risk-adjusted-return", "risk-management", "simulation"]),
+            ('"financial sentiment" stars:>20', "ProsusAI/finBERT", "Financial Sentiment Analysis with BERT", []),
+            ('"yield curve" stars:>20', "ahgperrin/PyCurve",
+             "PyCurve : Python Yield Curve is a package created in order to interpolate yield curve, create "
+             "parameterized curve and create stochastic simulation.",
+             ["curve", "finance", "hull-white", "stochastic-processes", "vasicek", "yield"]),
+            ('"credit risk" model stars:>20', "ing-bank/skorecard",
+             "scikit-learn compatible tools for building credit risk acceptance models",
+             ["credit-risk", "creditrisk", "logistic-regression", "machine-learning", "scikit-learn", "scorecard",
+              "scorecard-model", "scorecards"]),
+            ('"impermanent loss" stars:>20', "makemake-kbo/sdhasidhas",
+             "v4 hook to automatically hedge impermanent loss with options", []),
+            # The other sections below the 20-entry limit
+            ('earnings "trading bot" stars:>20', "Ben-Sherman/quarterly-earnings-machine-learning-algo",
+             "A Commission-Free Algo Trading Bot By Machine Learning Company SEC Filing Language", []),
+            ('"performance attribution" stars:>10', "yl2/pa", "Performance Attribution for Equity Portfolios", []),
+            ('"avellaneda stoikov" stars:>150', "fedecaccia/avellaneda-stoikov",
+             "Avellaneda-Stoikov HFT market making algorithm implementation", []),
+            ('"formulaic alpha" stars:>200', "yli188/WorldQuant_alpha101_code",
+             "Code implementation of the Quantigic 101 Formulaic Alphas", []),
+            ('"implied volatility" stars:>100', "boyac/pyOptionPricing",
+             "Option pricing based on Black-Scholes processes, Monte-Carlo simulations with Geometric Brownian "
+             "Motion, historical volatility, implied volatility, Greeks hedging",
+             ["blackscholes", "derivatives", "investment-banking", "option-pricing", "volatility"]),
+            ('"high frequency trading" framework stars:>50', "bradleyboyuyang/ML-HFT",
+             " High frequency trading (HFT) framework built for futures using machine learning and deep learning "
+             "techniques",
+             ["deep-learning", "futures", "high-frequency-trading", "machine-learning", "orderbook-imbalance",
+              "orderbook-tick-data"]),
+            ('"optimal execution" stars:>20', "joshuapjacob/almgren-chriss-optimal-execution",
+             "An optimal trading trajectory solver.", ["finance", "numerical-analysis", "trading"]),
+        ]
+        sections = {query.split(" fork:")[0]: section
+                    for section, queries in ur.CATEGORIES.items() for query in queries}
+        for query, full_name, description, topics in found:
+            repo = {"full_name": full_name, "description": description, "topics": topics}
+            with self.subTest(query=query, repo=full_name):
+                self.assertIn(query, sections)
+                self.assertTrue(ur.is_domain_relevant(repo))
+                self.assertEqual(ur.classify_repo(repo, {}), sections[query])
+
+    def test_the_defi_toolkit_the_impermanent_loss_search_finds_is_curated(self):
+        """gauss314/defi names DeFi outside a list and impermanent loss only inside one, so the rules file it under
+        Crypto Quant, where the limit cuts it (#69)."""
+        curated, _ = ur.load_curated_mappings()
+        self.assertEqual(curated.get("gauss314/defi"), "DeFi & MEV")
+
+    def test_each_keyword_files_a_repo_by_itself(self):
+        self.assert_classified([("dev/example", description, [], section)
+                                for section, descriptions in self.KEYWORD_EXAMPLES.items()
+                                for description in descriptions])
+
+    def test_every_keyword_has_an_example(self):
+        for rule in ur.SECTION_RULES:
+            texts = [ur.keyword_text(description) for description in self.KEYWORD_EXAMPLES.get(rule.section, ())]
+            for keyword in rule.keywords + rule.fallback_keywords:
+                with self.subTest(section=rule.section, keyword=keyword):
+                    self.assertTrue(any(ur.mentions(text, keyword) for text in texts))
+            for first, second in rule.pairs:
+                for words, partners in ((first, second), (second, first)):
+                    for word in words:
+                        with self.subTest(section=rule.section, keyword=word):
+                            self.assertTrue(any(ur.mentions(text, word) and ur.mentions(text, *partners)
+                                                for text in texts))
+
+    def test_names_and_phrases_are_read_as_what_they_mean(self):
+        cases = [
+            ("dev/example", "Stock predictions with scikit-learn", [], "Machine Learning for Trading"),  # not a lesson
+            ("dev/example", "Alpha Vantage client", [], "Data and Feeds"),  # not alpha research
+            ("dev/example", "Paper trading bot", [], "Candidates to Review"),  # not a paper
+            ("dev/example", "Automated market maker", [], "DeFi & MEV"),  # not market making
+            ("dev/example", "Non-options volatility strategies", [], "Candidates to Review"),  # not options pricing
+            ("dev/example", "Non-option volatility strategy", [], "Candidates to Review"),  # singular too
+            ("dev/example", "HFT on NetFPGA", [], "Hardware Acceleration (FPGA & GPU)"),  # an FPGA platform
+            ("dev/example", "Python client", ["alpha-vantage", "stock-data"], "Data and Feeds"),  # in topics too
+        ]
+        self.assert_classified(cases)
+        texts = [ur.keyword_text(description) for _, description, _, _ in cases]
+        for phrase in ur.READ_AS:
+            with self.subTest(phrase=phrase):
+                self.assertTrue(any(ur.mentions(text, phrase) for text in texts))
+
+    def test_a_keyword_in_a_list_counts_less_than_one_outside(self):
+        toolkit = {"full_name": "dev/example",
+                   "description": "Alpha research toolkit: backtesting, risk models and portfolio optimization"}
+        self.assertEqual(ur.section_scores(toolkit), {"Backtesting": 1, "Alpha Research": 2,
+                                                      "Portfolio Optimization": 1, "Risk Modeling": 1})
+        self.assert_classified([
+            # Backtesting comes first in a tie, but here it's one of the things the toolkit does
+            (toolkit["full_name"], toolkit["description"], [], "Alpha Research"),
+            # In "X, including A, B and C", X isn't one of the items
+            ("dev/example", "Risk management toolkit, including backtests, factor models and alpha signals", [],
+             "Risk Modeling"),
+            # Alternative data is the last item of a list, which runs two words past its "and"
+            ("Finnhub-Stock-API/finnhub-python",
+             "Finnhub Python API Client. Finnhub API provides institutional-grade financial data to investors, fintech "
+             "startups and investment firms. We support real-time stock price, global fundamentals, global ETFs "
+             "holdings and alternative data. https://finnhub.io/docs/api",
+             ["finnhub", "stock", "api"],
+             "Data and Feeds"),
+            # "Agentic" is in the middle of a long part between commas, which isn't an item
+            ("OpenByteInc/QuantDinger",
+             "The most complete open-source, self-hosted Agentic Trading OS—AI research, Python strategies, factor "
+             "discovery, backtesting, optimization, paper/live multi-asset execution, risk controls, monitoring, MCP, "
+             "and multi-tenant SaaS in one auditable stack.",
+             ["quantitative-finance", "quant", "python", "fintech", "backtesting", "finance", "crypto", "mcp-server",
+              "agentic-ai", "ai-agents", "investment", "llm", "market-data", "mcp", "multi-agent",
+              "portfolio-management", "risk-management", "self-hosted", "stock-market", "technical-analysis"],
+             "LLM / AI Agents for Finance"),
+        ])
+
+    def test_list_items_are_the_words_around_commas(self):
+        def kept(text):
+            return re.findall(r"\w+", ur.outside_lists(ur.keyword_text(text)))
+
+        # Two words before each comma and two after it, and in the last part, through two words past "and"
+        self.assertEqual(kept("Alpha signals in a backtesting engine, risk models and alerts"),
+                         ["alpha", "signals", "in", "a"])
+        self.assertEqual(kept("We support real-time stock price, global fundamentals, global ETFs holdings and "
+                              "alternative data"), ["we", "support", "real", "time"])
+        # A long part between commas keeps its middle
+        self.assertEqual(kept("Data tools, a fast pairs trading engine in Rust, and charts"),
+                         ["pairs", "trading", "engine"])
+        # A lead-in isn't an item
+        self.assertEqual(kept("A toolkit, including backtests, risk models and alerts"), ["a", "toolkit"])
+        self.assertEqual(kept("A toolkit, such as backtests, risk models and alerts"), ["a", "toolkit"])
+        self.assertEqual(kept("A toolkit, like backtests, risk models and alerts"), ["a", "toolkit"])
+        # "e.g." ends a clause, which keeps the words before it out of the list too
+        self.assertEqual(kept("A toolkit, e.g. backtests, risk models and alerts"), ["a", "toolkit", "e", "g"])
+        # A list ends with its clause
+        self.assertEqual(kept("Backtesting engine. Charts, alerts and reports"), ["backtesting", "engine"])
+        # Chinese commas separate items too
+        self.assertEqual(kept("回测引擎、风控模型、行情数据"), [])
+        # Not lists: no comma, or two parts without "and" or "or"
+        self.assertEqual(kept("Backtests for stocks and futures"), ["backtests", "for", "stocks", "and", "futures"])
+        self.assertEqual(kept("A framework for quants, with backtests"),
+                         ["a", "framework", "for", "quants", "with", "backtests"])
+
+    def test_the_name_isnt_read_into_a_list_that_opens_the_description(self):
+        # "backtester" is a clause of its own, not an item of "Fast, simple and made for crypto traders", so it
+        # scores as much as the crypto the repo is for, and comes first
+        self.assert_classified([("dev/backtester", "Fast, simple and made for crypto traders", [], "Backtesting")])
+
+    def test_an_asset_class_in_a_list_of_three_counts_nothing(self):
+        self.assert_classified([
+            # A terminal for many markets isn't about any one of them
+            ("dev/example", "AI trading terminal for stocks, commodities, forex and crypto", [],
+             "Candidates to Review"),
+            # Outside the list, an asset class still counts
+            ("dev/example", "Crypto trading terminal for stocks, commodities and forex", [], "Crypto Quant"),
+            # Two asset classes still count, and FX & Commodities comes first in a tie
+            ("dev/example", "Trading terminal for commodities and crypto", [], "Foreign Exchange (FX) & Commodities"),
+            # Topics that name three asset classes are read the same way
+            ("dev/example", "Trading terminal", ["crypto", "bitcoin", "forex", "stocks"], "Candidates to Review"),
+            ("dev/example", "Trading terminal", ["crypto", "bitcoin"], "Crypto Quant"),
+        ])
+
+    def test_topics_file_a_repo_by_themselves_only_when_two_name_the_same_section(self):
+        self.assert_classified([
+            # market-data and stock-data
+            ("dpguthrie/yahooquery", "Python wrapper for an unofficial Yahoo Finance API",
+             ["yahoo-finance-api", "yahoo-finance", "stock-data", "pandas", "market-data", "python", "finance",
+              "stock-market", "api", "api-wrapper"],
+             "Data and Feeds"),
+            # machine-learning, scikit-learn and deep-learning
+            ("ScottfreeLLC/AlphaPy", "Python AutoML for Trading Systems and Sports Betting",
+             ["machine-learning", "predictive-analytics", "classification", "regression", "scikit-learn", "pandas",
+              "trading", "stocks", "sports", "portfolio", "cryptocurrency", "trading-strategies", "keras",
+              "data-science", "python", "iex", "deep-learning", "trading-platform", "time-series-analysis",
+              "backtesting"],
+             "Machine Learning for Trading"),
+            # llm alone: a broker's API samples
+            ("koreainvestment/open-trading-api", "Korea Investment & Securities Open API Github",
+             ["ai-trading", "api-samples", "autotrade", "chatgpt", "claude", "finance", "investment", "koreainvestment",
+              "llm", "openapi", "python", "realtime", "rest-api", "stock-trading", "stocks", "trading", "trading-api",
+              "websocket", "open-trading-api", "mcp"],
+             "Candidates to Review"),
+            # backtester and interactive-brokers name a section each
+            ("ranaroussi/qtpylib", "QTPyLib, Pythonic Algorithmic Trading",
+             ["algotrading", "quantitative-finance", "interactivebrokers", "backtester", "algo-trading",
+              "interactive-brokers", "algorithmic-trading"],
+             "Candidates to Review"),
+            # portfolio is half of a pair of words, and names nothing alone
+            ("ghostfolio/ghostfolio",
+             "Open Source Wealth Management Software. Angular + NestJS + Prisma + Nx + TypeScript 🤍",
+             ["wealth-management", "web", "software", "angular", "typescript", "prisma", "portfolio", "etf", "stock",
+              "nestjs", "tracker", "oss", "finance", "fintech", "investing", "trading", "personal-finance",
+              "ghostfolio"],
+             "Candidates to Review"),
+            # awesome and awesome-list: topics read the name keyword too
+            ("akfamily/akhub",
+             "AKHub：金融与经济数据工具、数据源、量化投研框架和学习资源合集 | "
+             "A curated hub of financial data tools, data sources, quant research frameworks and learning resources",
+             ["data-science", "data", "akshare", "awesome", "awesome-list", "finance", "financial-data", "quant",
+              "stock-data", "backtesting", "quantitative-finance"],
+             "Source Lists"),
+        ])
+
+    def test_a_tie_goes_to_the_section_listed_first(self):
+        self.assert_classified([
+            # Pricing derivatives ties with managing their risk, and Derivatives & Options Pricing comes first
+            ("FinancePy-Org/FinancePy",
+             "A Python Finance Library that focuses on the pricing and risk-management of Financial Derivatives, "
+             "including fixed-income, equity, FX and credit derivatives.",
+             ["risk", "pricing", "risk-management", "asset-allocation", "finance", "valuation", "python",
+              "derivatives-pricing", "numba", "bonds", "students", "fixed-income", "derivatives", "investment",
+              "currency", "credit"],
+             "Derivatives & Options Pricing"),
+        ])
+
+    def test_a_topic_adds_to_a_section_the_text_names(self):
+        self.assert_classified([
+            ("dev/example", "Backtesting and execution engine", [], "Backtesting"),  # first in a tie
+            ("dev/example", "Backtesting and execution engine", ["hft"], "Execution and HFT"),
+        ])
+
+    def test_generic_words_decide_only_when_nothing_else_does(self):
+        self.assert_classified([
+            ("dev/example", "A library for quants", [], "Utilities"),
+            # Outside a list, a generic word doesn't beat the specific ones in it
+            ("dev/example", "Python library: backtesting, alpha signals and risk models", [], "Backtesting"),
+            ("dev/example", "Learn to trade: backtesting, alpha signals and risk models", [], "Backtesting"),
+            ("dev/example", "Code for a paper: backtesting, alpha signals and risk models", [], "Backtesting"),
+            # In a list, a generic word counts less too
+            ("dev/example", "Utility scripts: papers, charts and tables", [], "Utilities"),
+            # and topics aren't read for them
+            ("dev/example", "Tools for quants", ["library", "utilities"], "Candidates to Review"),
+        ])
+
+    def test_a_list_goes_to_source_lists_whatever_it_lists(self):
+        # Backtesting scores as much, and would come first in a tie
+        self.assert_classified([("dev/awesome-backtesting", "Backtesting frameworks and engines", [], "Source Lists")])
+
+
 # A push date that stays within MAX_DAYS_SINCE_PUSH whenever the tests run.
 RECENT_PUSH = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def gql_node(db_id, name, stars=100, forks=10, archived=False, description="Event-driven backtesting engine for trading"):
+def gql_node(db_id, name, stars=100, forks=10, archived=False,
+             description="Event-driven backtesting engine for trading", topics=()):
     """A GraphQL Repository node as returned for the RepoFields fragment."""
     return {
         "databaseId": db_id,
@@ -660,6 +1223,7 @@ def gql_node(db_id, name, stars=100, forks=10, archived=False, description="Even
         "isFork": False,
         "primaryLanguage": {"name": "Python"},
         "licenseInfo": {"spdxId": "MIT"},
+        "repositoryTopics": {"nodes": [{"topic": {"name": topic}} for topic in topics]},
     }
 
 
@@ -837,6 +1401,14 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual((repo["forks"], repo["forks_count"]), (120, 120))
         self.assertEqual(repo["license"], "MIT")
         self.assertNotIn("_cached", repo)
+
+    def test_refresh_reads_topics(self):
+        """Topics are asked for with the rest of a repo's metadata, and replace the saved ones (#51)."""
+        self.assertIn("repositoryTopics(first: 20) { nodes { topic { name } } }", ur.GRAPHQL_REPO_FRAGMENT)
+        record = saved_record("owner/engine", topics=["old-topic"])
+        node = gql_node(101, "owner/engine", topics=("backtesting", "python"))
+        kept, _, _ = self.refresh([record], {"owner/engine": node})
+        self.assertEqual(kept[0]["topics"], ["backtesting", "python"])
 
     def test_refresh_drops_missing_repos_and_keeps_failed_lookups(self):
         paper = {"type": "paper", "full_name": "A paper", "html_url": "https://arxiv.org/abs/2401.00001"}
@@ -1083,6 +1655,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         listed = [(cat, r["full_name"], r["id"], r["type"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Candidates to Review", "cand/tool", 55, "github")])
 
+    def test_saved_topics_are_read_on_a_run_without_a_token(self):
+        """A run that can't refresh repos classifies them on their saved topics (#51)."""
+        desc = "Python wrapper for an unofficial Yahoo Finance API"  # a real candidate's: no section's keywords
+        candidate = saved_record("dpguthrie/yahooquery", description=desc, topics=["market-data", "stock-data"])
+        final, fake = self.run_collect({}, curated={}, seeds=[], headers={}, candidates=[candidate])
+        self.assertEqual(fake.calls, 0)
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Data and Feeds", "dpguthrie/yahooquery")])
+
     def test_curated_category_survives_rename_across_runs(self):
         self.assertEqual(ur.classify_repo({"full_name": "new-owner/arbkit", "description": self.ARB_DESC}, {}),
                          "Statistical Arbitrage")
@@ -1123,7 +1704,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         """A seed list, and a repo curated under its old name, keep their places in full sections (#30)."""
         limit, list_desc = ur.CATEGORY_LIMIT, "A curated list of quant trading resources"
         engines = [f"big/engine{i}" for i in range(limit)]
-        lists = [f"big/awesome-quant{i}" for i in range(limit)]
+        lists = [f"big/awesome-quant{i}" for i in range(ur.LONGER_CATEGORIES["Source Lists"])]
         table = {name: gql_node(100 + i, name, stars=5000 + i) for i, name in enumerate(engines)}
         for i, name in enumerate(lists):
             table[name] = gql_node(200 + i, name, stars=5000 + i, description=list_desc)

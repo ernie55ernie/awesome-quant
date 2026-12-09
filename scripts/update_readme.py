@@ -27,6 +27,7 @@ import time
 import re
 import xml.etree.ElementTree as ET
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote, quote_plus, urlparse
@@ -80,6 +81,7 @@ GITHUB_GRAPHQL_URL = f"{GITHUB_API}/graphql"
 GRAPHQL_BATCH_SIZE = 50
 
 GITHUB_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# A repo has at most 20 topics, so the first 20 are all of them (#51).
 GRAPHQL_REPO_FRAGMENT = """
 fragment RepoFields on Repository {
   databaseId
@@ -93,6 +95,7 @@ fragment RepoFields on Repository {
   isFork
   primaryLanguage { name }
   licenseInfo { spdxId }
+  repositoryTopics(first: 20) { nodes { topic { name } } }
 }
 """
 
@@ -128,6 +131,10 @@ HUGGINGFACE_DATASET_RE = re.compile(
     rf"https?://huggingface\.co/datasets/([A-Za-z0-9_.-]+/{LINKED_NAME})"
 )
 
+# GitHub matches every word of a query against a repo's name, description and topics, so each word narrows the
+# search: with "quantitative finance" or "research" added, 16 of these queries found nothing (#69). Keep a query
+# to a phrase or a few words, and add a word only to keep out another field's repos: "value at risk" portfolio
+# leaves out safe reinforcement learning, which uses the phrase too. Check what a query finds before committing it.
 CATEGORIES: dict[str, list[str]] = {
     "Research Frameworks": [
         'quant research framework stars:>100 fork:false archived:false',
@@ -144,12 +151,12 @@ CATEGORIES: dict[str, list[str]] = {
         'market simulation trading stars:>20 fork:false archived:false',
     ],
     "Performance Analytics & Attribution": [
-        'performance attribution quantitative finance stars:>20 fork:false archived:false',
+        '"performance attribution" stars:>10 fork:false archived:false',
         'portfolio performance analytics stars:>20 fork:false archived:false',
     ],
     "Alpha Research": [
         'alpha research quantitative trading stars:>50 fork:false archived:false',
-        'factor investing research Python stars:>50 fork:false archived:false',
+        '"formulaic alpha" stars:>200 fork:false archived:false',
         'stock factor model quantitative stars:>50 fork:false archived:false',
     ],
     "Statistical Arbitrage": [
@@ -158,27 +165,27 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Event-Driven Trading": [
         'event driven trading stars:>20 fork:false archived:false',
-        'corporate action quantitative trading stars:>20 fork:false archived:false',
+        'earnings "trading bot" stars:>20 fork:false archived:false',
     ],
     "Market Making & Liquidity Provision": [
         'market making strategy stars:>20 fork:false archived:false',
-        'liquidity provision quantitative stars:>20 fork:false archived:false',
+        '"avellaneda stoikov" stars:>150 fork:false archived:false',
     ],
     "Time Series Analysis & Econometrics": [
         'econometrics python stars:>20 fork:false archived:false',
         'time series analysis finance stars:>20 fork:false archived:false',
     ],
     "Factor Investing & Smart Beta": [
-        'smart beta quantitative finance stars:>20 fork:false archived:false',
-        'factor investing portfolio stars:>20 fork:false archived:false',
+        '"smart beta" stars:>20 fork:false archived:false',
+        '"factor investing" stars:>20 fork:false archived:false',
     ],
     "Fixed Income & Credit Models": [
-        'fixed income quantitative finance stars:>20 fork:false archived:false',
-        'credit risk model trading stars:>20 fork:false archived:false',
+        '"yield curve" stars:>20 fork:false archived:false',
+        '"credit risk" model stars:>20 fork:false archived:false',
     ],
     "Foreign Exchange (FX) & Commodities": [
-        'foreign exchange quantitative trading stars:>20 fork:false archived:false',
-        'commodities quantitative finance stars:>20 fork:false archived:false',
+        '"fx trading" stars:>20 fork:false archived:false',
+        '"commodity futures" stars:>20 fork:false archived:false',
     ],
     "Portfolio Optimization": [
         'portfolio optimization quantitative finance stars:>100 fork:false archived:false',
@@ -190,13 +197,13 @@ CATEGORIES: dict[str, list[str]] = {
         'quantitative finance dashboard stars:>20 fork:false archived:false',
     ],
     "Risk Modeling": [
-        'financial risk model Python stars:>100 fork:false archived:false',
-        'value at risk quantitative finance stars:>50 fork:false archived:false',
-        'risk management quantitative finance stars:>50 fork:false archived:false',
+        'risk model portfolio stars:>20 fork:false archived:false',
+        '"value at risk" portfolio stars:>20 fork:false archived:false',
+        '"risk management" finance stars:>50 fork:false archived:false',
     ],
     "Derivatives & Options Pricing": [
         'options pricing Python stars:>50 fork:false archived:false',
-        'implied volatility quantitative finance stars:>20 fork:false archived:false',
+        '"implied volatility" stars:>100 fork:false archived:false',
     ],
     "Market Microstructure": [
         'market microstructure trading stars:>20 fork:false archived:false',
@@ -204,13 +211,14 @@ CATEGORIES: dict[str, list[str]] = {
         'order book imbalance trading stars:>20 fork:false archived:false',
     ],
     "Execution and HFT": [
-        'high frequency trading research stars:>50 fork:false archived:false',
+        '"high frequency trading" framework stars:>50 fork:false archived:false',
         'trade execution algorithm stars:>20 fork:false archived:false',
-        'market making trading bot research stars:>50 fork:false archived:false',
+        '"optimal execution" stars:>20 fork:false archived:false',
     ],
+    # Exact phrases: with "finance" or "quantitative" added, these searches found nothing (#67)
     "Transaction Cost Analysis (TCA) & Market Impact": [
-        'transaction cost analysis finance stars:>10 fork:false archived:false',
-        'market impact model quantitative stars:>10 fork:false archived:false',
+        '"transaction cost analysis" stars:>10 fork:false archived:false',
+        '"market impact" stars:>10 fork:false archived:false',
     ],
     "Hardware Acceleration (FPGA & GPU)": [
         'fpga high frequency trading stars:>10 fork:false archived:false',
@@ -229,7 +237,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "Financial NLP (Traditional)": [
         'financial sentiment analysis nlp stars:>20 fork:false archived:false',
-        'sec edgar parsing nlp stars:>20 fork:false archived:false',
+        '"financial sentiment" stars:>20 fork:false archived:false',
     ],
     "Crypto Quant": [
         'crypto quantitative trading research stars:>50 fork:false archived:false',
@@ -238,7 +246,7 @@ CATEGORIES: dict[str, list[str]] = {
     ],
     "DeFi & MEV": [
         'mev maximal extractable value stars:>20 fork:false archived:false',
-        'amm automated market maker quantitative stars:>20 fork:false archived:false',
+        '"impermanent loss" stars:>20 fork:false archived:false',
     ],
     "Data and Feeds": [
         'market data Python trading stars:>100 fork:false archived:false',
@@ -246,15 +254,11 @@ CATEGORIES: dict[str, list[str]] = {
         'limit order book data stars:>20 fork:false archived:false',
     ],
     "Alternative Data & Web Scraping": [
-        'alternative data quantitative finance stars:>20 fork:false archived:false',
+        '"alternative data" stars:>20 fork:false archived:false',
         'financial web scraper stars:>20 fork:false archived:false',
     ],
     "Time-Series Databases & Data Infrastructure": [
         'time series database trading stars:>20 fork:false archived:false',
-    ],
-    "MLOps & Data Pipelines for Finance": [
-        'mlops quantitative finance stars:>10 fork:false archived:false',
-        'feature store finance stars:>10 fork:false archived:false',
     ],
     "Research Papers & Articles": [],
     "Academic Resources": [
@@ -266,7 +270,7 @@ CATEGORIES: dict[str, list[str]] = {
     "LLM / AI Agents for Finance": [],
     "Quantum Finance": [
         'quantum computing finance stars:>10 fork:false archived:false',
-        'quantum quantitative finance stars:>10 fork:false archived:false',
+        '"quantum finance" stars:>10 fork:false archived:false',
     ],
     "Utilities": [
         'technical indicators Python stars:>500 fork:false archived:false',
@@ -299,6 +303,9 @@ NEGATIVE_KEYWORDS = {
 }
 
 CATEGORY_LIMIT = 20
+# Sections with more places than CATEGORY_LIMIT. Source Lists' 20 seed lists are never cut (#30), so it gets 20
+# places on top of them, for lists that are curated or found by search (#51).
+LONGER_CATEGORIES = {"Research Papers & Articles": 50, "Source Lists": 40}
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20
 MAX_DAYS_SINCE_PUSH = 3650
@@ -480,6 +487,11 @@ def graphql_repo_to_record(node: dict[str, Any]) -> dict[str, Any]:
         "pushed_at": node.get("pushedAt"),
         "archived": bool(node.get("isArchived")),
         "fork": bool(node.get("isFork")),
+        "topics": [
+            topic["topic"]["name"]
+            for topic in (node.get("repositoryTopics") or {}).get("nodes") or []
+            if topic and topic.get("topic")
+        ],
     }
 
 
@@ -1109,6 +1121,9 @@ BLACKLISTED_REPOS = {
     "qinwf/awesome-r",
     "oxnr/awesome-analytics",
     "t3chnoboy/awesome-awesome-awesome",
+    # Trading Apps Without Quant Research, Found by the FX Search (#69)
+    "adaptiveconsulting/reactivetradercloud",
+    "webtoknow/fx-trading-app",
 }
 
 QUANT_KEYWORDS = {
@@ -1157,9 +1172,11 @@ def keyword_text(value: str) -> str:
 
 
 def repo_keyword_text(repo: dict[str, Any]) -> str:
-    """What the keyword rules read: the repo's name without its owner, then its description (#26).
+    """What the negative keywords read: the repo's name without its owner, then its description (#26).
 
-    An owner's name says nothing about the repo: grahammccain isn't about AMMs.
+    An owner's name says nothing about the repo: grahammccain isn't about AMMs. The name and description run
+    together, so a negative keyword can start in one and end in the other: "best-forex", "Signals for EURUSD"
+    is a forex signal. section_scores() reads the name as a clause of its own (#51).
     """
     name = (repo.get("full_name") or "").rsplit("/", 1)[-1]
     return keyword_text(f"{name} {repo.get('description') or ''}")
@@ -1188,7 +1205,7 @@ def keyword_regex(keywords: tuple[str, ...]) -> re.Pattern[str]:
 
 
 def mentions(text: str, *keywords: str) -> bool:
-    """True if text from repo_keyword_text() contains any of the keywords, as keyword_regex() matches them."""
+    """True if text from keyword_text() contains any of the keywords, as keyword_regex() matches them."""
     return keyword_regex(keywords).search(text) is not None
 
 
@@ -1203,8 +1220,11 @@ ASSET_CLASSES = (
 )
 
 
+ASSET_CLASS_KEYWORDS = tuple(keyword for names in ASSET_CLASSES for keyword in names)
+
+
 def lists_asset_classes(text: str) -> bool:
-    """True if text from repo_keyword_text() names three or more asset classes, as a multi-asset data API does."""
+    """True if text from keyword_text() names three or more asset classes, as a multi-asset data API does."""
     return sum(mentions(text, *names) for names in ASSET_CLASSES) >= 3
 
 
@@ -1241,7 +1261,7 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
 def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     full_name = (repo.get("full_name") or "").strip().lower()
 
-    # Tier 1: Explicit blacklist for general-purpose programming / ML libraries
+    # Tier 1: Explicit blacklist, mostly of general-purpose programming / ML libraries
     if full_name in BLACKLISTED_REPOS:
         return True
 
@@ -1279,6 +1299,209 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     return False
 
 
+@dataclass(frozen=True)
+class SectionRule:
+    """The keywords that file a repo under a section (#51).
+
+    A text names the section when it mentions one of `keywords`, or a word from each half of one of `pairs`.
+    `name_keywords` count in the repo's name and topics only. `fallback_keywords` are generic words, which
+    count only when no section's other keywords match.
+    """
+
+    section: str
+    keywords: tuple[str, ...] = ()
+    pairs: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()
+    name_keywords: tuple[str, ...] = ()
+    fallback_keywords: tuple[str, ...] = ()
+
+    def matches(self, text: str) -> bool:
+        """True if text from keyword_text() mentions one of the keywords, or a word from each half of a pair."""
+        return (bool(self.keywords) and mentions(text, *self.keywords)) or any(
+            mentions(text, *first) and mentions(text, *second) for first, second in self.pairs
+        )
+
+    def matches_name(self, name: str) -> bool:
+        return bool(self.name_keywords) and mentions(name, *self.name_keywords)
+
+
+# A repo is filed under the section it scores highest for (#51). A tie goes to the section that comes first,
+# so specific sections come before general ones (#26).
+SECTION_RULES = (
+    SectionRule("Research Frameworks", pairs=((("framework",), ("research", "quant*")),)),
+    SectionRule("Backtesting", ("backtest*",)),
+    SectionRule("Simulation & Synthetic Data", ("synthetic data",),
+                pairs=((("simulation",), ("market", "trading", "exchange", "synthetic")),)),
+    SectionRule("Performance Analytics & Attribution",
+                ("performance attribution", "portfolio analytics", "portfolio performance", "performance analytics",
+                 "tearsheet", "quantstats", "pyfolio")),
+    SectionRule("Factor Investing & Smart Beta",
+                ("smart beta", "factor investing", "factor model", "factor portfolio")),
+    SectionRule("Alpha Research", ("factor", "alpha")),
+    SectionRule("Statistical Arbitrage", ("statistical arbitrage", "pairs trading", "pair trading", "stat arb"),
+                pairs=((("arbitrage",), ("trading", "crypto*")),)),
+    SectionRule("Event-Driven Trading", ("corporate action",), pairs=((("event driven", "earnings"), ("trading",)),)),
+    SectionRule("Market Making & Liquidity Provision",
+                ("market making", "market maker", "liquidity provision", "avellaneda stoikov")),
+    # Before time series analysis, which ties with it on every time-series database
+    SectionRule("Time-Series Databases & Data Infrastructure",
+                ("timeseries database", "tick database", "kdb", "questdb"),
+                pairs=((("database", "datastore"), ("time series", "tick data", "orderbook", "order book")),)),
+    SectionRule("Time Series Analysis & Econometrics",
+                ("econometric*", "time series", "cointegration", "causal inference", "计量经济"),
+                pairs=((("forecasting",), ("statistical", "probabilistic", "hierarchical")),)),
+    SectionRule("Fixed Income & Credit Models",
+                ("fixed income", "bond pricing", "yield curve", "interest rate", "credit risk")),
+    SectionRule("Foreign Exchange (FX) & Commodities", ("foreign exchange", "fx trading", "commodit*")),
+    SectionRule("Portfolio Optimization", pairs=((("portfolio",), ("optimi*", "allocation", "parity")),)),
+    # Candlestick charts, but not candlestick patterns, which are technical analysis (see Utilities)
+    SectionRule("Financial Visualization & Dashboards", ("trading dashboard", "mplfinance"),
+                pairs=((("candlestick",), ("chart*", "plot*")), (("visualization",), ("financial",)),
+                       (("plotter",), ("option",)))),
+    # Before execution and HFT, which ties with it on an FPGA trading system
+    SectionRule("Hardware Acceleration (FPGA & GPU)", ("fpga",), pairs=((("gpu",), ("accelerat*", "cuda")),)),
+    # Before risk modeling, which ties with it on a library for pricing derivatives and managing their risk
+    SectionRule("Derivatives & Options Pricing",
+                pairs=((("option", "derivative"), ("pricing", "greeks", "volatility", "black scholes", "heston")),)),
+    SectionRule("Risk Modeling", pairs=((("risk",), ("model*", "manag*", "value at risk")),)),
+    SectionRule("Market Microstructure", ("microstructure", "order book", "imbalance")),
+    SectionRule("Transaction Cost Analysis (TCA) & Market Impact",
+                ("transaction cost analysis", "market impact", "slippage model*", "tca")),
+    SectionRule("Brokerage & Exchange APIs (Execution Frameworks)", ("interactive brokers", "ibkr", "alpaca", "ccxt"),
+                pairs=((("broker*",), ("api",)),)),
+    SectionRule("Execution and HFT", ("hft", "high frequency", "execution")),
+    SectionRule("Reinforcement Learning for Trading", ("reinforcement learning", "q learning", "强化学习", "finrl"),
+                pairs=((("drl",), ("trading",)),)),
+    SectionRule("LLM / AI Agents for Finance",
+                ("llm", "gpt", "large language", "ai agent", "agentic", "multi agent", "financial agent",
+                 "trading agent")),
+    SectionRule("Financial NLP (Traditional)",
+                pairs=((("nlp", "sentiment"), ("finance", "financial", "sec", "edgar", "10-k")),)),
+    SectionRule("Machine Learning for Trading", ("deep learning", "machine learning", "neural network")),
+    SectionRule("DeFi & MEV", ("mev", "maximal extractable value", "amm", "impermanent loss")),
+    SectionRule("Crypto Quant", ("crypto*", "bitcoin", "defi", "binance", "kucoin", "huobi")),
+    SectionRule("Alternative Data & Web Scraping", ("alternative data",),
+                pairs=((("scraper",), ("finance", "financial", "trading")),)),
+    SectionRule("Data and Feeds", ("financial data", "stock data", "tradingview", "金融資料", "行情"),
+                pairs=((("data", "dataset"), ("api", "feed", "market")),)),
+    SectionRule("Quantum Finance", ("quantum finance",), pairs=((("quantum computing",), ("finance", "trading")),)),
+    # Notebooks too: many go with a book or a course
+    SectionRule("Academic Resources", ("course", "book", "cookbook", "handbook", "notebook", "academic"),
+                fallback_keywords=("paper",)),
+    SectionRule("Interview / Learning", ("interview", "tutorial"), fallback_keywords=("learn",)),
+    SectionRule("Source Lists", ("curated list", "awesome list"), name_keywords=("awesome",)),
+    SectionRule("Utilities", ("indicator", "technical analysis"),
+                fallback_keywords=("library", "util", "utility", "utilities")),
+)
+
+# Names and phrases read as what they mean (#51), when they hold another section's keyword or hide their own:
+# scikit-learn isn't a lesson, Alpha Vantage sells market data, paper trading isn't a paper, an automated market
+# maker is DeFi's, non-options strategies aren't options, and NetFPGA is an FPGA platform (#69).
+READ_AS = {
+    "scikit learn": "machine learning",
+    "alpha vantage": "market data",
+    "paper trading": "simulated trading",
+    "automated market maker": "amm",
+    "non option": "other",
+    "netfpga": "fpga",
+}
+
+# Points toward a section (#51): its keywords in the repo's name and description, outside a list or only in
+# one, and one or more of the repo's topics that name it.
+TEXT_POINTS = 2
+LIST_POINTS = 1
+TOPIC_POINTS = 1
+# Topics file a repo by themselves only when two of them name the same section: one alone often names a side
+# of the repo, or holds a keyword by chance.
+TOPICS_TO_FILE = 2
+
+# What ends a clause, and what separates the items of a list, in English and Chinese
+CLAUSE_END_RE = re.compile(r"[.;:!?()\[\]。；：！？（）]")
+LIST_SEPARATOR_RE = re.compile(r"[,，、]")
+# Words that lead into a list after a comma: in "X, including A, B and C", X isn't one of the items. "incl." and
+# "e.g." need no entry: their period ends the clause, which keeps X out of the list too.
+LIST_LEAD_INS = ("including", "such", "like")
+
+
+def outside_lists(text: str) -> str:
+    """Text from keyword_text() without the items of its lists (#51).
+
+    A keyword in a list of what a repo covers says less about it than one that says what it is. A clause is
+    a list when commas split it into three or more parts, or into two with "and" or "or" among the first four
+    words after the comma. The items are the two words before each comma and the two after it, and in the last
+    part, the words through two past that "and" or "or". In "X, including A, B and C", X leads into the list
+    and isn't an item.
+    """
+    kept_clauses = []
+    for clause in CLAUSE_END_RE.split(text):
+        parts = [part.split() for part in LIST_SEPARATOR_RE.split(clause)]
+        joint = next((position for position, word in enumerate(parts[-1][:4]) if word in ("and", "or")), None)
+        if len(parts) < 3 and not (len(parts) == 2 and joint is not None):
+            kept_clauses.append(clause)
+            continue
+        led_in = bool(parts[1]) and parts[1][0] in LIST_LEAD_INS
+        kept_parts = []
+        for index, words in enumerate(parts):
+            first, last = index == 0, index == len(parts) - 1
+            items: set[int] = set()  # positions of the words that are list items
+            if not first:
+                items.update(range(joint + 3 if last and joint is not None else 2))
+            if not last and not (first and led_in):
+                items.update(range(len(words) - 2, len(words)))
+            kept_parts.append(" ".join(word for position, word in enumerate(words) if position not in items))
+        kept_clauses.append(" , ".join(kept_parts))
+    return " . ".join(kept_clauses)
+
+
+def read_as_meant(text: str) -> str:
+    """Text from keyword_text() with each name and phrase in READ_AS replaced by what it means."""
+    for phrase, meaning in READ_AS.items():
+        text = keyword_regex((phrase,)).sub(meaning, text)
+    return text
+
+
+def without_asset_classes(text: str) -> str:
+    return keyword_regex(ASSET_CLASS_KEYWORDS).sub(" ", text)
+
+
+def section_scores(repo: dict[str, Any]) -> dict[str, int]:
+    """Points for each section the repo's name, description and topics name, in SECTION_RULES order (#51).
+
+    A section scores TEXT_POINTS if the name or description names it outside a list (see outside_lists()),
+    LIST_POINTS if only inside one, and TOPIC_POINTS more if a topic names it too. Topics alone score a section
+    only when TOPICS_TO_FILE of them name it. When the text names three or more asset classes, those in its
+    lists count nothing, and when the topics do, none of theirs count: such a repo covers many markets and
+    isn't about one. Fallback keywords score only when nothing else does, and only in the name and description.
+    """
+    name = keyword_text((repo.get("full_name") or "").rsplit("/", 1)[-1])
+    # The name is a clause of its own, so a list that opens the description doesn't take its words as items
+    text = read_as_meant(f"{name}. {keyword_text(repo.get('description') or '')}")
+    outside = outside_lists(text)
+    if lists_asset_classes(text):
+        text = without_asset_classes(text)
+    topics = [read_as_meant(keyword_text(topic)) for topic in repo.get("topics") or []]
+    if lists_asset_classes(" , ".join(topics)):
+        topics = [without_asset_classes(topic) for topic in topics]
+
+    scores: dict[str, int] = {}
+    for rule in SECTION_RULES:
+        if rule.matches(outside) or rule.matches_name(name):
+            points = TEXT_POINTS
+        elif rule.matches(text):
+            points = LIST_POINTS
+        else:
+            points = 0
+        naming = sum(1 for topic in topics if rule.matches(topic) or rule.matches_name(topic))
+        if points or naming >= TOPICS_TO_FILE:
+            scores[rule.section] = points + (TOPIC_POINTS if naming else 0)
+    if not scores:
+        for rule in SECTION_RULES:
+            if rule.fallback_keywords and mentions(outside, *rule.fallback_keywords):
+                scores[rule.section] = TEXT_POINTS
+            elif rule.fallback_keywords and mentions(text, *rule.fallback_keywords):
+                scores[rule.section] = LIST_POINTS
+    return scores
+
+
 def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> str:
     full_name = (repo.get("full_name") or "").strip().lower()
 
@@ -1291,119 +1514,13 @@ def classify_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return "AI Models & Datasets"
 
-    # The first rule that matches wins, so specific rules come before general ones (#26).
-    text = repo_keyword_text(repo)
-
-    if mentions(text, "framework") and mentions(text, "research", "quant*"):
-        return "Research Frameworks"
-    if mentions(text, "backtest*"):
-        return "Backtesting"
-    if mentions(text, "synthetic data") or (
-        mentions(text, "simulation") and mentions(text, "market", "trading", "exchange", "synthetic")
-    ):
-        return "Simulation & Synthetic Data"
-    if mentions(text, "performance attribution", "portfolio analytics", "portfolio performance",
-                "performance analytics", "tearsheet", "quantstats", "pyfolio"):
-        return "Performance Analytics & Attribution"
-    if mentions(text, "smart beta", "factor investing", "factor model", "factor portfolio"):
-        return "Factor Investing & Smart Beta"
-    if mentions(text, "factor", "alpha"):
-        return "Alpha Research"
-    if mentions(text, "statistical arbitrage", "pairs trading", "pair trading", "stat arb") or (
-        mentions(text, "arbitrage") and mentions(text, "trading", "crypto*")
-    ):
-        return "Statistical Arbitrage"
-    if mentions(text, "corporate action") or (
-        mentions(text, "event driven", "earnings") and mentions(text, "trading")
-    ):
-        return "Event-Driven Trading"
-    if mentions(text, "market making", "market maker", "liquidity provision", "avellaneda stoikov"):
-        return "Market Making & Liquidity Provision"
-    # Before time series analysis, which would otherwise take every time-series database
-    if mentions(text, "time series database", "timeseries database", "tick database", "kdb", "questdb") or (
-        mentions(text, "database", "datastore")
-        and mentions(text, "time series", "tick data", "orderbook", "order book")
-    ):
-        return "Time-Series Databases & Data Infrastructure"
-    if mentions(text, "econometric*", "time series", "cointegration", "causal inference", "计量经济") or (
-        mentions(text, "forecasting") and mentions(text, "statistical", "probabilistic", "hierarchical")
-    ):
-        return "Time Series Analysis & Econometrics"
-    if mentions(text, "fixed income", "bond pricing", "yield curve", "interest rate", "credit risk"):
-        return "Fixed Income & Credit Models"
-    if mentions(text, "foreign exchange", "fx trading", "commodit*"):
-        # A market data source that covers three or more asset classes is a data feed, not FX & Commodities
-        if mentions(text, "market data") and lists_asset_classes(text):
-            return "Data and Feeds"
-        return "Foreign Exchange (FX) & Commodities"
-    if mentions(text, "portfolio") and mentions(text, "optimi*", "allocation", "parity"):
-        return "Portfolio Optimization"
-    # Candlestick charts, but not candlestick patterns, which are technical analysis (see Utilities)
-    if (
-        mentions(text, "financial visualization", "trading dashboard", "mplfinance")
-        or (mentions(text, "candlestick") and mentions(text, "chart*", "plot*"))
-        or (mentions(text, "visualization") and mentions(text, "financial"))
-        or (mentions(text, "plotter") and mentions(text, "option"))
-    ):
-        return "Financial Visualization & Dashboards"
-    # Before risk modeling, so an FPGA trading system with risk checks is filed here
-    if mentions(text, "fpga") or (mentions(text, "gpu") and mentions(text, "accelerat*", "cuda")):
-        return "Hardware Acceleration (FPGA & GPU)"
-    if mentions(text, "risk") and mentions(text, "model*", "manag*", "value at risk"):
-        return "Risk Modeling"
-    if mentions(text, "option") and mentions(text, "pricing", "greeks", "volatility", "black scholes", "heston"):
-        return "Derivatives & Options Pricing"
-    if mentions(text, "microstructure", "order book", "imbalance"):
-        return "Market Microstructure"
-    if mentions(text, "transaction cost analysis", "market impact", "slippage model*", "tca"):
-        return "Transaction Cost Analysis (TCA) & Market Impact"
-    if mentions(text, "interactive brokers", "ibkr", "alpaca", "ccxt") or (
-        mentions(text, "broker*") and mentions(text, "api")
-    ):
-        return "Brokerage & Exchange APIs (Execution Frameworks)"
-    if mentions(text, "hft", "high frequency", "execution"):
-        return "Execution and HFT"
-    if mentions(text, "reinforcement learning", "q learning", "强化学习", "finrl") or (
-        mentions(text, "drl") and mentions(text, "trading")
-    ):
-        return "Reinforcement Learning for Trading"
-    if mentions(text, "llm", "gpt", "large language", "ai agent", "llm agent", "agentic", "multi agent",
-                "financial agent", "trading agent"):
-        return "LLM / AI Agents for Finance"
-    if mentions(text, "nlp", "sentiment") and mentions(text, "finance", "financial", "sec", "edgar", "10-k"):
-        return "Financial NLP (Traditional)"
-    if mentions(text, "deep learning", "machine learning"):
-        return "Machine Learning for Trading"
-    if mentions(text, "mev", "maximal extractable value", "amm", "automated market maker", "impermanent loss"):
-        return "DeFi & MEV"
-    if mentions(text, "crypto*", "bitcoin", "defi", "binance", "kucoin", "huobi"):
-        return "Crypto Quant"
-    if mentions(text, "alternative data") or (
-        mentions(text, "scraper") and mentions(text, "finance", "financial", "trading")
-    ):
-        return "Alternative Data & Web Scraping"
-    if mentions(text, "feature store") or (mentions(text, "mlops") and mentions(text, "finance", "trading")):
-        return "MLOps & Data Pipelines for Finance"
-    if mentions(text, "tradingview", "金融資料", "行情") or (
-        mentions(text, "data", "dataset") and mentions(text, "api", "feed", "market")
-    ):
-        return "Data and Feeds"
-    if mentions(text, "quantum finance") or (
-        mentions(text, "quantum computing") and mentions(text, "finance", "trading")
-    ):
-        return "Quantum Finance"
-    # Notebooks too: many go with a book or a course
-    if mentions(text, "course", "book", "cookbook", "handbook", "notebook", "paper", "academic"):
-        return "Academic Resources"
-    if mentions(text, "interview", "learn", "tutorial"):
-        return "Interview / Learning"
-    repo_name = keyword_text(full_name.rsplit("/", 1)[-1])
-    if mentions(repo_name, "awesome") or mentions(text, "curated list", "awesome list"):
-        return "Source Lists"
-    if mentions(text, "indicator", "technical analysis", "library", "util", "utility", "utilities"):
-        return "Utilities"
-
-    return "Candidates to Review"
+    scores = section_scores(repo)
+    if "Source Lists" in scores:
+        return "Source Lists"  # a list names the sections it covers, so they don't say where it goes
+    if not scores:
+        return "Candidates to Review"
+    # The highest score wins. Scores are in SECTION_RULES order, and max() keeps the first of equal ones.
+    return max(scores, key=scores.__getitem__)
 
 
 def repo_score(repo: dict[str, Any]) -> float:
@@ -1538,10 +1655,10 @@ def finalize_categories(
 ) -> dict[str, list[dict[str, Any]]]:
     """Sort each category by score, best first, and cut public ones to their limit.
 
-    Research papers are cut to 50, other public sections to CATEGORY_LIMIT, and Candidates to Review
-    isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv id is in
-    `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes past
-    its limit only when more entries than that are pinned in it. Each section stays in score order.
+    Sections in LONGER_CATEGORIES are cut to their limit there, other public sections to CATEGORY_LIMIT, and
+    Candidates to Review isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv
+    id is in `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes
+    past its limit only when more entries than that are pinned in it. Each section stays in score order.
     """
     pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
@@ -1550,7 +1667,7 @@ def finalize_categories(
         if category in INTERNAL_CATEGORIES:
             final[category] = repos
             continue
-        limit = 50 if category == "Research Papers & Articles" else CATEGORY_LIMIT
+        limit = LONGER_CATEGORIES.get(category, CATEGORY_LIMIT)
         pinned = [(repo.get("full_name") or "").strip().lower() in curated or repo.get("html_url") in pinned_urls
                   for repo in repos]
         room = limit - sum(pinned)
@@ -1900,10 +2017,11 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
 def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
-    # Exclude internal triage categories from public README
+    # Leave out internal triage categories, and sections with no entries (#34): a link in the contents
+    # shouldn't lead to an empty section
     public_grouped = {
         cat: repos for cat, repos in grouped.items()
-        if cat not in INTERNAL_CATEGORIES
+        if cat not in INTERNAL_CATEGORIES and repos
     }
 
     contents = "\n".join(
@@ -1927,11 +2045,8 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     for category, repos in public_grouped.items():
         lines.append(f"## {category}")
         lines.append("")
-        if not repos:
-            lines.append("_No repositories found in this update._")
-        else:
-            for repo in repos:
-                lines.append(repo_to_markdown(repo))
+        for repo in repos:
+            lines.append(repo_to_markdown(repo))
         lines.append("")
 
     lines.extend(
@@ -2003,6 +2118,8 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 entry["found_at"] = repo.get("found_at")  # for its expiry (#32)
             if repo.get("source") == "huggingface":
                 entry["pipeline_tag"] = repo.get("pipeline_tag")  # a model's task, labeled in the README (#33)
+            if is_github_record(repo):
+                entry["topics"] = repo.get("topics") or []  # so a run that can't refresh them reads them (#51)
             compact[category].append(entry)
 
     DATA_PATH.write_text(
@@ -2027,6 +2144,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             "type": repo.get("type", "github"),
             "html_url": repo.get("html_url"),
             "description": repo.get("description"),
+            "topics": repo.get("topics") or [],
             "language": repo.get("language"),
             "stars": stars,
             "stargazers_count": stars,
