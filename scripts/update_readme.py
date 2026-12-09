@@ -1124,6 +1124,8 @@ BLACKLISTED_REPOS = {
     # Trading Apps Without Quant Research, Found by the FX Search (#69)
     "adaptiveconsulting/reactivetradercloud",
     "webtoknow/fx-trading-app",
+    # A Keyword-Stuffed Bot With a Telegram Link, Found by the Crypto Quant Search (#69)
+    "yeahrb/cex-option-futures-crypto-quant-algorithm-trading-bot",
 }
 
 QUANT_KEYWORDS = {

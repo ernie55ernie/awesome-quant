@@ -64,7 +64,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 29. The repos that #69's new searches find pass the domain check and are filed under the sections of
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
     Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
-    apps the FX search finds are blacklisted (#69).
+    apps the FX search finds and a spam bot the "crypto quant" search finds are blacklisted (#69).
 """
 
 import base64
@@ -182,6 +182,18 @@ class TestUpdateReadme(unittest.TestCase):
             repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics}
             with self.subTest(repo=full_name):
                 self.assertTrue(ur.is_bad_repo(repo))
+
+    def test_a_spam_bot_the_crypto_quant_search_finds_is_blacklisted(self):
+        """The "crypto quant" search finds this bot, and the other filters let it through, but its description is
+        a Telegram link followed by "binance trading bot" eleven times (#69)."""
+        description = ("https://t.me/ubuntuph Automated cex option futures spot algorithm crypto quant binance bitget "
+                       "bybit kucoin trading bot" + " binance trading bot" * 11 + " binance bot")
+        repo = {"full_name": "yeahrb/CEX-Option-Futures-Crypto-Quant-Algorithm-Trading-Bot",
+                "description": description, "stargazers_count": 497,
+                "topics": ["binance", "binancetrading", "bitget", "bot", "bybit", "cex", "crypto", "cryptocurrency",
+                           "futures", "futures-trading", "kucoin", "option", "quant", "stock", "trading",
+                           "trading-algorithm", "trading-algorithms-bot", "trading-strategy"]}
+        self.assertTrue(ur.is_bad_repo(repo))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""
