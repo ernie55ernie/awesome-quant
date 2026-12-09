@@ -1,6 +1,6 @@
-"""
-clean_text(), which update_readme.py and classify.py share (#65): it decodes HTML entities and puts text on one
-line, with "|" escaped for the README's Markdown tables.
+r"""
+clean_text(), which update_readme.py and classify.py share (#65): it decodes HTML entities, puts text on one line,
+and escapes "|" as "\|", which Markdown shows as "|".
 """
 
 from __future__ import annotations
