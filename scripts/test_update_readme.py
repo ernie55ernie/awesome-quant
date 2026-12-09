@@ -74,6 +74,12 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 32. A saved repo whose name GitHub now gives to another repo is looked up by its saved id: it's refreshed under its
     new name, and on that run a curated one keeps its section. It's dropped if no repo has that id any more, and
     kept as saved if the lookup by id fails (#44).
+33. A curated entry can give its repo's id. The refresh checks it on every run, as it checks a saved id, and it
+    wins over a saved id for the same name, so a curated repo keeps its section after another repo takes its old
+    name. No pass lists another repo under a curated name in its place, a seed list curated with its id isn't read
+    when another repo has its name, and the run warns about both. It also warns when it follows a curated id to a
+    repo under another name, as it would a mistyped id. Every curated entry has an id, each id loads and is the id
+    of the repo saved under that name, and every seed list is curated under Source Lists with its id (#44).
 """
 
 import base64
@@ -107,7 +113,7 @@ import scripts.update_readme as ur
 class TestUpdateReadme(unittest.TestCase):
 
     def setUp(self):
-        self.cat_map, self.seed_meta = ur.load_curated_mappings()
+        self.cat_map, self.seed_meta, self.curated_ids = ur.load_curated_mappings()
 
     def test_curated_mappings_loaded(self):
         """Verify that curated mappings include cornerstone repositories and aliases."""
@@ -135,6 +141,67 @@ class TestUpdateReadme(unittest.TestCase):
         pairs = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"), object_pairs_hook=list)
         names = [name.strip().lower() for name, _ in pairs]
         self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
+
+    def test_every_curated_id_loads(self):
+        """Every id in the curated file loads: one that isn't a positive whole number is ignored (#44)."""
+        entries = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"))
+        ignored = [name for name, entry in entries.items()
+                   if "id" in entry and name.strip().lower() not in self.curated_ids]
+        self.assertEqual(ignored, [])
+
+    def test_every_curated_entry_has_an_id(self):
+        """Every curated entry gives its repo's id (`gh api repos/OWNER/NAME --jq .id`). Without one, a repo that takes
+        the curated name can be listed in the curated repo's place, with the curated treatment (#44). The run accepts
+        an entry without an id, so this test is what keeps every entry tied to its repo; the test above checks that
+        each id loads."""
+        entries = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"))
+        without_id = [name for name, entry in entries.items() if not isinstance(entry, dict) or "id" not in entry]
+        self.assertEqual(without_id, [])
+
+    def test_curated_ids_are_the_ids_of_the_repos_saved_under_their_names(self):
+        """Each curated id is the id of the repo saved under the curated name, where one is saved. A mistyped id would
+        be looked up in place of the curated repo, and the repo itself left out. No pass lists another repo under a
+        curated name that has an id, so the data a run writes passes too: the daily job runs these tests before it
+        commits (#44)."""
+        saved_ids = {}
+        for path in (ur.DATA_PATH, ur.CANDIDATES_JSON_PATH):
+            for record in ur.load_saved_records(path):
+                if ur.github_id_key(record):
+                    saved_ids[record["full_name"].strip().lower()] = record["id"]
+        wrong = {name: {"curated": repo_id, "saved": saved_ids[name]} for name, repo_id in self.curated_ids.items()
+                 if name in saved_ids and saved_ids[name] != repo_id}
+        self.assertEqual(wrong, {})
+
+    def test_every_seed_list_is_curated_under_source_lists_with_its_id(self):
+        """Every seed list has a curated entry under Source Lists, with its id, under the name data/seed_sources.txt
+        gives it. The seed pass checks that id before it reads a list, so a repo that took a list's name isn't listed
+        or read in its place (#44)."""
+        uncovered = sorted(name for name in ur.load_seed_repo_names()
+                           if self.cat_map.get(name) != "Source Lists" or name not in self.curated_ids)
+        self.assertEqual(uncovered, [])
+
+    def test_curated_ids_load_and_one_that_isnt_a_repo_id_is_ignored(self):
+        """A curated id loads under the entry's lower-case name. One that isn't a positive whole number is ignored,
+        with a warning that names the entry, and the entry still loads (#44)."""
+        bad_ids = ["101", True, 0, -5, 1.5]
+        entries = {
+            "Owner/Engine": {"category": "Backtesting", "id": 101},
+            "owner/no-id": {"category": "Backtesting"},
+            "owner/null-id": {"category": "Backtesting", "id": None},
+            "owner/plain": "Backtesting",
+            **{f"owner/bad-{i}": {"category": "Backtesting", "id": bad} for i, bad in enumerate(bad_ids)},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "curated_mappings.json"
+            path.write_text(json.dumps(entries), encoding="utf-8")
+            with mock.patch.object(ur, "CURATED_MAPPINGS_PATH", path), contextlib.redirect_stderr(io.StringIO()) as log:
+                categories, _, ids = ur.load_curated_mappings()
+        self.assertEqual(ids, {"owner/engine": 101})
+        self.assertEqual(sorted(categories), sorted(name.lower() for name in entries))
+        warnings = [line for line in log.getvalue().splitlines() if line.startswith("::warning::")]
+        self.assertEqual(len(warnings), len(bad_ids))
+        for i, bad in enumerate(bad_ids):
+            self.assertIn(f"owner/bad-{i} has the id {bad!r}, which isn't a GitHub repo id", warnings[i])
 
     def test_pinned_papers_are_read_one_id_a_line(self):
         """Pinned papers are read one arXiv id per line, without comments, and another line is reported (#58)."""
@@ -969,14 +1036,14 @@ class TestSectionScores(unittest.TestCase):
         self.assert_classified(self.ISSUE_EXAMPLES)
 
     def test_repos_no_section_scores_for_are_curated(self):
-        curated, _ = ur.load_curated_mappings()
+        curated, _, _ = ur.load_curated_mappings()
         self.assertEqual(curated.get("nofxaios/nofx"), "LLM / AI Agents for Finance")
         self.assertEqual(curated.get("stocksharp/stocksharp"), "Research Frameworks")  # a trading platform, like vnpy
         self.assertEqual(curated.get("jerbouma/financedatabase"), "Data and Feeds")
 
     def test_lists_that_move_to_source_lists_are_curated(self):
         """The six lists the scores move to Source Lists are curated, so its limit never cuts them (#51)."""
-        curated, _ = ur.load_curated_mappings()
+        curated, _, _ = ur.load_curated_mappings()
         for name in ("firmai/financial-machine-learning", "botcrypto-io/awesome-crypto-trading-bots",
                      "offciercia/ultimate-defi-research-base", "cbailes/awesome-deep-trading", "akfamily/akhub",
                      "labinatorsolutions/awesome-institutional-trading"):
@@ -985,7 +1052,7 @@ class TestSectionScores(unittest.TestCase):
 
     def test_repos_whose_topics_tip_a_tie_to_the_wrong_section_are_curated(self):
         """Their text ties the right section with others, and their topics add a point to another of those (#51)."""
-        curated, _ = ur.load_curated_mappings()
+        curated, _, _ = ur.load_curated_mappings()
         for name, section in (("husainm97/quant-lab-alpha", "Factor Investing & Smart Beta"),
                               ("mirror29/inalpha", "Research Frameworks"),
                               ("je-suis-tm/web-scraping", "Alternative Data & Web Scraping")):
@@ -998,7 +1065,7 @@ class TestSectionScores(unittest.TestCase):
         its description names no finance term (#67). With the description and topics of its saved record, the
         test checks that it now passes the domain check and that no rule files it. If either changes, its
         curated note needs a second look (#70)."""
-        curated, _ = ur.load_curated_mappings()
+        curated, _, _ = ur.load_curated_mappings()
         for name, section in (("cuemacro/tcapy", "Transaction Cost Analysis (TCA) & Market Impact"),
                               ("man-group/arcticdb", "Time-Series Databases & Data Infrastructure")):
             with self.subTest(name=name):
@@ -1149,7 +1216,7 @@ class TestSectionScores(unittest.TestCase):
     def test_the_defi_toolkit_the_impermanent_loss_search_finds_is_curated(self):
         """gauss314/defi names DeFi outside a list and impermanent loss only inside one, so the rules file it under
         Crypto Quant, where the limit cuts it (#69)."""
-        curated, _ = ur.load_curated_mappings()
+        curated, _, _ = ur.load_curated_mappings()
         self.assertEqual(curated.get("gauss314/defi"), "DeFi & MEV")
 
     def test_each_keyword_files_a_repo_by_itself(self):
@@ -1565,10 +1632,11 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def refresh(self, records, table, headers=None, status=200):
+    def refresh(self, records, table, headers=None, status=200, extra_names=(), curated_ids=None):
         fake = FakeGraphQL(table, status=status)
         with mock.patch.object(ur.requests, "post", fake):
-            kept, renamed = ur.refresh_github_records(records, self.TOKEN_HEADERS if headers is None else headers)
+            kept, renamed = ur.refresh_github_records(records, self.TOKEN_HEADERS if headers is None else headers,
+                                                      extra_names, curated_ids)
         return kept, renamed, fake
 
     def test_refresh_updates_stale_metadata_and_follows_renames(self):
@@ -1660,14 +1728,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertIn(f"::warning::Metadata refresh failed for {ur.GRAPHQL_BATCH_SIZE} of {len(names)} repos",
                       log.getvalue())
 
-    def refresh_with_ids(self, records, table, answers):
+    def refresh_with_ids(self, records, table, answers, extra_names=(), curated_ids=None):
         """Refresh `records` while GraphQL answers from `table`, and lookups by id from `answers` (see FakeRestById).
+        `extra_names` and `curated_ids` are the curated names and ids passed to the refresh.
 
         Returns the records kept, the renames, the ids looked up, and the stderr log.
         """
         by_id = FakeRestById(answers)
         with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
-            kept, renamed, _ = self.refresh(records, table)
+            kept, renamed, _ = self.refresh(records, table, extra_names=extra_names, curated_ids=curated_ids)
         return kept, renamed, by_id.ids, log.getvalue()
 
     def test_refresh_follows_the_saved_id_when_another_repo_has_the_name(self):
@@ -1730,6 +1799,82 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                 self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
                 self.assertIn("lookup by id failed for foo/bar (id 1)", log)
                 self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log)
+
+    def test_refresh_follows_a_curated_id_when_another_repo_has_the_curated_name(self):
+        """A curated name is checked against the id curated for it on every run, so its repo is found when no saved
+        record has the name any more, as after the run that moved the record to the repo's new name. A curated name
+        found under its curated id, or curated without one, isn't looked up by id (#44)."""
+        records = [saved_record("foo/bar-legacy", id=1), saved_record("owner/same", id=3)]
+        table = {
+            "foo/bar": gql_node(2, "foo/bar", description="Another repo, created under the old name"),
+            "foo/bar-legacy": gql_node(1, "foo/bar-legacy"),
+            "owner/same": gql_node(3, "owner/same"),
+            "owner/no-id": gql_node(4, "owner/no-id"),
+        }
+        kept, renamed, ids, log = self.refresh_with_ids(
+            records, table, {1: rest_repo(1, "foo/bar-legacy")},
+            extra_names=["Foo/Bar", "owner/same", "owner/no-id"], curated_ids={"foo/bar": 1, "owner/same": 3})
+        self.assertEqual(ids, [1])
+        self.assertEqual(renamed, {"foo/bar": "foo/bar-legacy"})
+        self.assertEqual([(r["full_name"], r["id"]) for r in kept], [("foo/bar-legacy", 1), ("owner/same", 3)])
+        self.assertIn("reused name: foo/bar is now repo id 2, not the curated id 1", log)
+        self.assertIn("::warning::Curated name foo/bar now belongs to repo id 2, not its curated id 1, so the entry "
+                      "follows repo 1, now named foo/bar-legacy.", log)
+
+    def test_a_curated_id_wins_over_a_saved_one_for_the_same_name(self):
+        """A record saved under a curated name with another repo's id, as one saved before the id was curated could
+        be, gives way to the curated repo, found by its id: the curated id says which repo the name means (#44)."""
+        other_desc = "Another repo, created under the old name"
+        records = [saved_record("foo/bar", id=2, description=other_desc)]
+        table = {"foo/bar": gql_node(2, "foo/bar", description=other_desc)}
+        moved = rest_repo(1, "foo/bar-legacy", description="The curated repo, renamed")
+        kept, renamed, ids, _ = self.refresh_with_ids(records, table, {1: moved}, extra_names=["foo/bar"],
+                                                      curated_ids={"foo/bar": 1})
+        self.assertEqual((ids, renamed), ([1], {"foo/bar": "foo/bar-legacy"}))
+        self.assertEqual([(r["full_name"], r["id"], r["description"]) for r in kept],
+                         [("foo/bar-legacy", 1, "The curated repo, renamed")])
+
+    def test_the_run_warns_when_it_follows_a_curated_id(self):
+        """The run can't tell a curated repo renamed after another repo took its name from a mistyped curated id that
+        is another repo's id: it follows both, to the repo with that id. So it warns, on every run until the entry is
+        updated: with nothing saved under the curated name, the data test can't catch the mistyped id. A followed
+        saved id needs no warning, since its record moves to the new name, and a curated id that no repo has gets
+        none here, since the curated pass warns about that name (#44)."""
+        records = [saved_record("foo/bar", id=1)]
+        table = {
+            "owner/engine": gql_node(10, "owner/engine"),
+            "owner/gone": gql_node(8, "owner/gone"),
+            "foo/bar": gql_node(2, "foo/bar", description="Another repo, created under the old name"),
+        }
+        answers = {999: rest_repo(999, "someone/todo-app", stars=3, description="A to-do list app"), 7: 404,
+                   1: rest_repo(1, "foo/bar-legacy")}
+        _, renamed, ids, log = self.refresh_with_ids(
+            records, table, answers, extra_names=["owner/engine", "owner/gone"],
+            curated_ids={"owner/engine": 999, "owner/gone": 7})
+        self.assertEqual(sorted(ids), [1, 7, 999])
+        self.assertEqual(renamed, {"foo/bar": "foo/bar-legacy", "owner/engine": "someone/todo-app"})
+        self.assertIn("reused name: owner/engine is now repo id 10, not the curated id 999", log)
+        warnings = [line for line in log.splitlines() if line.startswith("::warning::")]
+        self.assertEqual(warnings, [
+            "::warning::Curated name owner/engine now belongs to repo id 10, not its curated id 999, so the entry "
+            "follows repo 999, now named someone/todo-app. If that's the curated repo, update the entry's name in "
+            "data/curated_mappings.json; if not, correct its id there."])
+
+    def test_a_repo_that_took_a_curated_name_is_left_out(self):
+        """A GitHub repo under a curated name is the curated repo only if it has the id curated for the name. Another
+        repo that took the name is left out, since the curated treatment would skip its checks. A repo without an id,
+        or under a name curated without one, can't be told apart, so it's treated as curated (#44)."""
+        curated, curated_ids = {"foo/bar": "Risk Modeling", "owner/no-id": "Backtesting"}, {"foo/bar": 1}
+        # No stars and no description: the checks would reject it, so only the curated treatment lets it in.
+        other = dict(saved_record("Foo/Bar", id=2), stars=0, stargazers_count=0, description="")
+        self.assertTrue(ur.has_taken_curated_name(other, curated_ids))
+        self.assertTrue(ur.is_bad_repo(other, curated, curated_ids))
+        self.assertFalse(ur.is_bad_repo(dict(other, id=1), curated, curated_ids))
+        self.assertFalse(ur.is_bad_repo({key: value for key, value in other.items() if key != "id"}, curated,
+                                        curated_ids))
+        elsewhere = dict(other, full_name="owner/no-id", html_url="https://github.com/owner/no-id")
+        self.assertFalse(ur.is_bad_repo(elsewhere, curated, curated_ids))
+        self.assertFalse(ur.is_bad_repo(other, curated))
 
     def test_refresh_keeps_saved_description_when_github_has_none(self):
         records = [saved_record("a/blank", description="Hand-written summary"),
@@ -1967,6 +2112,117 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         listed = [(cat, r["full_name"], r["id"]) for cat, repos in final.items() for r in repos]
         self.assertEqual(listed, [("Risk Modeling", "foo/bar-legacy", 1)])
         self.assertEqual(by_id.ids, [1])
+
+    def test_a_curated_id_keeps_the_curated_repo_in_its_section_on_later_runs(self):
+        """With its id curated, a repo renamed after another repo took its old name keeps its section on every run,
+        not only on the run that finds the name taken, and the other repo isn't listed, or looked up by name. Each run
+        warns that the entry still has the old name (#44)."""
+        curated = {"foo/bar": {"category": "Risk Modeling", "id": 1}}
+        data = {"Risk Modeling": [saved_record("foo/bar", id=1, description=self.ARB_DESC)]}
+        table = {
+            "foo/bar": gql_node(2, "foo/bar", description="Another repo, created under the old name"),
+            "foo/bar-legacy": gql_node(1, "foo/bar-legacy", description=self.ARB_DESC),
+        }
+        by_id = FakeRestById({1: rest_repo(1, "foo/bar-legacy", description=self.ARB_DESC)})
+        with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
+            first, _ = self.run_collect(data, curated, [], self.TOKEN_HEADERS, table)
+            ur.save_data(first)
+            # Run 2 loads what run 1 saved, which has the curated repo under its new name.
+            second, _ = self.run_collect(json.loads(ur.DATA_PATH.read_text(encoding="utf-8")), curated, [],
+                                         self.TOKEN_HEADERS, table)
+        for final in (first, second):
+            listed = [(cat, r["full_name"], r["id"]) for cat, repos in final.items() for r in repos]
+            self.assertEqual(listed, [("Risk Modeling", "foo/bar-legacy", 1)])
+        self.assertEqual(by_id.ids, [1, 1])
+        self.assertEqual(log.getvalue().count("::warning::Curated name foo/bar now belongs to repo id 2"), 2)
+
+    def test_no_pass_lists_another_repo_under_a_curated_name_when_the_curated_repo_is_gone(self):
+        """When no repo has the curated id any more and another repo has the curated name, nothing lists that repo in
+        the curated repo's place: not search, not a seed list's link to the name, and not the curated pass, which
+        warns that the entry needs updating (#44)."""
+        other_rest = rest_repo(2, "foo/bar", stars=5000, description=self.ARB_DESC)
+        seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "id": 3,
+                     "description": "A curated list of quant trading resources", "stargazers_count": 900}
+        seed_readme = "- [Bar](https://github.com/foo/bar): links the curated repo by its old name"
+        by_id = FakeRestById({1: 404})
+        keys = {"GITHUB_TOKEN": "test-token", "SERPAPI_KEY": None}
+        with (
+            mock.patch.object(ur, "get_api_key", keys.get),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: [dict(other_rest)]),
+            mock.patch.object(ur, "fetch_readme_text", lambda owner, repo, headers: seed_readme),
+            mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
+            mock.patch.object(ur.requests, "get", by_id),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+        ):
+            final, fake = self.run_collect(
+                {"Risk Modeling": [saved_record("foo/bar", id=1, description=self.ARB_DESC)]},
+                curated={"foo/bar": {"category": "Risk Modeling", "id": 1}},
+                seeds=[f"https://github.com/{self.SEED}"],
+                headers=self.TOKEN_HEADERS,
+                table={"foo/bar": gql_node(2, "foo/bar", stars=5000, description=self.ARB_DESC)},
+                rest={self.SEED: seed_meta, "foo/bar": other_rest},
+                skip_search=False,
+            )
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Source Lists", self.SEED)])
+        self.assertEqual(by_id.ids, [1])
+        self.assertIn(["foo/bar"], fake.queries, "the seed list's link should have been looked up")
+        self.assertIn("::warning::Curated name foo/bar now belongs to another repo", log.getvalue())
+
+    def test_a_record_under_a_curated_name_that_isnt_the_curated_repo_is_left_out(self):
+        """A record saved under a curated name with another repo's id isn't listed on a run that can't look the
+        curated repo up by id: not from the saved data, and not by the curated pass, which warns (#44)."""
+        data = {
+            "Risk Modeling": [saved_record("foo/bar", id=2, description=self.ARB_DESC)],
+            "Backtesting": [saved_record("owner/engine", id=5)],
+        }
+        table = {"foo/bar": gql_node(2, "foo/bar", description=self.ARB_DESC),
+                 "owner/engine": gql_node(5, "owner/engine")}
+        by_id = FakeRestById({1: 500})
+        with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
+            final, _ = self.run_collect(data, {"foo/bar": {"category": "Risk Modeling", "id": 1}}, [],
+                                        self.TOKEN_HEADERS, table,
+                                        rest={"foo/bar": ur.graphql_repo_to_record(table["foo/bar"])})
+        listed = [(cat, r["full_name"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Backtesting", "owner/engine")])
+        self.assertEqual(by_id.ids, [1])
+        self.assertIn("lookup by id failed for foo/bar (id 1)", log.getvalue())
+        self.assertIn("::warning::Curated name foo/bar now belongs to another repo", log.getvalue())
+
+    def test_the_seed_pass_skips_a_curated_seed_list_whose_name_another_repo_took(self):
+        """A seed list curated with its id, renamed after another repo took its name, stays in Source Lists under its
+        new name. The seed pass doesn't list the repo now under the name, or read its README, and warns (#44)."""
+        list_desc = "A curated list of quant trading resources"
+        other = gql_node(2, self.SEED, description="Another repo, created under the old name")
+        by_id = FakeRestById({1: rest_repo(1, "seed/awesome-quant-legacy", description=list_desc)})
+        readmes = []
+
+        def fetch_readme_text(owner, repo, headers):
+            readmes.append(f"{owner}/{repo}")
+            return ""
+
+        keys = {"GITHUB_TOKEN": "test-token", "SERPAPI_KEY": None}
+        with (
+            mock.patch.object(ur, "get_api_key", keys.get),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: []),
+            mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
+            mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
+            mock.patch.object(ur.requests, "get", by_id),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+        ):
+            final, _ = self.run_collect(
+                {"Source Lists": [saved_record(self.SEED, id=1, description=list_desc)]},
+                curated={self.SEED: {"category": "Source Lists", "id": 1}},
+                seeds=[f"https://github.com/{self.SEED}"],
+                headers=self.TOKEN_HEADERS,
+                table={self.SEED: other},
+                rest={self.SEED: ur.graphql_repo_to_record(other)},
+                skip_search=False,
+            )
+        listed = [(cat, r["full_name"], r["id"]) for cat, repos in final.items() for r in repos]
+        self.assertEqual(listed, [("Source Lists", "seed/awesome-quant-legacy", 1)])
+        self.assertEqual(readmes, [])
+        self.assertIn(f"::warning::Seed list {self.SEED} now belongs to another repo", log.getvalue())
 
     def test_collect_keeps_pinned_repos_in_full_sections(self):
         """A seed list, and a repo curated under its old name, keep their places in full sections (#30)."""
