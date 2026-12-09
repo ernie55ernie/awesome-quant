@@ -2152,11 +2152,14 @@ class TestRunningTheScript(unittest.TestCase):
 
     def test_importing_reads_no_api_keys(self):
         """Importing update_readme.py reads no api_keys.json, as nothing looks up a key at import (#37). So importing
-        it here reads no keys, and nor does a run with --help."""
+        it here reads no keys, and nor does a run with --help. The import runs without GITHUB_TOKEN and SERPAPI_KEY
+        in its environment: a key looked up at import would be found there without reading the file, and this test
+        wouldn't see it."""
         code = ("import sys; sys.path.insert(0, sys.argv[1]); import scripts.update_readme as ur; "
                 "print(ur.load_config.cache_info().misses)")
+        env = {name: value for name, value in os.environ.items() if name not in ("GITHUB_TOKEN", "SERPAPI_KEY")}
         with tempfile.TemporaryDirectory() as tmp:
-            done = subprocess.run([sys.executable, "-B", "-E", "-c", code, str(_repo_root)], cwd=tmp,
+            done = subprocess.run([sys.executable, "-B", "-E", "-c", code, str(_repo_root)], cwd=tmp, env=env,
                                   capture_output=True, text=True, timeout=60)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), "0")
