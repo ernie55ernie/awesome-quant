@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19344,
-    "stargazers_count": 19344,
-    "forks": 1689,
-    "forks_count": 1689,
-    "pushed_at": "2026-12-08T12:47:11Z",
+    "stars": 19371,
+    "stargazers_count": 19371,
+    "forks": 1701,
+    "forks_count": 1701,
+    "pushed_at": "2026-12-09T00:26:29Z",
     "license": "AGPL-3.0"
   },
   {
@@ -22,8 +22,8 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10289,
-    "stargazers_count": 10289,
+    "stars": 10290,
+    "stargazers_count": 10290,
     "forks": 3071,
     "forks_count": 3071,
     "pushed_at": "2026-10-16T13:58:19Z",
@@ -37,34 +37,12 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 10238,
-    "stargazers_count": 10238,
-    "forks": 1538,
-    "forks_count": 1538,
-    "pushed_at": "2026-12-08T04:23:48Z",
+    "stars": 10294,
+    "stargazers_count": 10294,
+    "forks": 1541,
+    "forks_count": 1541,
+    "pushed_at": "2026-12-08T22:27:47Z",
     "license": "MIT"
-  },
-  {
-    "id": 63857395,
-    "full_name": "timercrack/trader",
-    "type": "github",
-    "html_url": "https://github.com/timercrack/trader",
-    "description": "期货自动交易",
-    "topics": [
-      "trade",
-      "ctp",
-      "algorithm",
-      "futures",
-      "stock",
-      "quant"
-    ],
-    "language": "C",
-    "stars": 8494,
-    "stargazers_count": 8494,
-    "forks": 1921,
-    "forks_count": 1921,
-    "pushed_at": "2026-02-28T05:15:31Z",
-    "license": "Apache-2.0"
   },
   {
     "id": 357671824,
@@ -93,12 +71,34 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9845,
-    "stargazers_count": 9845,
+    "stars": 9849,
+    "stargazers_count": 9849,
     "forks": 1463,
     "forks_count": 1463,
-    "pushed_at": "2026-12-08T07:40:36Z",
+    "pushed_at": "2026-12-08T15:25:26Z",
     "license": "AGPL-3.0"
+  },
+  {
+    "id": 63857395,
+    "full_name": "timercrack/trader",
+    "type": "github",
+    "html_url": "https://github.com/timercrack/trader",
+    "description": "期货自动交易",
+    "topics": [
+      "trade",
+      "ctp",
+      "algorithm",
+      "futures",
+      "stock",
+      "quant"
+    ],
+    "language": "C",
+    "stars": 8495,
+    "stargazers_count": 8495,
+    "forks": 1921,
+    "forks_count": 1921,
+    "pushed_at": "2026-02-28T05:15:31Z",
+    "license": "Apache-2.0"
   },
   {
     "id": 806618581,
@@ -113,11 +113,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 9932,
-    "stargazers_count": 9932,
-    "forks": 877,
-    "forks_count": 877,
-    "pushed_at": "2026-12-07T23:37:08Z",
+    "stars": 9937,
+    "stargazers_count": 9937,
+    "forks": 876,
+    "forks_count": 876,
+    "pushed_at": "2026-12-08T23:03:41Z",
     "license": "AGPL-3.0"
   },
   {
@@ -128,8 +128,8 @@
     "description": "quantitative trading with Javascript, Python, C++, PineScript, Blockly, MyLanguage(麦语言)",
     "topics": [],
     "language": null,
-    "stars": 6083,
-    "stargazers_count": 6083,
+    "stars": 6084,
+    "stargazers_count": 6084,
     "forks": 1906,
     "forks_count": 1906,
     "pushed_at": "2025-04-30T04:08:14Z",
@@ -165,7 +165,7 @@
     "stargazers_count": 2997,
     "forks": 364,
     "forks_count": 364,
-    "pushed_at": "2026-12-07T13:49:03Z",
+    "pushed_at": "2026-12-08T19:26:24Z",
     "license": "BSD-3-Clause"
   },
   {
@@ -221,11 +221,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2909,
-    "stargazers_count": 2909,
+    "stars": 2910,
+    "stargazers_count": 2910,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-08T07:11:41Z",
+    "pushed_at": "2026-12-08T23:30:50Z",
     "license": "MIT"
   },
   {
@@ -300,8 +300,8 @@
       "volatility-trading"
     ],
     "language": "Python",
-    "stars": 1975,
-    "stargazers_count": 1975,
+    "stars": 1976,
+    "stargazers_count": 1976,
     "forks": 416,
     "forks_count": 416,
     "pushed_at": "2024-10-21T17:00:05Z",
@@ -467,23 +467,8 @@
     "stargazers_count": 1018,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-07T16:29:03Z",
+    "pushed_at": "2026-12-08T16:45:05Z",
     "license": "MIT"
-  },
-  {
-    "id": 171746858,
-    "full_name": "CharmersTraining/QuantFinance",
-    "type": "github",
-    "html_url": "https://github.com/CharmersTraining/QuantFinance",
-    "description": "Top training materials in quantitative finance",
-    "topics": [],
-    "language": "Jupyter Notebook",
-    "stars": 643,
-    "stargazers_count": 643,
-    "forks": 173,
-    "forks_count": 173,
-    "pushed_at": "2025-09-02T12:11:48Z",
-    "license": "NOASSERTION"
   },
   {
     "id": 26996295,
@@ -574,8 +559,8 @@
     "description": "Fundamentally a swig/python wrapper around Peter Jaeckel's lets_be_rational.  lets_be_rational focuses exclusively on Black76, while Vollib extends this to add support for Black-Scholes and Black-Scholes-Merton.",
     "topics": [],
     "language": "Python",
-    "stars": 1047,
-    "stargazers_count": 1047,
+    "stars": 1048,
+    "stargazers_count": 1048,
     "forks": 141,
     "forks_count": 141,
     "pushed_at": "2023-06-05T12:27:02Z",
@@ -686,6 +671,21 @@
     "license": "NOASSERTION"
   },
   {
+    "id": 171746858,
+    "full_name": "CharmersTraining/QuantFinance",
+    "type": "github",
+    "html_url": "https://github.com/CharmersTraining/QuantFinance",
+    "description": "Top training materials in quantitative finance",
+    "topics": [],
+    "language": "Jupyter Notebook",
+    "stars": 644,
+    "stargazers_count": 644,
+    "forks": 173,
+    "forks_count": 173,
+    "pushed_at": "2025-09-02T12:11:48Z",
+    "license": "NOASSERTION"
+  },
+  {
     "id": 144715854,
     "full_name": "jamesmawm/mastering-python-for-finance-second-edition",
     "type": "github",
@@ -703,34 +703,6 @@
     "forks_count": 124,
     "pushed_at": "2026-02-03T13:41:58Z",
     "license": null
-  },
-  {
-    "id": 1147000463,
-    "full_name": "arshka/pykalshi",
-    "type": "github",
-    "html_url": "https://github.com/arshka/pykalshi",
-    "description": "Unofficial Python client for Kalshi's prediction markets API",
-    "topics": [
-      "algorithmic-trading",
-      "api-client",
-      "finance",
-      "kalshi",
-      "kalshi-api",
-      "kalshi-trading-bot",
-      "market-data",
-      "prediction-markets",
-      "python",
-      "real-time",
-      "trading",
-      "websocket"
-    ],
-    "language": "Python",
-    "stars": 136,
-    "stargazers_count": 136,
-    "forks": 29,
-    "forks_count": 29,
-    "pushed_at": "2026-07-29T06:07:06Z",
-    "license": "MIT"
   },
   {
     "id": 958733763,
@@ -786,21 +758,6 @@
     "license": "Apache-2.0"
   },
   {
-    "id": 1213899530,
-    "full_name": "NeuZhou/stratevo",
-    "type": "github",
-    "html_url": "https://github.com/NeuZhou/stratevo",
-    "description": "AI-Powered Quantitative Trading Engine — Evolve strategies with genetic algorithms",
-    "topics": [],
-    "language": null,
-    "stars": 34,
-    "stargazers_count": 34,
-    "forks": 8,
-    "forks_count": 8,
-    "pushed_at": "2026-04-18T00:35:47Z",
-    "license": null
-  },
-  {
     "id": 1112772354,
     "full_name": "DresdenGman/EPSILON-trading-simulator",
     "type": "github",
@@ -823,7 +780,7 @@
     "stargazers_count": 343,
     "forks": 85,
     "forks_count": 85,
-    "pushed_at": "2026-12-07T19:13:12Z",
+    "pushed_at": "2026-12-08T18:17:40Z",
     "license": "MIT"
   },
   {
@@ -855,8 +812,8 @@
       "edgar-api"
     ],
     "language": "Python",
-    "stars": 300,
-    "stargazers_count": 300,
+    "stars": 301,
+    "stargazers_count": 301,
     "forks": 88,
     "forks_count": 88,
     "pushed_at": "2026-11-16T16:43:40Z",
@@ -1210,6 +1167,34 @@
     "forks_count": 30,
     "pushed_at": "2026-11-15T20:09:00Z",
     "license": "AGPL-3.0"
+  },
+  {
+    "id": 1147000463,
+    "full_name": "arshka/pykalshi",
+    "type": "github",
+    "html_url": "https://github.com/arshka/pykalshi",
+    "description": "Unofficial Python client for Kalshi's prediction markets API",
+    "topics": [
+      "algorithmic-trading",
+      "api-client",
+      "finance",
+      "kalshi",
+      "kalshi-api",
+      "kalshi-trading-bot",
+      "market-data",
+      "prediction-markets",
+      "python",
+      "real-time",
+      "trading",
+      "websocket"
+    ],
+    "language": "Python",
+    "stars": 136,
+    "stargazers_count": 136,
+    "forks": 29,
+    "forks_count": 29,
+    "pushed_at": "2026-07-29T06:07:06Z",
+    "license": "MIT"
   },
   {
     "id": 146087001,
@@ -1755,6 +1740,21 @@
     "forks_count": 4,
     "pushed_at": "2026-10-11T16:21:22Z",
     "license": "MIT"
+  },
+  {
+    "id": 1213899530,
+    "full_name": "NeuZhou/stratevo",
+    "type": "github",
+    "html_url": "https://github.com/NeuZhou/stratevo",
+    "description": "AI-Powered Quantitative Trading Engine — Evolve strategies with genetic algorithms",
+    "topics": [],
+    "language": null,
+    "stars": 34,
+    "stargazers_count": 34,
+    "forks": 8,
+    "forks_count": 8,
+    "pushed_at": "2026-04-18T00:35:47Z",
+    "license": null
   },
   {
     "id": 165770321,

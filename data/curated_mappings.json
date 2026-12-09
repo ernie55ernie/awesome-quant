@@ -370,5 +370,9 @@
   "gauss314/defi": {
     "category": "DeFi & MEV",
     "notes": "DeFi tools for impermanent loss, staking and farming strategies, and liquidity pools; curated because its description names DeFi outside a list and impermanent loss only inside one, so the rules file it under Crypto Quant, where the limit cuts it, though the DeFi search for impermanent loss finds it (#69)"
+  },
+  "daniel3303/Equibles": {
+    "category": "Data and Feeds",
+    "notes": "Self-hosted financial data MCP server: SEC filings and XBRL financials, 13F holdings, insider and congressional trades, short interest, FRED and daily prices"
   }
 }
