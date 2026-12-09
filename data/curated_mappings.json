@@ -365,7 +365,7 @@
   },
   "man-group/ArcticDB": {
     "category": "Time-Series Databases & Data Infrastructure",
-    "notes": "Man Group's serverless DataFrame database for time series, and the successor to man-group/arctic; curated because the domain check reads only a repo's name and description, and its description names no finance term (#67)"
+    "notes": "Man Group's serverless DataFrame database for time series, and the successor to man-group/arctic; curated because no section rule files it, so it would go to Candidates to Review. Before #70, the domain check dropped it too, since its description names no finance term (#67)"
   },
   "gauss314/defi": {
     "category": "DeFi & MEV",

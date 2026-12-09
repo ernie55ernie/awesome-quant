@@ -1230,6 +1230,24 @@ def lists_asset_classes(text: str) -> bool:
     return sum(mentions(text, *names) for names in ASSET_CLASSES) >= 3
 
 
+# Finance keywords too broad to make a topic count on their own (#70). General tools list "finance" among the
+# fields they serve, as Plotly's Dash does, research tools list "econometrics" and "causal-inference", and Redis's
+# "message-broker" isn't a broker. Others, like "futures" or "portfolio", have other meanings in software too, but
+# among the repos found on 2026-12-09, no topic let noise in through one of them. Add a keyword here when one does.
+TOPIC_KEYWORDS_TOO_BROAD = frozenset({"finance", "broker", "econometrics", "causal inference"})
+
+
+def has_finance_topic(repo: dict[str, Any]) -> bool:
+    """True if one of the repo's topics has a finance keyword that isn't too broad, anywhere in the topic. Topics
+    are read as keyword_text() reads them, so "fixed-income" and "finance-market-trading" count, and
+    "message-broker" doesn't (#70)."""
+    return any(
+        match.group(0) not in TOPIC_KEYWORDS_TOO_BROAD
+        for topic in repo.get("topics") or []
+        for match in QUANT_REGEX.finditer(keyword_text(topic))
+    )
+
+
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
     if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
@@ -1239,6 +1257,12 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
 
     name = clean_text(repo.get("full_name")).lower()
     if curated and name in curated:
+        return True
+
+    # Topics can say what the name and description don't: QuantLib's description is "The QuantLib C++ library",
+    # and its one topic is "quantitative-finance" (#70). This comes before the awesome-list check, so a finance
+    # topic lets an awesome list in too.
+    if has_finance_topic(repo):
         return True
 
     desc = clean_text(repo.get("description")).lower()
