@@ -256,14 +256,16 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_words_joined_by_underscores_count_for_the_domain_check(self):
         """The domain check reads "_" as a space, as the section rules do, so it doesn't drop a repo whose only
-        finance word is joined to others by "_", in its name or its description. The searches tried for #69 found
-        the first four. The curated lookup keeps the real name, "_" and all (#73)."""
+        finance term is joined to others by "_", in its name or its description. It has to be a space, not just a
+        word break, since two-word keywords like "order book" have one. The searches tried for #69 found the first
+        four. The curated lookup keeps the real name, "_" and all (#73)."""
         found = [
             ("0burak/imperial_hft", None),
             ("Lumiwealth/quantstats_lumi", None),
             ("BATCHSURE/Pension_Portfolio_Optimization_Black_Litterman_and_Optimal_Execution", None),
             ("scrapehero/nasdaq_finance", "A Nasdaq.com web scraper"),
             ("dev/loaders", "Loads stock_prices into pandas"),
+            ("dev/limit_order_book", None),
         ]
         for full_name, description in found:
             with self.subTest(repo=full_name):
