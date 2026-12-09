@@ -78,7 +78,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     wins over a saved id for the same name, so a curated repo keeps its section after another repo takes its old
     name. No pass lists another repo under a curated name in its place, a seed list curated with its id isn't read
     when another repo has its name, and the run warns about both. Every id in the curated file loads, and is the
-    id of the repo saved under that name (#44).
+    id of the repo saved under that name, and every seed list is curated under Source Lists with its id (#44).
 """
 
 import base64
@@ -161,6 +161,14 @@ class TestUpdateReadme(unittest.TestCase):
         wrong = {name: {"curated": repo_id, "saved": saved_ids[name]} for name, repo_id in self.curated_ids.items()
                  if name in saved_ids and saved_ids[name] != repo_id}
         self.assertEqual(wrong, {})
+
+    def test_every_seed_list_is_curated_under_source_lists_with_its_id(self):
+        """Every seed list has a curated entry under Source Lists, with its id, under the name data/seed_sources.txt
+        gives it. The seed pass checks that id before it reads a list, so a repo that took a list's name isn't listed
+        or read in its place (#44)."""
+        uncovered = sorted(name for name in ur.load_seed_repo_names()
+                           if self.cat_map.get(name) != "Source Lists" or name not in self.curated_ids)
+        self.assertEqual(uncovered, [])
 
     def test_curated_ids_load_and_one_that_isnt_a_repo_id_is_ignored(self):
         """A curated id loads under the entry's lower-case name. One that isn't a positive whole number is ignored,

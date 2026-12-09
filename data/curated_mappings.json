@@ -289,6 +289,56 @@
     "id": 873677476,
     "notes": "Financial AI agents directory"
   },
+  "grananqvist/Awesome-Quant-Machine-Learning-Trading": {
+    "category": "Source Lists",
+    "id": 156283359,
+    "notes": "Quant and algorithmic trading resources, with an emphasis on machine learning"
+  },
+  "georgezouq/awesome-ai-in-finance": {
+    "category": "Source Lists",
+    "id": 146531619,
+    "notes": "LLMs, deep learning strategies and tools for financial markets"
+  },
+  "zhanghaitao1/awesome-quant-papers": {
+    "category": "Source Lists",
+    "id": 166352466,
+    "notes": "Reading notes on academic papers in asset pricing and machine learning"
+  },
+  "goex-top/awesome-go-quant": {
+    "category": "Source Lists",
+    "id": 270279137,
+    "notes": "Go libraries and resources for quantitative finance"
+  },
+  "wangzhe3224/awesome-systematic-trading": {
+    "category": "Source Lists",
+    "id": 437352558,
+    "notes": "Systematic trading libraries and resources across asset classes"
+  },
+  "learn-crypto-trading/learn-crypto-trading.github.io": {
+    "category": "Source Lists",
+    "id": 163638916,
+    "notes": "Technical, fundamental and algorithmic crypto trading resources"
+  },
+  "rchardzhu/awesome-quant-cn": {
+    "category": "Source Lists",
+    "id": 441597810,
+    "notes": "Chinese edition of awesome-quant"
+  },
+  "dMLTquant/dMLTresearch": {
+    "category": "Source Lists",
+    "id": 402740014,
+    "notes": "Beginner's guide to investing, quant data analysis and algorithmic trading"
+  },
+  "SoYuCry/awesome-quant-interview": {
+    "category": "Source Lists",
+    "id": 1193344795,
+    "notes": "Quant finance interview questions with detailed answers"
+  },
+  "sia-zhang/awesome-quant": {
+    "category": "Source Lists",
+    "id": 331847388,
+    "notes": "Deep learning models on financial data"
+  },
   "justthetips/PerformanceAnalytics": {
     "category": "Performance Analytics & Attribution",
     "id": 97126938,
