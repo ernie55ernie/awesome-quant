@@ -60,7 +60,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     the rest of a repo's metadata, and saved (#51).
 27. A section with no entries is left out of the README, along with its link in the contents (#34).
 28. The repos the TCA searches find pass the domain check and are filed under TCA, and tcapy and ArcticDB are
-    curated. Every section with searches has a rule (#67).
+    curated. Every section with searches has a rule (#67). ArcticDB's topics now pass the domain check, but no
+    rule files it (#70).
 29. The repos that #69's new searches find pass the domain check and are filed under the sections of
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
     Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
@@ -302,8 +303,8 @@ class TestUpdateReadme(unittest.TestCase):
                 self.assertTrue(ur.is_domain_relevant(found))
                 self.assertFalse(ur.is_domain_relevant(dict(found, topics=[])))
 
-        # RLQuant's description names finance too, so the case keeps only the topic, whose first finance word,
-        # "finance", is too broad
+        # RLQuant's description would let it in by itself, so the case keeps only the topic, whose first finance
+        # word, "finance", is too broad
         rlquant = repo("yuriak/RLQuant", None, ["finance-market-trading"])
         with self.subTest(repo=rlquant["full_name"]):
             self.assertTrue(ur.is_domain_relevant(rlquant))
@@ -991,12 +992,24 @@ class TestSectionScores(unittest.TestCase):
     def test_the_tca_library_and_arcticdb_are_curated(self):
         """tcapy is curated so TCA keeps it whatever its searches return. ArcticDB is curated because no section
         rule files it, so it would go to Candidates to Review. Before #70, the domain check dropped it too, since
-        its description names no finance term (#67)."""
+        its description names no finance term (#67). With the description and topics of its saved record, the
+        test checks that it now passes the domain check and that no rule files it. If either changes, its
+        curated note needs a second look (#70)."""
         curated, _ = ur.load_curated_mappings()
         for name, section in (("cuemacro/tcapy", "Transaction Cost Analysis (TCA) & Market Impact"),
                               ("man-group/arcticdb", "Time-Series Databases & Data Infrastructure")):
             with self.subTest(name=name):
                 self.assertEqual(curated.get(name), section)
+
+        arcticdb = {
+            "full_name": "man-group/ArcticDB",
+            "description": "ArcticDB is a high performance, serverless DataFrame database built for the Python "
+                           "Data Science ecosystem.",
+            "topics": ["big-data", "data", "data-analysis", "data-science", "database", "dataframe", "pandas",
+                       "quantitative-analysis", "quantitative-finance", "quantitative-trading"],
+        }
+        self.assertTrue(ur.is_domain_relevant(arcticdb))
+        self.assertEqual(ur.classify_repo(arcticdb, {}), "Candidates to Review")
 
     def test_repos_the_tca_searches_find_are_filed_there(self):
         """The phrase searches for TCA find these repos. Their real names, descriptions and topics pass the domain
