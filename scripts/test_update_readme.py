@@ -1675,7 +1675,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         repo is looked up by id: not one found under its saved id, saved without one, not found, or whose lookup
         failed (#44)."""
         records = [
-            saved_record("foo/bar", id=1, description="Saved description"),
+            saved_record("Foo/Bar", id=1, description="Saved description"),  # GitHub's answers are keyed lower-case
             saved_record("owner/same", id=3),
             saved_record("owner/no-id"),  # saved before ids were: it can't be checked, and gets one
             saved_record("gone/repo", id=5),
