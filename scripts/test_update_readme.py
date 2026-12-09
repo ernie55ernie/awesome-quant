@@ -936,9 +936,8 @@ class TestSectionScores(unittest.TestCase):
 
     def test_repos_the_replacement_searches_find_are_filed_there(self):
         """Each query that replaced one finding nothing or one repo found the repo beside it on 2026-12-08. The
-        repo's real name, description and topics pass the domain check and file it under the query's section, so
-        the section gains it once the run finds it. Each query keeps its star threshold, which can leave a query
-        finding nothing as surely as its words can (#69)."""
+        repo's real name, description and topics pass the domain check and file it under the query's section. Each
+        query keeps its star threshold, which can leave a query finding nothing as surely as its words can (#69)."""
         found = [
             # Sections with five or fewer entries
             ('"fx trading" stars:>20', "raidastauras/Trading-Bot", "Code for automated FX trading",
@@ -1001,6 +1000,32 @@ class TestSectionScores(unittest.TestCase):
               "orderbook-tick-data"]),
             ('"optimal execution" stars:>20', "joshuapjacob/almgren-chriss-optimal-execution",
              "An optimal trading trajectory solver.", ["finance", "numerical-analysis", "trading"]),
+            # Sections at the 20-entry limit
+            ('"crypto quant" stars:>20', "51bitquant/howtrader",
+             "Howtrader: A crypto quant framework for developing, backtesting, and executing your own trading "
+             "strategies. Seamlessly integrates with TradingView and other third-party signals. Simply send a post "
+             "request to automate trading and order placement. Supports Binance and Okex exchanges.",
+             ["51bitquant", "algo", "binance", "binance-api", "binance-bot", "binance-trader", "bitcoin",
+              "cryptocurrency", "eth", "okx-exchange", "okx-v5", "python", "quant", "quantitative", "trader", "trading",
+              "tradingview", "tradingview-alert", "tradingview-webhooks", "vnpy"]),
+            ("defi backtest stars:>20", "Logarithm-Labs/fractal-defi",
+             "Open-source Python research library for DeFi strategies.    Compose protocol-agnostic entities "
+             "(lending, perps, DEX and LP) into typed strategies - backtest, simulate, track experiments. ",
+             ["aave", "backtesting", "defi", "ethereum", "financial-engineering", "hyperliquid", "python", "uniswap"]),
+            ('"quantitative finance" framework stars:>100', "LLMQuant/quant-mind",
+             "QuantMind is an open source agent-native knowledge extraction and retrieval framework for quantitative "
+             "finance.",
+             ["agent", "context-engineering", "data", "harness-engineering", "knowledge", "llm", "pipeline",
+              "quantitative-finance", "quantitative-research", "workflow"]),
+            ('"quantitative trading framework" stars:>50', "paulran/aioquant",
+             "Asynchronous event I/O driven quantitative trading framework.", []),
+            ('"quantitative finance" book stars:>50', "souzatharsis/open-quant-live-book",
+             "An open source, hands-on and fully reproducible book in quantitative finance, data science and "
+             "econophysics. Join us and help Make Wall Street Great Again!",
+             ["algo-trading", "altdata", "data-science", "econophysics", "financial-analysis", "financial-markets",
+              "machine-learning", "open-source", "quantitative-finance"]),
+            ('"deep learning" trading stars:>100', "Rachnog/Deep-Trading",
+             "Algorithmic trading with deep learning experiments", []),
         ]
         sections = {query.split(" fork:")[0]: section
                     for section, queries in ur.CATEGORIES.items() for query in queries}
