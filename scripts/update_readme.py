@@ -1251,7 +1251,9 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
         if not any(signal in text for signal in quant_list_signals):
             return False
 
-    if QUANT_REGEX.search(text):
+    # Words joined by "_" count, as they do for the section rules, so "imperial_hft" is about HFT (#73). The
+    # curated lookup above keeps the real name: curated names can contain "_", like nautechsystems/nautilus_trader.
+    if QUANT_REGEX.search(text.replace("_", " ")):
         return True
     for ckw in CHINESE_QUANT_KEYWORDS:
         if ckw in text:

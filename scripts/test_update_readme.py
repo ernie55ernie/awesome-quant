@@ -65,6 +65,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     the queries that find them, each query with its star threshold. gauss314/defi, which the rules file under
     Crypto Quant, is curated, "non-options" isn't read as options, NetFPGA is read as FPGA, and two trading
     apps the FX search finds and a spam bot the "crypto quant" search finds are blacklisted (#69).
+30. The domain check reads "_" as a space, as the section rules do, so it keeps repos like 0burak/imperial_hft,
+    and the curated lookup keeps the real name (#73).
 """
 
 import base64
@@ -251,6 +253,25 @@ class TestUpdateReadme(unittest.TestCase):
         for text in real_quant_cases:
             dummy_repo = {"full_name": "quant/engine", "description": text}
             self.assertTrue(ur.is_domain_relevant(dummy_repo, self.cat_map), f"Real quant case failed: {text}")
+
+    def test_words_joined_by_underscores_count_for_the_domain_check(self):
+        """The domain check reads "_" as a space, as the section rules do, so it doesn't drop a repo whose only
+        finance word is joined to others by "_", in its name or its description. The searches tried for #69 found
+        the first four. The curated lookup keeps the real name, "_" and all (#73)."""
+        found = [
+            ("0burak/imperial_hft", None),
+            ("Lumiwealth/quantstats_lumi", None),
+            ("BATCHSURE/Pension_Portfolio_Optimization_Black_Litterman_and_Optimal_Execution", None),
+            ("scrapehero/nasdaq_finance", "A Nasdaq.com web scraper"),
+            ("dev/loaders", "Loads stock_prices into pandas"),
+        ]
+        for full_name, description in found:
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_domain_relevant({"full_name": full_name, "description": description}))
+
+        unrelated = {"full_name": "dev/json_parser", "description": None}
+        self.assertFalse(ur.is_domain_relevant(unrelated))
+        self.assertTrue(ur.is_domain_relevant(unrelated, {"dev/json_parser": "Utilities"}))
 
     def test_huggingface_needs_likes_or_downloads(self):
         """Hugging Face models and datasets need 5 likes or 500 downloads, not GitHub's stars and pushes (#33)."""
