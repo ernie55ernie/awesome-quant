@@ -67,6 +67,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     apps the FX search finds and a spam bot the "crypto quant" search finds are blacklisted (#69).
 30. The domain check reads "_" as a space, as the section rules do, so it keeps repos like 0burak/imperial_hft,
     and the curated lookup keeps the real name (#73).
+31. The domain check reads a repo's topics, with "-" read as a space, except four finance keywords too broad for a
+    topic: finance, broker, econometrics and causal inference. A finance topic also passes the awesome-list
+    check (#70).
 """
 
 import base64
@@ -274,6 +277,53 @@ class TestUpdateReadme(unittest.TestCase):
         unrelated = {"full_name": "dev/json_parser", "description": None}
         self.assertFalse(ur.is_domain_relevant(unrelated))
         self.assertTrue(ur.is_domain_relevant(unrelated, {"dev/json_parser": "Utilities"}))
+
+    def test_the_domain_check_reads_topics_that_name_finance(self):
+        """A repo whose name and description have no finance word passes if one of its topics has one, read with
+        "-" as a space, as the section rules read topics. An awesome list passes the awesome-list check that way
+        too. A topic doesn't count when its only finance word is too broad: "finance" among a general tool's
+        fields, Redis's "message-broker", and "econometrics" and "causal-inference" on a research template. The
+        searches and seed lists found all six repos on 2026-12-09 (#70)."""
+        def repo(full_name, description, topics):
+            return {"full_name": full_name, "description": description, "topics": topics}
+
+        passes = [
+            repo("lballabio/QuantLib", "The QuantLib C++ library", ["quantitative-finance"]),
+            repo("daniel-m-campos/fixed-income", "Basic package for fitting yield-curves and other things.",
+                 ["finance", "fixed-income", "python-3-6"]),
+            repo("mourarthur/awesome-credit-modeling",
+                 "A collection of awesome papers, articles and various resources on credit and credit risk modeling",
+                 ["awesome", "awesome-list", "credit-modeling", "credit-scoring", "financial-machine-learning",
+                  "reject-inference", "sample-selection"]),
+        ]
+        for found in passes:
+            with self.subTest(repo=found["full_name"]):
+                self.assertTrue(ur.is_domain_relevant(found))
+                self.assertFalse(ur.is_domain_relevant(dict(found, topics=[])))
+
+        too_broad = [
+            repo("redis/redis",
+                 "For developers, who are building real-time data-driven applications, Redis is the preferred, "
+                 "fastest, and most feature-rich cache, data structure server, and document and vector query engine.",
+                 ["database", "key-value", "nosql", "redis", "caching", "distributed-systems", "open-source",
+                  "real-time", "time-series", "cache", "in-memory", "in-memory-database", "key-value-store",
+                  "message-broker", "no-sql", "message-queue", "realtime", "vector-search", "vector-databases",
+                  "json"]),
+            repo("plotly/dash", "Data Apps & Dashboards for Python. No JavaScript Required.",
+                 ["dash", "plotly", "data-visualization", "data-science", "gui-framework", "flask", "react", "python",
+                  "finance", "bioinformatics", "technical-computing", "charting", "plotly-dash", "web-app",
+                  "productivity", "jupyter", "ai", "dashboards"]),
+            repo("pedrohcgs/claude-code-my-workflow",
+                 "A ready-to-fork Claude Code template for academic research — papers, data analysis (R, Stata, "
+                 "Python), slides and teaching — with multi-agent review, enforced quality gates and replication "
+                 "protocols. Codex and Antigravity can use it too.",
+                 ["academic-writing", "agent-skills", "causal-inference", "claude-code", "claude-code-skills", "codex",
+                  "econometrics", "economics", "latex", "quarto", "reproducible-research", "research-workflow",
+                  "stata"]),
+        ]
+        for found in too_broad:
+            with self.subTest(repo=found["full_name"]):
+                self.assertFalse(ur.is_domain_relevant(found))
 
     def test_huggingface_needs_likes_or_downloads(self):
         """Hugging Face models and datasets need 5 likes or 500 downloads, not GitHub's stars and pushes (#33)."""

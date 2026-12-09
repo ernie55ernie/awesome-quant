@@ -1230,6 +1230,23 @@ def lists_asset_classes(text: str) -> bool:
     return sum(mentions(text, *names) for names in ASSET_CLASSES) >= 3
 
 
+# Finance keywords too broad to make a topic count on their own (#70). General tools list "finance" among the
+# fields they serve, as Plotly's Dash does, research tools list "econometrics" and "causal-inference", and Redis's
+# "message-broker" isn't a broker. Others, like "futures" or "portfolio", have other meanings in software too, but
+# among the repos found on 2026-12-09, no topic let noise in through one of them. Add a keyword here when one does.
+TOPIC_KEYWORDS_TOO_BROAD = frozenset({"finance", "broker", "econometrics", "causal inference"})
+
+
+def finance_topics(repo: dict[str, Any]) -> list[str]:
+    """The repo's topics that say it's about finance: those with a finance keyword that isn't too broad, read as
+    keyword_text() reads them, so "fixed-income" counts and "message-broker" doesn't (#70)."""
+    return [
+        topic for topic in repo.get("topics") or []
+        if any(match.group(0).lower() not in TOPIC_KEYWORDS_TOO_BROAD
+               for match in QUANT_REGEX.finditer(keyword_text(topic)))
+    ]
+
+
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
     """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
     if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
@@ -1243,12 +1260,13 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
 
     desc = clean_text(repo.get("description")).lower()
     text = f"{name} {desc}"
+    topics = finance_topics(repo)
 
     # Generic awesome list filter: if it starts with awesome- or is an awesome list,
-    # it must specifically mention finance / quant / trading terms
+    # it must specifically mention finance / quant / trading terms, or have a finance topic (#70)
     if "awesome-" in name or "awesome list" in text or "curated list" in text:
         quant_list_signals = ["quant", "trading", "finance", "financial", "market", "fintech", "systematic", "stock"]
-        if not any(signal in text for signal in quant_list_signals):
+        if not topics and not any(signal in text for signal in quant_list_signals):
             return False
 
     # Words joined by "_" count, as they do for the section rules, so "imperial_hft" is about HFT (#73). The
@@ -1259,7 +1277,9 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
         if ckw in text:
             return True
 
-    return False
+    # Topics can say what the name and description don't: QuantLib's description is "The QuantLib C++ library",
+    # and its one topic is "quantitative-finance" (#70).
+    return bool(topics)
 
 
 def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
