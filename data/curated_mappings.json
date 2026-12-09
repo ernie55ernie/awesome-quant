@@ -1,378 +1,472 @@
 {
   "QuantConnect/Lean": {
     "category": "Backtesting",
+    "id": 27251463,
     "notes": "Lean Algorithmic Trading Engine by QuantConnect (Python, C#)"
   },
   "vnpy/vnpy": {
     "category": "Research Frameworks",
+    "id": 31522041,
     "notes": "Pillar open-source quantitative trading framework"
   },
   "nautechsystems/nautilus_trader": {
     "category": "Execution and HFT",
+    "id": 138552196,
     "notes": "Production-grade Rust-native trading engine with deterministic event-driven backtesting and live trading"
   },
   "virattt/ai-hedge-fund": {
     "category": "LLM / AI Agents for Finance",
+    "id": 896144595,
     "notes": "An AI Hedge Fund Team utilizing multiple LLM agents"
   },
   "TauricResearch/TradingAgents": {
     "category": "LLM / AI Agents for Finance",
+    "id": 909213664,
     "notes": "Multi-Agents LLM Financial Trading Framework"
   },
   "virattt/dexter": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1076426995,
     "notes": "Autonomous agent for deep financial research"
   },
   "AI4Finance-Foundation/FinGPT": {
     "category": "LLM / AI Agents for Finance",
+    "id": 600544354,
     "notes": "Open-Source Financial Large Language Models"
   },
   "AI4Finance-Foundation/FinRobot": {
     "category": "LLM / AI Agents for Finance",
+    "id": 763842651,
     "notes": "Open-Source AI Agent Platform for Financial Applications"
   },
   "AI4Finance-Foundation/FinRL": {
     "category": "Reinforcement Learning for Trading",
+    "id": 282653872,
     "notes": "Financial Reinforcement Learning framework"
   },
   "microsoft/qlib": {
     "category": "Machine Learning for Trading",
+    "id": 287463830,
     "notes": "AI-oriented quantitative investment platform"
   },
   "microsoft/RD-Agent": {
     "category": "LLM / AI Agents for Finance",
+    "id": 781261349,
     "notes": "Automating financial research & factor R&D agent framework"
   },
   "HKUDS/AI-Trader": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1081891045,
     "notes": "Autonomous agent-native trading framework"
   },
   "HKUDS/Vibe-Trading": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1198306812,
     "notes": "Personal AI trading agent"
   },
   "shiyu-coder/Kronos": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1011567289,
     "notes": "Foundation model for the language of financial markets"
   },
   "UFund-Me/Qbot": {
     "category": "LLM / AI Agents for Finance",
+    "id": 569509049,
     "notes": "AI-powered quantitative investment research & trading robot"
   },
   "google-research/timesfm": {
     "category": "Time Series Analysis & Econometrics",
+    "id": 793784055,
     "notes": "Pretrained time-series foundation model for forecasting"
   },
   "amazon-science/chronos-forecasting": {
     "category": "Time Series Analysis & Econometrics",
+    "id": 762224673,
     "notes": "Pretrained time series forecasting models based on language model architectures"
   },
   "bbfamily/abu": {
     "category": "Research Frameworks",
+    "id": 68619379,
     "notes": "Abu quantitative trading and investment framework"
   },
   "zvtvz/zvt": {
     "category": "Research Frameworks",
+    "id": 179451497,
     "notes": "Modular quantitative trading and research framework"
   },
   "akfamily/akquant": {
     "category": "Research Frameworks",
+    "id": 1146075858,
     "notes": "High-performance quantitative research and trading framework"
   },
   "mementum/backtrader": {
     "category": "Backtesting",
+    "id": 29050338,
     "notes": "Classic Python backtesting library"
   },
   "quantopian/zipline": {
     "category": "Backtesting",
+    "id": 6297520,
     "notes": "Pillar Pythonic algorithmic trading library"
   },
   "hummingbot/hummingbot": {
     "category": "Market Making & Liquidity Provision",
+    "id": 179163124,
     "notes": "Open-source market making and high-frequency trading client"
   },
   "kernc/backtesting.py": {
     "category": "Backtesting",
+    "id": 163788469,
     "notes": "Fast backtesting engine in Python"
   },
   "pmorissette/bt": {
     "category": "Backtesting",
+    "id": 21006723,
     "notes": "Flexible backtesting framework for Python"
   },
   "polakowo/vectorbt": {
     "category": "Backtesting",
+    "id": 110684325,
     "notes": "Vectorized backtesting and research engine for Python (description no longer names a category keyword)"
   },
   "roq-trading/roq-api": {
     "category": "Execution and HFT",
+    "id": 123889664,
     "notes": "Ultra low-latency C++ trading engine API"
   },
   "nkaz001/hftbacktest": {
     "category": "Execution and HFT",
+    "id": 528898425,
     "notes": "High-frequency trading and market making backtesting tool"
   },
   "StratCraftsAI/NexusFix": {
     "category": "Execution and HFT",
+    "id": 1139441042,
     "notes": "Sub-100ns compile-time hardened FIX engine"
   },
   "akfamily/akshare": {
     "category": "Data and Feeds",
+    "id": 212037775,
     "notes": "Comprehensive financial data interface library"
   },
   "waditu/tushare": {
     "category": "Data and Feeds",
+    "id": 28904322,
     "notes": "China financial market historical data API"
   },
   "ranaroussi/yfinance": {
     "category": "Data and Feeds",
+    "id": 91948540,
     "notes": "Market data downloader for Yahoo! Finance API"
   },
   "cuemacro/findatapy": {
     "category": "Data and Feeds",
+    "id": 64882291,
     "notes": "Market data downloading library across Bloomberg, Quandl, Yahoo"
   },
   "Open-Dev-Society/OpenStock": {
     "category": "Data and Feeds",
+    "id": 1065936302,
     "notes": "Real-time stock tracking and alternative market data platform"
   },
   "openbq-org/OpenBB": {
     "category": "Data and Feeds",
+    "id": 323048702,
     "notes": "Open Data Platform for analysts, quants, and AI agents"
   },
   "Fincept-Corporation/FinceptTerminal": {
     "category": "Data and Feeds",
+    "id": 849406496,
     "notes": "Modern financial data terminal"
   },
   "quantopian/alphalens": {
     "category": "Alpha Research",
+    "id": 60379729,
     "notes": "Performance analysis of predictive alpha stock factors"
   },
   "quantopian/pyfolio": {
     "category": "Performance Analytics & Attribution",
+    "id": 36670205,
     "notes": "Portfolio and risk analytics in Python"
   },
   "ranaroussi/quantstats": {
     "category": "Performance Analytics & Attribution",
+    "id": 184420323,
     "notes": "Portfolio analytics and tearsheets for quants"
   },
   "quantopian/empyrical": {
     "category": "Performance Analytics & Attribution",
+    "id": 54192943,
     "notes": "Common financial risk and performance metrics"
   },
   "PyPortfolio/PyPortfolioOpt": {
     "category": "Portfolio Optimization",
+    "id": 135300551,
     "notes": "Financial portfolio optimization in Python"
   },
   "ccxt/ccxt": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 91253698,
     "notes": "Cryptocurrency trading API connecting 100+ exchanges"
   },
   "freqtrade/freqtrade": {
     "category": "Crypto Quant",
+    "id": 91629816,
     "notes": "Open-source crypto algorithmic trading bot"
   },
   "jesse-ai/jesse": {
     "category": "Crypto Quant",
+    "id": 156847937,
     "notes": "Python crypto trading framework for research, backtesting and live trading (description no longer names a category keyword)"
   },
   "brndnmtthws/thetagang": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 318309101,
     "notes": "Interactive Brokers automated options trading bot"
   },
   "koala73/worldmonitor": {
     "category": "Financial Visualization & Dashboards",
+    "id": 1130564872,
     "notes": "Real-time global intelligence and market visualization dashboard"
   },
   "stefan-jansen/machine-learning-for-trading": {
     "category": "Academic Resources",
+    "id": 132754148,
     "notes": "Code and curriculum for Machine Learning for Trading"
   },
   "bukosabino/ta": {
     "category": "Utilities",
+    "id": 116043206,
     "notes": "Technical analysis library on Pandas and NumPy"
   },
   "wilsonfreitas/awesome-quant": {
     "category": "Source Lists",
+    "id": 43425480,
     "notes": "Curated quantitative finance resource directory"
   },
   "thuquant/awesome-quant": {
     "category": "Source Lists",
+    "id": 58469357,
     "notes": "Practical industry and Chinese institutional quant directory"
   },
   "leoncuhk/awesome-quant-ai": {
     "category": "Source Lists",
+    "id": 823919159,
     "notes": "Modern AI in quantitative finance directory"
   },
   "paperswithbacktest/awesome-systematic-trading": {
     "category": "Source Lists",
+    "id": 455982203,
     "notes": "Systematic trading and backtesting directory"
   },
   "je-suis-tm/quant-trading": {
     "category": "Source Lists",
+    "id": 127918080,
     "notes": "Quantitative trading strategies repository"
   },
   "0voice/Awesome-QuantDev-Learn": {
     "category": "Source Lists",
+    "id": 1011036153,
     "notes": "Quantitative developer learning roadmap"
   },
   "Tom-roujiang/Awesome-LLM-Quantitative-Trading-Papers": {
     "category": "Source Lists",
+    "id": 1109897789,
     "notes": "LLM-based quantitative trading papers list"
   },
   "staskh/awesome-math-and-trading": {
     "category": "Source Lists",
+    "id": 1115896053,
     "notes": "Mathematics, probability, and trading resources"
   },
   "mrtnrocks/awesome-developer-finance": {
     "category": "Source Lists",
+    "id": 1084892256,
     "notes": "Developer finance, APIs, and AI agents in finance"
   },
   "The-Swarm-Corporation/awesome-financial-agents": {
     "category": "Source Lists",
+    "id": 873677476,
     "notes": "Financial AI agents directory"
   },
   "justthetips/PerformanceAnalytics": {
     "category": "Performance Analytics & Attribution",
+    "id": 97126938,
     "notes": "Performance analytics for investment portfolios"
   },
   "ZhuLinsen/alphasift": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1208414797,
     "notes": "Multi-market quantitative stock screening CLI, Purged Walk-Forward evaluator, portable Agent Skill, and read-only STDIO MCP server"
   },
   "sieblyio/binance": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 100385838,
     "notes": "Typed JavaScript/TypeScript SDK for Binance REST, WebSocket and WebSocket API (spot, margin, futures)"
   },
   "sieblyio/bybit-api": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 281359631,
     "notes": "Typed JavaScript/TypeScript SDK for Bybit REST APIs and WebSockets"
   },
   "sieblyio/okx-api": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 512149325,
     "notes": "Typed JavaScript/TypeScript SDK for OKX REST APIs and WebSockets"
   },
   "sieblyio/bitget-api": {
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 548594214,
     "notes": "Typed JavaScript/TypeScript SDK for Bitget REST APIs and WebSockets"
   },
   "timescale/timescaledb": {
     "category": "Time-Series Databases & Data Infrastructure",
+    "id": 84240850,
     "notes": "PostgreSQL extension for real-time analytics on time-series and event data"
   },
   "goldmansachs/gs-quant": {
     "category": "Utilities",
+    "id": 161840815,
     "notes": "Goldman Sachs Python toolkit for derivatives pricing, risk and time-series analytics; its APIs need GS client credentials"
   },
   "yutiansut/QUANTAXIS": {
     "category": "Research Frameworks",
+    "id": 54972769,
     "notes": "Self-hosted quant platform for stocks, futures and options: data, backtests, simulation, trading, multiple accounts"
   },
   "waditu/czsc": {
     "category": "Utilities",
+    "id": 191319306,
     "notes": "Chan theory (Chanlun) technical analysis: fractals, strokes, pivots and multi-timeframe signals; Rust core, Python API"
   },
   "wondertrader/wondertrader": {
     "category": "Research Frameworks",
+    "id": 251212498,
     "notes": "C++ quant trading framework with a Python layer: data, backtests, live trading; CTA, cross-sectional and HFT engines"
   },
   "JerBouma/FinanceToolkit": {
     "category": "Utilities",
+    "id": 180137089,
     "notes": "Transparent calculation of 130+ financial ratios, models, performance and risk metrics from financial statements"
   },
   "hugo2046/QuantsPlaybook": {
     "category": "Alpha Research",
+    "id": 277436810,
     "notes": "Python reproductions of Chinese brokers' quant research reports: 100+ timing, factor and value strategies on A-shares"
   },
   "LLMQuant/quant-wiki": {
     "category": "Interview / Learning",
+    "id": 909701196,
     "notes": "Open Chinese-language quant finance wiki (quant-wiki.com): concepts, models, factor and event-driven strategies"
   },
   "pst-group/pysystemtrade": {
     "category": "Backtesting",
+    "id": 46975254,
     "notes": "Rob Carver's backtesting and automated futures trading engine (Interactive Brokers), from his book Systematic Trading"
   },
   "Micro-sheep/efinance": {
     "category": "Data and Feeds",
+    "id": 342126120,
     "notes": "Free Python library for Chinese stock, fund, bond and futures data"
   },
   "tradytics/eiten": {
     "category": "Portfolio Optimization",
+    "id": 293687812,
     "notes": "Eigen, minimum variance, maximum Sharpe ratio and genetic algorithm portfolios, with a testing framework"
   },
   "dgunning/edgartools": {
     "category": "Data and Feeds",
+    "id": 581872397,
     "notes": "Python library for SEC EDGAR filings: financial statements, XBRL, insider trades and 13F holdings, no API key"
   },
   "klinecharts/KLineChart": {
     "category": "Financial Visualization & Dashboards",
+    "id": 187455140,
     "notes": "Lightweight HTML5 canvas candlestick chart library with built-in indicators and drawing tools"
   },
   "chrisconlan/algorithmic-trading-with-python": {
     "category": "Academic Resources",
+    "id": 252342235,
     "notes": "Code for the book Algorithmic Trading with Python (2020): metrics, indicators, signals, portfolio simulation"
   },
   "NoFxAiOS/nofx": {
     "category": "LLM / AI Agents for Finance",
+    "id": 1084802670,
     "notes": "AI trading terminal assistant for stocks, commodities, forex and crypto; its description names only markets, so no section scores it (#51)"
   },
   "StockSharp/StockSharp": {
     "category": "Research Frameworks",
+    "id": 27703983,
     "notes": "Algorithmic trading platform to develop trading robots, like vnpy; its description names only markets, so no section scores it (#51)"
   },
   "JerBouma/FinanceDatabase": {
     "category": "Data and Feeds",
+    "id": 333850832,
     "notes": "Database of 300,000+ symbols: equities, ETFs, funds, indices, currencies, cryptocurrencies and money markets; its description names only asset types, so no section scores it (#51)"
   },
   "firmai/financial-machine-learning": {
     "category": "Source Lists",
+    "id": 177023075,
     "notes": "Curated list of practical financial machine learning tools and applications; curated so Source Lists' limit never cuts it (#51)"
   },
   "botcrypto-io/awesome-crypto-trading-bots": {
     "category": "Source Lists",
+    "id": 337697907,
     "notes": "Awesome list of crypto trading bots; curated so Source Lists' limit never cuts it (#51)"
   },
   "OffcierCia/ultimate-defi-research-base": {
     "category": "Source Lists",
+    "id": 376155268,
     "notes": "Collection of DeFi and blockchain research and tools; curated so Source Lists' limit never cuts it (#51)"
   },
   "cbailes/awesome-deep-trading": {
     "category": "Source Lists",
+    "id": 159104156,
     "notes": "Awesome list of resources for machine learning-based algorithmic trading; curated so Source Lists' limit never cuts it (#51)"
   },
   "akfamily/akhub": {
     "category": "Source Lists",
+    "id": 244443668,
     "notes": "Curated hub of financial data tools, data sources, quant research frameworks and learning resources; curated so Source Lists' limit never cuts it (#51)"
   },
   "LabinatorSolutions/awesome-institutional-trading": {
     "category": "Source Lists",
+    "id": 1226519809,
     "notes": "Collection of institutional trading resources: order flow, market microstructure, options GEX and algorithmic frameworks; curated so Source Lists' limit never cuts it (#51)"
   },
   "husainm97/quant-lab-alpha": {
     "category": "Factor Investing & Smart Beta",
+    "id": 1030639420,
     "notes": "Investment analytics platform: Fama-French five-factor risk decomposition, drawdown and CVaR dashboards, and Markowitz optimization; curated because its factor topics tip a tie in its text to Alpha Research (#51)"
   },
   "mirror29/inalpha": {
     "category": "Research Frameworks",
+    "id": 1245545312,
     "notes": "Quant agent framework whose agents pick factors, write strategies and evolve them in a sandbox; curated because its factor-investing topic tips a tie in its text to Alpha Research (#51)"
   },
   "je-suis-tm/web-scraping": {
     "category": "Alternative Data & Web Scraping",
+    "id": 128013461,
     "notes": "Web scraping tutorials with financial and alternative data crawlers: WallStreetBets, CME, CFTC, Reuters, Bloomberg and more; curated because its financial-data topic tips a tie in its text to Data and Feeds, whose limit cuts it (#51)"
   },
   "cuemacro/tcapy": {
     "category": "Transaction Cost Analysis (TCA) & Market Impact",
+    "id": 142280236,
     "notes": "Open-source transaction cost analysis library for FX spot, by Cuemacro; curated so the section keeps its one established library whatever its searches return (#67)"
   },
   "man-group/ArcticDB": {
     "category": "Time-Series Databases & Data Infrastructure",
+    "id": 564689243,
     "notes": "Man Group's serverless DataFrame database for time series, and the successor to man-group/arctic; curated because no section rule files it, so it would go to Candidates to Review. Before #70, the domain check dropped it too, since its description names no finance term (#67)"
   },
   "gauss314/defi": {
     "category": "DeFi & MEV",
+    "id": 356973232,
     "notes": "DeFi tools for impermanent loss, staking and farming strategies, and liquidity pools; curated because its description names DeFi outside a list and impermanent loss only inside one, so the rules file it under Crypto Quant, where the limit cuts it, though the DeFi search for impermanent loss finds it (#69)"
   },
   "daniel3303/Equibles": {
     "category": "Data and Feeds",
+    "id": 1191114524,
     "notes": "Self-hosted financial data MCP server: SEC filings and XBRL financials, 13F holdings, insider and congressional trades, short interest, FRED and daily prices"
   }
 }

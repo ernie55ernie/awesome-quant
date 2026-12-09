@@ -26,7 +26,7 @@ import sys
 import time
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
@@ -600,34 +600,35 @@ def fetch_repo_by_id(repo_id: int, headers: dict[str, str]) -> dict[str, Any] | 
 
 
 def follow_saved_ids(
-    records: list[dict[str, Any]], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str]
+    saved_ids: Mapping[str, int], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str]
 ) -> None:
     """Answer a reused name with the saved repo that had it, looked up by id, not the repo now under it (#44).
 
+    `saved_ids` maps lower-case names to the repo id saved for them, by a saved record or a curated entry.
     GitHub redirects a renamed or transferred repo's old name to it until a repo is created under that
     name; from then on, a lookup by name finds the new repo, which has another id. So when the id found
-    under a saved record's name isn't the saved id, the saved repo is looked up by id, and that answer
-    replaces the one in `fresh` for the name: the saved repo under its current name, or None (not found)
-    if GitHub has no repo with that id any more, as for a repo deleted and then created again under its
-    name. If the lookup by id fails, the name's answer is removed, so the record keeps its saved data, as
-    for any failed lookup. Records saved without an id can't be checked; the refresh gives them one.
+    under a name isn't the saved id, the saved repo is looked up by id, and that answer replaces the one
+    in `fresh` for the name: the saved repo under its current name, or None (not found) if GitHub has no
+    repo with that id any more, as for a repo deleted and then created again under its name. If the lookup
+    by id fails, the name's answer is removed, so a record keeps its saved data, as for any failed lookup.
+    Records saved without an id can't be checked; the refresh gives them one.
     """
-    for repo in records:
-        name = (repo.get("full_name") or "").strip().lower()
+    for name, saved_id in saved_ids.items():
         found = fresh.get(name)
-        if github_id_key(repo) is None or not found or found.get("id") == repo["id"]:
+        if not found or found.get("id") == saved_id:
             continue
-        print(f"  reused name: {name} is now repo id {found.get('id')}, not the saved id {repo['id']}; "
+        print(f"  reused name: {name} is now repo id {found.get('id')}, not the saved id {saved_id}; "
               "looking the saved repo up by id", file=sys.stderr)
         try:
-            fresh[name] = fetch_repo_by_id(repo["id"], headers)
+            fresh[name] = fetch_repo_by_id(saved_id, headers)
         except Exception as exc:
-            print(f"  lookup by id failed for {name} (id {repo['id']}): {exc}", file=sys.stderr)
+            print(f"  lookup by id failed for {name} (id {saved_id}): {exc}", file=sys.stderr)
             del fresh[name]
 
 
 def refresh_github_records(
-    records: list[dict[str, Any]], headers: dict[str, str], extra_names: Iterable[str] = ()
+    records: list[dict[str, Any]], headers: dict[str, str], extra_names: Iterable[str] = (),
+    curated_ids: Mapping[str, int] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Re-fetch saved GitHub records so stars, forks, renames and deletions stay current.
 
@@ -639,7 +640,9 @@ def refresh_github_records(
     deletions explain (GitHub also answers NOT_FOUND for repos the token can't see, and dropping
     those would empty the list). `extra_names` (the curated keys) are looked up too, so a repo
     curated under an old name is matched on every run, not only on the run that first sees the
-    rename. Returns the records to keep and a {old_name: new_name} map (lower-case) of every
+    rename. `curated_ids` maps some of them to the id curated for them, which is checked as a saved
+    id is, on every run. It wins over a record's id for the same name: it says which repo the curated
+    name means. Returns the records to keep and a {old_name: new_name} map (lower-case) of every
     looked-up repository that was renamed or transferred.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
@@ -653,7 +656,8 @@ def refresh_github_records(
 
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
-    follow_saved_ids(records, fresh, headers)
+    saved_ids = {(r.get("full_name") or "").strip().lower(): r["id"] for r in records if github_id_key(r)}
+    follow_saved_ids({**saved_ids, **(curated_ids or {})}, fresh, headers)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
     # GitHub answers NOT_FOUND for repos the token can't see, too, and only a few listed repos are deleted
     # on any one day, so NOT_FOUND for more than a tenth of the answered lookups means a token or API problem.
@@ -1122,23 +1126,28 @@ def read_json_file(path: Path) -> Any:
         stop_on_unusable_file(path, str(exc))
 
 
-def load_curated_mappings() -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
+def load_curated_mappings() -> tuple[dict[str, str], dict[str, dict[str, Any]], dict[str, int]]:
     """Loads curated mappings from data/curated_mappings.json.
 
     A missing file means no mappings. A file that can't be read, or isn't a mapping, stops the run:
     without the mappings, curated repos would be misfiled, or dropped by the thresholds they skip.
+    An entry's optional "id" is GitHub's id for the repo (`gh api repos/OWNER/NAME --jq .id`), which
+    a rename doesn't change. It ties the curated name to that repo, so another repo that takes the
+    name isn't listed in its place (#44). An id that isn't a positive whole number is ignored, with a warning.
 
     Returns:
         category_map: {repo_full_name.lower(): target_category}
         seed_metadata: {repo_full_name.lower(): repo_dict_with_metadata}
+        repo_ids: {repo_full_name.lower(): github_repo_id}
     """
     if not CURATED_MAPPINGS_PATH.exists():
-        return {}, {}
+        return {}, {}, {}
     data = read_json_file(CURATED_MAPPINGS_PATH)
     if not isinstance(data, dict):
         stop_on_unusable_file(CURATED_MAPPINGS_PATH, "expected a mapping of repo names to categories")
     category_map = {}
     seed_metadata = {}
+    repo_ids = {}
     for key, val in data.items():
         norm_key = key.strip().lower()
         if isinstance(val, str):
@@ -1149,7 +1158,13 @@ def load_curated_mappings() -> tuple[dict[str, str], dict[str, dict[str, Any]]]:
                 category_map[norm_key] = category
             if val.get("html_url") or val.get("stars") is not None:
                 seed_metadata[norm_key] = val
-    return category_map, seed_metadata
+            repo_id = val.get("id")
+            if isinstance(repo_id, int) and not isinstance(repo_id, bool) and repo_id > 0:
+                repo_ids[norm_key] = repo_id
+            elif repo_id is not None:
+                print(f"::warning::{CURATED_MAPPINGS_PATH}: {key} has the id {repo_id!r}, which isn't a GitHub "
+                      "repo id; it's ignored", file=sys.stderr)
+    return category_map, seed_metadata, repo_ids
 
 
 BLACKLISTED_REPOS = {
@@ -1361,7 +1376,18 @@ def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = No
     return False
 
 
-def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
+def has_taken_curated_name(repo: dict[str, Any], curated_ids: Mapping[str, int] | None) -> bool:
+    """True for a GitHub repo under a curated name whose id isn't the one curated for it: another repo took the name.
+
+    GitHub lets a new repo take a renamed repo's old name, so the name alone doesn't say it's the curated repo (#44).
+    """
+    curated_id = (curated_ids or {}).get((repo.get("full_name") or "").strip().lower())
+    return curated_id is not None and github_id_key(repo) is not None and repo["id"] != curated_id
+
+
+def is_bad_repo(
+    repo: dict[str, Any], curated: dict[str, str] | None = None, curated_ids: Mapping[str, int] | None = None
+) -> bool:
     full_name = (repo.get("full_name") or "").strip().lower()
 
     # Tier 1: Explicit blacklist, mostly of general-purpose programming / ML libraries
@@ -1372,9 +1398,10 @@ def is_bad_repo(repo: dict[str, Any], curated: dict[str, str] | None = None) -> 
     if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
         return False
 
-    # Curated ground truth overrides the negative keywords and the star / push thresholds
+    # Curated ground truth overrides the negative keywords and the star / push thresholds. A repo that took a
+    # curated name from the repo curated under it is left out, so no pass lists it in that repo's place (#44).
     if curated and full_name in curated:
-        return False
+        return has_taken_curated_name(repo, curated_ids)
 
     # Hugging Face models and datasets need likes or downloads instead of GitHub's thresholds (#33)
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
@@ -1787,7 +1814,7 @@ def finalize_categories(
 
 def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, Any]]]:
     headers = github_headers()
-    curated_map, curated_seeds = load_curated_mappings()
+    curated_map, curated_seeds, curated_ids = load_curated_mappings()
     pinned_papers = load_pinned_papers()
     # Seed lists always belong in Source Lists, even when seed discovery can't run,
     # so they are never classified into a second category by keyword.
@@ -1817,8 +1844,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     saved_records: list[dict[str, Any]] = []
     for path in (DATA_PATH, CANDIDATES_JSON_PATH):
         saved_records.extend(load_saved_records(path))
-    # Curated keys are looked up too, so a repo curated under an old name keeps its category every run.
-    saved_records, renamed = refresh_github_records(saved_records, headers, curated_map.keys())
+    # Curated keys are looked up too, so a repo curated under an old name keeps its category every run, and so
+    # does one curated with its id whose name another repo took (#44).
+    saved_records, renamed = refresh_github_records(saved_records, headers, curated_map.keys(), curated_ids)
     for old_name, new_name in renamed.items():
         if old_name in curated_map and new_name not in curated_map:
             curated_map[new_name] = curated_map[old_name]
@@ -1829,7 +1857,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         refresh_huggingface_records(saved_records)
 
     for repo in saved_records:
-        if is_bad_repo(repo, curated_map) or is_expired_scholar_result(repo):
+        if is_bad_repo(repo, curated_map, curated_ids) or is_expired_scholar_result(repo):
             continue
         url = repo.get("html_url")
         if not url:
@@ -1868,7 +1896,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 for repo in repos:
                     full_name = repo.get("full_name")
                     html_url = repo.get("html_url")
-                    if not full_name or not html_url or is_bad_repo(repo, curated_map):
+                    if not full_name or not html_url or is_bad_repo(repo, curated_map, curated_ids):
                         continue
                     norm_name = full_name.strip().lower()
                     if norm_name in seen or html_url in seen:
@@ -1895,6 +1923,12 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 print(f"Reading seed source: {owner}/{repo}", file=sys.stderr)
                 seed_meta = fetch_repo_metadata(owner, repo, headers)
                 if not seed_meta:
+                    continue
+                if has_taken_curated_name(seed_meta, curated_ids):
+                    # The curated list was renamed and another repo took this name (#44): it isn't the list to read.
+                    print(f"::warning::Seed list {owner}/{repo} now belongs to another repo, which isn't listed or "
+                          "read in its place. Update or remove it in data/seed_sources.txt and "
+                          "data/curated_mappings.json.", file=sys.stderr)
                     continue
                 
                 # Record the seed source itself, keyed by its canonical URL so it replaces the saved copy
@@ -1947,7 +1981,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
 
                 if link_type == "github":
                     meta = linked_repos.get(link_id.lower())
-                    if not meta or is_bad_repo(meta, curated_map):
+                    if not meta or is_bad_repo(meta, curated_map, curated_ids):
                         continue
                     meta["type"] = "github"
                     meta["seed_discovered"] = True
@@ -2050,7 +2084,12 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if new_name and new_name != norm_name:
                 # Curated under an old name: keep the curated treatment for the new one.
                 curated_map.setdefault(new_name, target_cat)
-            if is_bad_repo(meta, curated_map):
+            if is_bad_repo(meta, curated_map, curated_ids):
+                if has_taken_curated_name(meta, curated_ids):
+                    # Had the refresh found the curated repo by its id, this name would be in `seen`: the repo is
+                    # gone, or that lookup failed or didn't run (#44).
+                    print(f"::warning::Curated name {norm_name} now belongs to another repo, which isn't listed "
+                          "in its place. Update or remove its entry in data/curated_mappings.json.", file=sys.stderr)
                 continue
             meta["type"] = "github"
             meta["seed_discovered"] = True
