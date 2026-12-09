@@ -600,30 +600,45 @@ def fetch_repo_by_id(repo_id: int, headers: dict[str, str]) -> dict[str, Any] | 
 
 
 def follow_saved_ids(
-    saved_ids: Mapping[str, int], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str]
+    saved_ids: Mapping[str, int], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str],
+    curated_ids: Mapping[str, int] | None = None,
 ) -> None:
-    """Answer a reused name with the saved repo that had it, looked up by id, not the repo now under it (#44).
+    """Answer a reused name with the repo saved or curated under it, looked up by id, not the repo now under it (#44).
 
-    `saved_ids` maps lower-case names to the repo id saved for them, by a saved record or a curated entry.
-    GitHub redirects a renamed or transferred repo's old name to it until a repo is created under that
-    name; from then on, a lookup by name finds the new repo, which has another id. So when the id found
-    under a name isn't the saved id, the saved repo is looked up by id, and that answer replaces the one
-    in `fresh` for the name: the saved repo under its current name, or None (not found) if GitHub has no
-    repo with that id any more, as for a repo deleted and then created again under its name. If the lookup
-    by id fails, the name's answer is removed, so a record keeps its saved data, as for any failed lookup.
+    `saved_ids` maps lower-case names to the repo id saved for them, and `curated_ids` to the one curated for
+    them. A curated id wins over a saved one for the same name: it says which repo the curated name means. GitHub
+    redirects a renamed or transferred repo's old name to it until a repo is created under that name; from
+    then on, a lookup by name finds the new repo, which has another id. So when the id found under a name
+    isn't the id given for it, the repo with that id is looked up, and that answer replaces the one in
+    `fresh` for the name: the repo under its current name, or None (not found) if GitHub has no repo with
+    that id any more, as for a repo deleted and then created again under its name. If the lookup by id
+    fails, the name's answer is removed, so a record keeps its saved data, as for any failed lookup.
     Records saved without an id can't be checked; the refresh gives them one.
+
+    A curated name answered this way by a repo gets a warning, on every run until its entry is updated: the
+    curated repo may have been renamed after another repo took its name, or the curated id may be mistyped,
+    and only a person can tell which. A saved name needs none, since its record moves to the new name.
     """
-    for name, saved_id in saved_ids.items():
+    curated_ids = curated_ids or {}
+    for name, repo_id in {**saved_ids, **curated_ids}.items():
         found = fresh.get(name)
-        if not found or found.get("id") == saved_id:
+        if not found or found.get("id") == repo_id:
             continue
-        print(f"  reused name: {name} is now repo id {found.get('id')}, not the saved id {saved_id}; "
-              "looking the saved repo up by id", file=sys.stderr)
+        kind = "curated" if name in curated_ids else "saved"
+        print(f"  reused name: {name} is now repo id {found.get('id')}, not the {kind} id {repo_id}; "
+              f"looking the {kind} repo up by id", file=sys.stderr)
         try:
-            fresh[name] = fetch_repo_by_id(saved_id, headers)
+            fresh[name] = fetch_repo_by_id(repo_id, headers)
         except Exception as exc:
-            print(f"  lookup by id failed for {name} (id {saved_id}): {exc}", file=sys.stderr)
+            print(f"  lookup by id failed for {name} (id {repo_id}): {exc}", file=sys.stderr)
             del fresh[name]
+            continue
+        followed = fresh[name]
+        if kind == "curated" and followed:
+            print(f"::warning::Curated name {name} now belongs to repo id {found.get('id')}, not its curated id "
+                  f"{repo_id}, so the entry follows repo {repo_id}, now named {followed.get('full_name')}. If that's "
+                  "the curated repo, update the entry's name in data/curated_mappings.json; if not, correct its id "
+                  "there.", file=sys.stderr)
 
 
 def refresh_github_records(
@@ -642,8 +657,9 @@ def refresh_github_records(
     curated under an old name is matched on every run, not only on the run that first sees the
     rename. `curated_ids` maps some of them to the id curated for them, which is checked as a saved
     id is, on every run. It wins over a record's id for the same name: it says which repo the curated
-    name means. Returns the records to keep and a {old_name: new_name} map (lower-case) of every
-    looked-up repository that was renamed or transferred.
+    name means. When the run follows one to a repo under another name, it warns. Returns the records
+    to keep and a {old_name: new_name} map (lower-case) of every looked-up repository that was renamed
+    or transferred.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
     all_names = record_names | {name.strip().lower() for name in extra_names}
@@ -657,7 +673,7 @@ def refresh_github_records(
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
     saved_ids = {(r.get("full_name") or "").strip().lower(): r["id"] for r in records if github_id_key(r)}
-    follow_saved_ids({**saved_ids, **(curated_ids or {})}, fresh, headers)
+    follow_saved_ids(saved_ids, fresh, headers, curated_ids)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
     # GitHub answers NOT_FOUND for repos the token can't see, too, and only a few listed repos are deleted
     # on any one day, so NOT_FOUND for more than a tenth of the answered lookups means a token or API problem.
