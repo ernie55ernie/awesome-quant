@@ -46,7 +46,9 @@ jobs:
 
       # Besides the code, the tests check the README and data files this run generated, before they are committed.
       - name: Run tests
-        run: python -m unittest scripts.test_update_readme scripts.test_github_metadata scripts.test_classify
+        run: >-
+          python -m unittest scripts.test_update_readme scripts.test_github_metadata scripts.test_classify
+          scripts.test_papers
 
       - name: Commit changes
         run: |

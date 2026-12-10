@@ -53,6 +53,7 @@ from scripts.github_metadata import (
     GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
     request_json,
 )
+from scripts.papers import arxiv_description, paper_entry_text, scholar_description
 from scripts.text_utils import clean_text
 
 README_PATH = REPO_ROOT / "README.md"
@@ -420,7 +421,7 @@ def arxiv_entry_to_record(entry: ET.Element, arxiv_id: str) -> dict[str, Any]:
         "source": "arxiv",
         "full_name": title,
         "html_url": arxiv_url(arxiv_id),
-        "description": f"Authors: {', '.join(authors)}. {desc}",
+        "description": arxiv_description(authors, desc),
         "pushed_at": published + "T00:00:00Z" if published != "N/A" else None,
         "authors": authors
     }
@@ -529,7 +530,7 @@ def add_scholar_results(
             "search_keyword": keyword,
             "full_name": result.get("title", "Unknown Title"),
             "html_url": link,
-            "description": " ".join(f"{pub_info}. {result.get('snippet', '')}".split()),
+            "description": scholar_description(pub_info, result.get("snippet", "")),
             "pushed_at": None,
             "found_at": found_at,
             "seed_discovered": True,
@@ -1410,10 +1411,8 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
         )
 
     if repo.get("type") == "paper":
-        pushed_at = repo.get("pushed_at")
-        pushed_date = pushed_at[:10] if pushed_at else "N/A"
-        date_str = f" · published {pushed_date}" if pushed_date != "N/A" else ""
-        return f"- [{name}]({url}) — {desc}{date_str}"
+        # The first author, year and first sentence. The saved data keeps every author and more of the text (#35).
+        return f"- [{name}]({url}) — {paper_entry_text(repo) or 'No description provided.'}"
 
     language = repo.get("language") or "N/A"
     forks = repo.get("forks_count") or repo.get("forks") or 0

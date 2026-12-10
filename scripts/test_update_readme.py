@@ -85,6 +85,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 35. The run uses the repo's README.md, data files and api_keys.json whatever folder it starts in. A key in the
     environment wins over one in api_keys.json, which is read the first time a key isn't in the environment, so
     importing update_readme.py reads no keys (#37).
+36. A paper's entry gives its first author, year and first sentence, cut to 150 characters. The saved description
+    keeps every author and the start of the abstract, or Google Scholar's publication details and snippet (#35).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -93,6 +95,9 @@ The classification is tested on its own in test_classify.py: the keyword rules (
 (item 26) with the names and phrases read as what they mean (item 29) and the repos the TCA searches find
 (item 28), and the domain check's reading of "_" and of topics (items 30 and 31). The tests here check the rules
 with the run's curated mappings, searches and filters.
+
+Papers' entries are tested on their own in test_papers.py: the authors, year and first sentence read from the saved
+descriptions (item 36). The tests here check the entries of papers made from arXiv's and Scholar's answers.
 """
 
 import base64
@@ -1512,6 +1517,19 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             self.assertEqual([paper["html_url"] for paper in final["Research Papers & Articles"]],
                              ["https://scholar.example/29-days"])
 
+    def test_a_scholar_results_entry_gives_its_first_author_year_and_first_sentence(self):
+        """The year comes from the publication details, and the saved description keeps them all (#35)."""
+        details = "D Heath, R Jarrow, A Morton - Econometrica: Journal of the Econometric …, 1992 - JSTOR"
+        snippet = "This paper presents a unifying theory for valuing contingent claims. … under a stochastic"
+        result = {"title": "Bond pricing and the term structure of interest rates", "snippet": snippet,
+                  "link": "https://www.jstor.org/stable/2951677", "publication_info": {"summary": details}}
+        papers = self.run_scholar_search({}, {"alpha": [result]})["Research Papers & Articles"]
+        self.assertEqual([ur.repo_to_markdown(paper) for paper in papers], [
+            "- [Bond pricing and the term structure of interest rates](https://www.jstor.org/stable/2951677) — "
+            "D Heath et al., 1992. This paper presents a unifying theory for valuing contingent claims.",
+        ])
+        self.assertEqual(papers[0]["description"], f"{details}. {snippet}")
+
     def run_huggingface(self, saved, huggingface, keywords=(), skip_search=False):
         """Run collect_repositories() with `saved` as the saved AI Models & Datasets list, against `huggingface`,
         a FakeHuggingFace. GitHub's search, seed lists and Google Scholar find nothing, and Hugging Face is
@@ -1649,12 +1667,12 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(huggingface.requests, ["models/quant/found", "models/quant/lost"])
 
 
-def arxiv_feed(*entries):
-    """An answer from arXiv's API: an Atom feed with an entry for each (id URL, title) pair."""
+def arxiv_feed(*entries, authors=("A. Author", "B. Author"), summary="An abstract."):
+    """An answer from arXiv's API: an Atom feed with an entry for each (id URL, title) pair, each by `authors`."""
+    names = "".join(f"<author><name>{name}</name></author>" for name in authors)
     items = "".join(
         f"<entry><id>{id_url}</id><title>{title}</title><published>2017-06-30T08:31:28Z</published>"
-        "<summary>An abstract.</summary><author><name>A. Author</name></author><author><name>B. Author</name></author>"
-        "</entry>"
+        f"<summary>{summary}</summary>{names}</entry>"
         for id_url, title in entries
     )
     return f'<feed xmlns="http://www.w3.org/2005/Atom">{items}</feed>'
@@ -1729,6 +1747,24 @@ class TestSeedLinkLookups(unittest.TestCase):
         self.assertEqual(len(self.urls), 2)
         self.assertEqual(list(papers), ["2401.00050"])
         self.assertIn("Failed arXiv lookup of 50 papers: connection reset", log)
+
+    def test_an_arxiv_papers_entry_gives_its_first_author_year_and_first_sentence(self):
+        """The README entry is short, and the saved description keeps every author and the abstract (#35)."""
+        papers, _ = self.fetch_arxiv(
+            ["2604.00001"],
+            arxiv_feed(("http://arxiv.org/abs/2604.00001v1", "Reliability of Trading Agents"),
+                       authors=("T. J. Barton", "Chris Constantakis", "Patti Hauseman"),
+                       summary="We study reliability in autonomous agents. They trade real capital."),
+        )
+        paper = papers["2604.00001"]
+        self.assertEqual(ur.repo_to_markdown(paper),
+                         "- [Reliability of Trading Agents](https://arxiv.org/abs/2604.00001) — "
+                         "T. J. Barton et al., 2017. We study reliability in autonomous agents.")
+        self.assertEqual(paper["description"], "Authors: T. J. Barton, Chris Constantakis, Patti Hauseman. "
+                                               "We study reliability in autonomous agents. They trade real capital.")
+        # An entry without a description says so, as other entries do.
+        self.assertEqual(ur.repo_to_markdown({"type": "paper", "full_name": "A Paper", "html_url": paper["html_url"]}),
+                         "- [A Paper](https://arxiv.org/abs/2604.00001) — No description provided.")
 
 
 class TestReadingSeedLists(unittest.TestCase):
