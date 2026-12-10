@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19383,
-    "stargazers_count": 19383,
-    "forks": 1709,
-    "forks_count": 1709,
-    "pushed_at": "2026-12-09T13:29:39Z",
+    "stars": 19422,
+    "stargazers_count": 19422,
+    "forks": 1715,
+    "forks_count": 1715,
+    "pushed_at": "2026-12-10T15:33:51Z",
     "license": "AGPL-3.0"
   },
   {
@@ -29,10 +29,10 @@
       "quantitative-finance"
     ],
     "language": "Cython",
-    "stars": 12487,
-    "stargazers_count": 12487,
-    "forks": 2017,
-    "forks_count": 2017,
+    "stars": 12501,
+    "stargazers_count": 12501,
+    "forks": 2019,
+    "forks_count": 2019,
     "pushed_at": "2026-12-05T00:08:20Z",
     "license": "BSD-2-Clause"
   },
@@ -44,8 +44,8 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10291,
-    "stargazers_count": 10291,
+    "stars": 10292,
+    "stargazers_count": 10292,
     "forks": 3071,
     "forks_count": 3071,
     "pushed_at": "2026-10-16T13:58:19Z",
@@ -59,11 +59,11 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 10364,
-    "stargazers_count": 10364,
-    "forks": 1541,
-    "forks_count": 1541,
-    "pushed_at": "2026-12-09T10:08:07Z",
+    "stars": 10507,
+    "stargazers_count": 10507,
+    "forks": 1553,
+    "forks_count": 1553,
+    "pushed_at": "2026-12-10T15:02:16Z",
     "license": "MIT"
   },
   {
@@ -85,10 +85,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9212,
-    "stargazers_count": 9212,
-    "forks": 1790,
-    "forks_count": 1790,
+    "stars": 9226,
+    "stargazers_count": 9226,
+    "forks": 1792,
+    "forks_count": 1792,
     "pushed_at": "2026-12-08T06:36:47Z",
     "license": null
   },
@@ -107,8 +107,8 @@
       "quant"
     ],
     "language": "C",
-    "stars": 8497,
-    "stargazers_count": 8497,
+    "stars": 8502,
+    "stargazers_count": 8502,
     "forks": 1919,
     "forks_count": 1919,
     "pushed_at": "2026-02-28T05:15:31Z",
@@ -141,11 +141,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9855,
-    "stargazers_count": 9855,
-    "forks": 1463,
-    "forks_count": 1463,
-    "pushed_at": "2026-12-09T10:39:07Z",
+    "stars": 9857,
+    "stargazers_count": 9857,
+    "forks": 1464,
+    "forks_count": 1464,
+    "pushed_at": "2026-12-10T07:37:55Z",
     "license": "AGPL-3.0"
   },
   {
@@ -161,11 +161,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 9944,
-    "stargazers_count": 9944,
-    "forks": 878,
-    "forks_count": 878,
-    "pushed_at": "2026-12-09T14:29:41Z",
+    "stars": 9954,
+    "stargazers_count": 9954,
+    "forks": 881,
+    "forks_count": 881,
+    "pushed_at": "2026-12-10T16:54:32Z",
     "license": "AGPL-3.0"
   },
   {
@@ -178,8 +178,8 @@
     "language": null,
     "stars": 6084,
     "stargazers_count": 6084,
-    "forks": 1906,
-    "forks_count": 1906,
+    "forks": 1907,
+    "forks_count": 1907,
     "pushed_at": "2025-04-30T04:08:14Z",
     "license": null
   },
@@ -213,7 +213,7 @@
     "stargazers_count": 2997,
     "forks": 364,
     "forks_count": 364,
-    "pushed_at": "2026-12-08T19:26:24Z",
+    "pushed_at": "2026-12-10T16:35:47Z",
     "license": "BSD-3-Clause"
   },
   {
@@ -245,10 +245,10 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1696,
-    "stargazers_count": 1696,
-    "forks": 849,
-    "forks_count": 849,
+    "stars": 1697,
+    "stargazers_count": 1697,
+    "forks": 850,
+    "forks_count": 850,
     "pushed_at": "2026-11-30T06:37:35Z",
     "license": null
   },
@@ -269,11 +269,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2910,
-    "stargazers_count": 2910,
+    "stars": 2913,
+    "stargazers_count": 2913,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-09T14:47:41Z",
+    "pushed_at": "2026-12-10T16:28:55Z",
     "license": "MIT"
   },
   {
@@ -348,8 +348,8 @@
       "volatility-trading"
     ],
     "language": "Python",
-    "stars": 1976,
-    "stargazers_count": 1976,
+    "stars": 1977,
+    "stargazers_count": 1977,
     "forks": 416,
     "forks_count": 416,
     "pushed_at": "2024-10-21T17:00:05Z",
@@ -409,8 +409,8 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 1245,
-    "stargazers_count": 1245,
+    "stars": 1247,
+    "stargazers_count": 1247,
     "forks": 363,
     "forks_count": 363,
     "pushed_at": "2025-02-05T08:11:17Z",
@@ -449,7 +449,7 @@
     "stargazers_count": 1270,
     "forks": 233,
     "forks_count": 233,
-    "pushed_at": "2026-10-22T02:04:12Z",
+    "pushed_at": "2026-12-10T00:57:01Z",
     "license": "NOASSERTION"
   },
   {
@@ -460,8 +460,8 @@
     "description": "Realtime Data From National Stock Exchange (India)",
     "topics": [],
     "language": "Python",
-    "stars": 914,
-    "stargazers_count": 914,
+    "stars": 915,
+    "stargazers_count": 915,
     "forks": 434,
     "forks_count": 434,
     "pushed_at": "2025-03-18T11:22:56Z",
@@ -490,8 +490,8 @@
     "description": "Performant and effortless finance plotting for Python",
     "topics": [],
     "language": "Python",
-    "stars": 1187,
-    "stargazers_count": 1187,
+    "stars": 1188,
+    "stargazers_count": 1188,
     "forks": 211,
     "forks_count": 211,
     "pushed_at": "2026-09-24T16:07:23Z",
@@ -515,7 +515,7 @@
     "stargazers_count": 1019,
     "forks": 228,
     "forks_count": 228,
-    "pushed_at": "2026-12-09T02:49:46Z",
+    "pushed_at": "2026-12-10T16:26:49Z",
     "license": "MIT"
   },
   {
@@ -526,8 +526,8 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 647,
-    "stargazers_count": 647,
+    "stars": 649,
+    "stargazers_count": 649,
     "forks": 174,
     "forks_count": 174,
     "pushed_at": "2025-09-02T12:11:48Z",
@@ -560,7 +560,7 @@
     "stargazers_count": 869,
     "forks": 223,
     "forks_count": 223,
-    "pushed_at": "2026-12-04T08:48:15Z",
+    "pushed_at": "2026-12-10T00:53:35Z",
     "license": "NOASSERTION"
   },
   {
@@ -624,8 +624,8 @@
     "language": "Python",
     "stars": 1049,
     "stargazers_count": 1049,
-    "forks": 141,
-    "forks_count": 141,
+    "forks": 142,
+    "forks_count": 142,
     "pushed_at": "2023-06-05T12:27:02Z",
     "license": "MIT"
   },
@@ -694,11 +694,11 @@
       "trading-costs"
     ],
     "language": "Python",
-    "stars": 631,
-    "stargazers_count": 631,
+    "stars": 632,
+    "stargazers_count": 632,
     "forks": 193,
     "forks_count": 193,
-    "pushed_at": "2026-12-09T14:06:14Z",
+    "pushed_at": "2026-12-09T16:46:22Z",
     "license": "Apache-2.0"
   },
   {
@@ -735,112 +735,6 @@
     "forks_count": 172,
     "pushed_at": "2026-06-08T11:12:14Z",
     "license": "NOASSERTION"
-  },
-  {
-    "id": 103847434,
-    "full_name": "fumitoh/modelx",
-    "type": "github",
-    "html_url": "https://github.com/fumitoh/modelx",
-    "description": "Use Python like a spreadsheet!",
-    "topics": [
-      "python",
-      "modeling",
-      "actuarial",
-      "actuary",
-      "finance",
-      "quantitative-finance",
-      "risk-management",
-      "monte-carlo",
-      "time-series",
-      "cache",
-      "memoization",
-      "recursion"
-    ],
-    "language": "Python",
-    "stars": 139,
-    "stargazers_count": 139,
-    "forks": 36,
-    "forks_count": 36,
-    "pushed_at": "2026-12-09T14:42:04Z",
-    "license": "LGPL-3.0"
-  },
-  {
-    "id": 981791515,
-    "full_name": "stefanoamorelli/fred-mcp-server",
-    "type": "github",
-    "html_url": "https://github.com/stefanoamorelli/fred-mcp-server",
-    "description": "Open-source FRED MCP Server (Federal Reserve Economic Data)",
-    "topics": [
-      "finance",
-      "genai",
-      "llm",
-      "mcp-server",
-      "data",
-      "data-analysis-project",
-      "financial-analysis",
-      "mcp",
-      "model-context-protocol",
-      "model-context-protocol-server"
-    ],
-    "language": "TypeScript",
-    "stars": 135,
-    "stargazers_count": 135,
-    "forks": 45,
-    "forks_count": 45,
-    "pushed_at": "2026-08-22T18:34:49Z",
-    "license": "AGPL-3.0"
-  },
-  {
-    "id": 885493492,
-    "full_name": "rundef/async_rithmic",
-    "type": "github",
-    "html_url": "https://github.com/rundef/async_rithmic",
-    "description": "Python async framework for Rithmic Protocol Buffer API",
-    "topics": [
-      "algorithmic-trading",
-      "algotrading",
-      "quantitative-finance",
-      "quantitative-trading",
-      "trading",
-      "trading-bots",
-      "asyncio",
-      "broker-api",
-      "futures",
-      "market-data",
-      "order-execution",
-      "prop-trading",
-      "python",
-      "rithmic"
-    ],
-    "language": "Python",
-    "stars": 138,
-    "stargazers_count": 138,
-    "forks": 29,
-    "forks_count": 29,
-    "pushed_at": "2026-11-23T21:59:57Z",
-    "license": "MIT"
-  },
-  {
-    "id": 330242836,
-    "full_name": "wilsonfreitas/python-bcb",
-    "type": "github",
-    "html_url": "https://github.com/wilsonfreitas/python-bcb",
-    "description": "Python interface to Brazilian Central Bank web services",
-    "topics": [
-      "python",
-      "financial-data",
-      "central-bank",
-      "currency",
-      "finance",
-      "time-series"
-    ],
-    "language": "Jupyter Notebook",
-    "stars": 130,
-    "stargazers_count": 130,
-    "forks": 25,
-    "forks_count": 25,
-    "pushed_at": "2026-11-28T14:35:14Z",
-    "license": "MIT"
   },
   {
     "id": 144715854,
@@ -890,76 +784,6 @@
     "license": "MIT"
   },
   {
-    "id": 1007787283,
-    "full_name": "QuantConnect/mcp-server",
-    "type": "github",
-    "html_url": "https://github.com/QuantConnect/mcp-server",
-    "description": "Official QuantConnect MCP Server to use AI with QuantConnect",
-    "topics": [
-      "algorithmic-trading",
-      "finance",
-      "mcp",
-      "quantitative-finance"
-    ],
-    "language": null,
-    "stars": 90,
-    "stargazers_count": 90,
-    "forks": 33,
-    "forks_count": 33,
-    "pushed_at": "2026-10-26T19:34:55Z",
-    "license": "Apache-2.0"
-  },
-  {
-    "id": 76243258,
-    "full_name": "wilsonfreitas/rbcb",
-    "type": "github",
-    "html_url": "https://github.com/wilsonfreitas/rbcb",
-    "description": "R interface to Brazilian Central Bank web services",
-    "topics": [
-      "time-series",
-      "financial-data",
-      "r",
-      "central-bank",
-      "central-banking",
-      "rstats",
-      "brazilian-data",
-      "download-currency-rates",
-      "cross-currency-rates",
-      "currency-rates",
-      "exchange-rate"
-    ],
-    "language": "R",
-    "stars": 100,
-    "stargazers_count": 100,
-    "forks": 23,
-    "forks_count": 23,
-    "pushed_at": "2026-11-29T13:11:18Z",
-    "license": "NOASSERTION"
-  },
-  {
-    "id": 888020822,
-    "full_name": "CFA-Institute-RPC/The-Automation-Ahead",
-    "type": "github",
-    "html_url": "https://github.com/CFA-Institute-RPC/The-Automation-Ahead",
-    "description": "Code repository for The Automation Ahead series, showcasing practical examples for GenAI-driven automation in investments. Each installment dives into specific tools, techniques, and use cases to help professionals assess and apply GenAI effectively.",
-    "topics": [
-      "data-science",
-      "deep-learning",
-      "finance",
-      "financial-data",
-      "jupyter-notebook",
-      "natural-language-processing",
-      "quantitative-finance"
-    ],
-    "language": "Jupyter Notebook",
-    "stars": 74,
-    "stargazers_count": 74,
-    "forks": 23,
-    "forks_count": 23,
-    "pushed_at": "2026-09-27T12:57:05Z",
-    "license": "MIT"
-  },
-  {
     "id": 958733763,
     "full_name": "stefanoamorelli/sec-edgar-mcp",
     "type": "github",
@@ -979,31 +803,12 @@
       "model-context-protocol-server"
     ],
     "language": "Python",
-    "stars": 393,
-    "stargazers_count": 393,
+    "stars": 394,
+    "stargazers_count": 394,
     "forks": 102,
     "forks_count": 102,
     "pushed_at": "2026-11-01T10:09:28Z",
     "license": "AGPL-3.0"
-  },
-  {
-    "id": 511609924,
-    "full_name": "auto-differentiation/QuantLibAAD",
-    "type": "github",
-    "html_url": "https://github.com/auto-differentiation/QuantLibAAD",
-    "description": "QuantLib with AAD",
-    "topics": [
-      "algorithmic-differentiation",
-      "quantitative-finance",
-      "risk-analysis"
-    ],
-    "language": "C++",
-    "stars": 44,
-    "stargazers_count": 44,
-    "forks": 16,
-    "forks_count": 16,
-    "pushed_at": "2026-11-28T13:13:16Z",
-    "license": null
   },
   {
     "id": 1032044162,
@@ -1028,7 +833,7 @@
     "stargazers_count": 443,
     "forks": 64,
     "forks_count": 64,
-    "pushed_at": "2026-11-30T21:32:32Z",
+    "pushed_at": "2026-12-09T22:45:50Z",
     "license": "Apache-2.0"
   },
   {
@@ -1047,36 +852,8 @@
     "stargazers_count": 23,
     "forks": 5,
     "forks_count": 5,
-    "pushed_at": "2026-11-26T18:55:24Z",
+    "pushed_at": "2026-12-09T18:52:18Z",
     "license": "NOASSERTION"
-  },
-  {
-    "id": 781408516,
-    "full_name": "auto-differentiation/xad-py",
-    "type": "github",
-    "html_url": "https://github.com/auto-differentiation/xad-py",
-    "description": "High-Performance Automatic Differentiation for Python",
-    "topics": [
-      "computer-graphics",
-      "machine-learning",
-      "robotics",
-      "automatic-differentiation",
-      "biotechnology",
-      "derivatives",
-      "meteorology",
-      "numerical-analysis",
-      "optimisation",
-      "quant-finance",
-      "risk-management",
-      "scientific-computing"
-    ],
-    "language": "C++",
-    "stars": 22,
-    "stargazers_count": 22,
-    "forks": 4,
-    "forks_count": 4,
-    "pushed_at": "2026-11-25T21:16:36Z",
-    "license": "AGPL-3.0"
   },
   {
     "id": 1213899530,
@@ -1114,29 +891,10 @@
     "language": "TypeScript",
     "stars": 343,
     "stargazers_count": 343,
-    "forks": 85,
-    "forks_count": 85,
-    "pushed_at": "2026-12-09T09:05:19Z",
+    "forks": 84,
+    "forks_count": 84,
+    "pushed_at": "2026-12-09T20:52:16Z",
     "license": "MIT"
-  },
-  {
-    "id": 35602730,
-    "full_name": "deltaray-io/kelly-criterion",
-    "type": "github",
-    "html_url": "https://github.com/deltaray-io/kelly-criterion",
-    "description": "Kelly Criterion calculation",
-    "topics": [
-      "quantitative-finance",
-      "quantitative-trading",
-      "trading-algorithms"
-    ],
-    "language": "Python",
-    "stars": 116,
-    "stargazers_count": 116,
-    "forks": 31,
-    "forks_count": 31,
-    "pushed_at": "2022-12-08T01:36:55Z",
-    "license": "BSD-3-Clause"
   },
   {
     "id": 689363215,
@@ -1278,41 +1036,6 @@
     "license": null
   },
   {
-    "id": 77357945,
-    "full_name": "deependersingla/deep_portfolio",
-    "type": "github",
-    "html_url": "https://github.com/deependersingla/deep_portfolio",
-    "description": null,
-    "topics": [],
-    "language": "Python",
-    "stars": 171,
-    "stargazers_count": 171,
-    "forks": 66,
-    "forks_count": 66,
-    "pushed_at": "2017-09-27T02:57:50Z",
-    "license": null
-  },
-  {
-    "id": 99477720,
-    "full_name": "rmcrkd/rough_bergomi",
-    "type": "github",
-    "html_url": "https://github.com/rmcrkd/rough_bergomi",
-    "description": "A Python implementation of the rough Bergomi model.",
-    "topics": [
-      "rough-volatility",
-      "implied-volatility",
-      "option-pricing",
-      "monte-carlo"
-    ],
-    "language": "Jupyter Notebook",
-    "stars": 143,
-    "stargazers_count": 143,
-    "forks": 53,
-    "forks_count": 53,
-    "pushed_at": "2018-09-17T11:39:46Z",
-    "license": "MIT"
-  },
-  {
     "id": 683414504,
     "full_name": "quantbelt/jupyter-quant",
     "type": "github",
@@ -1423,30 +1146,27 @@
       "python-3"
     ],
     "language": "Python",
-    "stars": 557,
-    "stargazers_count": 557,
+    "stars": 558,
+    "stargazers_count": 558,
     "forks": 78,
     "forks_count": 78,
     "pushed_at": "2017-11-20T07:31:20Z",
     "license": null
   },
   {
-    "id": 115112787,
-    "full_name": "iwat/talib-cdl-go",
+    "id": 1310827326,
+    "full_name": "FelixZhang028/Prismind",
     "type": "github",
-    "html_url": "https://github.com/iwat/talib-cdl-go",
-    "description": "A pure Go port of ta-lib only in candle recognition module (CDL).",
-    "topics": [
-      "technical-analysis",
-      "candlestick-patterns-detection"
-    ],
-    "language": "Go",
-    "stars": 47,
-    "stargazers_count": 47,
-    "forks": 17,
-    "forks_count": 17,
-    "pushed_at": "2020-05-17T07:38:31Z",
-    "license": "BSD-3-Clause"
+    "html_url": "https://github.com/FelixZhang028/Prismind",
+    "description": "镜思 Prismind：A 股数据研究工作台（数据、回测、因子研究、事件研究与 AI 辅助解读，只描述数据，不构成投资建议）",
+    "topics": [],
+    "language": "Python",
+    "stars": 210,
+    "stargazers_count": 210,
+    "forks": 23,
+    "forks_count": 23,
+    "pushed_at": "2026-12-07T02:57:17Z",
+    "license": "GPL-3.0"
   },
   {
     "id": 536561944,
@@ -1488,27 +1208,66 @@
       "systematic-trading-strategies"
     ],
     "language": "Python",
-    "stars": 474,
-    "stargazers_count": 474,
+    "stars": 475,
+    "stargazers_count": 475,
     "forks": 85,
     "forks_count": 85,
     "pushed_at": "2018-04-25T09:12:02Z",
     "license": "MIT"
   },
   {
-    "id": 1310827326,
-    "full_name": "FelixZhang028/Prismind",
+    "id": 103847434,
+    "full_name": "fumitoh/modelx",
     "type": "github",
-    "html_url": "https://github.com/FelixZhang028/Prismind",
-    "description": "镜思 Prismind：A 股数据研究工作台（数据、回测、因子研究、事件研究与 AI 辅助解读，只描述数据，不构成投资建议）",
-    "topics": [],
+    "html_url": "https://github.com/fumitoh/modelx",
+    "description": "Use Python like a spreadsheet!",
+    "topics": [
+      "python",
+      "modeling",
+      "actuarial",
+      "actuary",
+      "finance",
+      "quantitative-finance",
+      "risk-management",
+      "monte-carlo",
+      "time-series",
+      "cache",
+      "memoization",
+      "recursion"
+    ],
     "language": "Python",
-    "stars": 209,
-    "stargazers_count": 209,
-    "forks": 0,
-    "forks_count": 0,
-    "pushed_at": "2026-12-07T02:57:17Z",
-    "license": "GPL-3.0"
+    "stars": 139,
+    "stargazers_count": 139,
+    "forks": 36,
+    "forks_count": 36,
+    "pushed_at": "2026-12-10T15:35:11Z",
+    "license": "LGPL-3.0"
+  },
+  {
+    "id": 981791515,
+    "full_name": "stefanoamorelli/fred-mcp-server",
+    "type": "github",
+    "html_url": "https://github.com/stefanoamorelli/fred-mcp-server",
+    "description": "Open-source FRED MCP Server (Federal Reserve Economic Data)",
+    "topics": [
+      "finance",
+      "genai",
+      "llm",
+      "mcp-server",
+      "data",
+      "data-analysis-project",
+      "financial-analysis",
+      "mcp",
+      "model-context-protocol",
+      "model-context-protocol-server"
+    ],
+    "language": "TypeScript",
+    "stars": 135,
+    "stargazers_count": 135,
+    "forks": 45,
+    "forks_count": 45,
+    "pushed_at": "2026-08-22T18:34:49Z",
+    "license": "AGPL-3.0"
   },
   {
     "id": 1112053481,
@@ -1538,6 +1297,36 @@
     "license": "MIT"
   },
   {
+    "id": 885493492,
+    "full_name": "rundef/async_rithmic",
+    "type": "github",
+    "html_url": "https://github.com/rundef/async_rithmic",
+    "description": "Python async framework for Rithmic Protocol Buffer API",
+    "topics": [
+      "algorithmic-trading",
+      "algotrading",
+      "quantitative-finance",
+      "quantitative-trading",
+      "trading",
+      "trading-bots",
+      "asyncio",
+      "broker-api",
+      "futures",
+      "market-data",
+      "order-execution",
+      "prop-trading",
+      "python",
+      "rithmic"
+    ],
+    "language": "Python",
+    "stars": 138,
+    "stargazers_count": 138,
+    "forks": 29,
+    "forks_count": 29,
+    "pushed_at": "2026-11-23T21:59:57Z",
+    "license": "MIT"
+  },
+  {
     "id": 85846145,
     "full_name": "janushendersonassetallocation/loman",
     "type": "github",
@@ -1551,6 +1340,28 @@
     "forks_count": 28,
     "pushed_at": "2026-12-08T05:10:58Z",
     "license": "BSD-3-Clause"
+  },
+  {
+    "id": 330242836,
+    "full_name": "wilsonfreitas/python-bcb",
+    "type": "github",
+    "html_url": "https://github.com/wilsonfreitas/python-bcb",
+    "description": "Python interface to Brazilian Central Bank web services",
+    "topics": [
+      "python",
+      "financial-data",
+      "central-bank",
+      "currency",
+      "finance",
+      "time-series"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 131,
+    "stargazers_count": 131,
+    "forks": 25,
+    "forks_count": 25,
+    "pushed_at": "2026-11-28T14:35:14Z",
+    "license": "MIT"
   },
   {
     "id": 249210903,
@@ -1629,6 +1440,53 @@
     "license": "Apache-2.0"
   },
   {
+    "id": 1007787283,
+    "full_name": "QuantConnect/mcp-server",
+    "type": "github",
+    "html_url": "https://github.com/QuantConnect/mcp-server",
+    "description": "Official QuantConnect MCP Server to use AI with QuantConnect",
+    "topics": [
+      "algorithmic-trading",
+      "finance",
+      "mcp",
+      "quantitative-finance"
+    ],
+    "language": null,
+    "stars": 90,
+    "stargazers_count": 90,
+    "forks": 33,
+    "forks_count": 33,
+    "pushed_at": "2026-10-26T19:34:55Z",
+    "license": "Apache-2.0"
+  },
+  {
+    "id": 76243258,
+    "full_name": "wilsonfreitas/rbcb",
+    "type": "github",
+    "html_url": "https://github.com/wilsonfreitas/rbcb",
+    "description": "R interface to Brazilian Central Bank web services",
+    "topics": [
+      "time-series",
+      "financial-data",
+      "r",
+      "central-bank",
+      "central-banking",
+      "rstats",
+      "brazilian-data",
+      "download-currency-rates",
+      "cross-currency-rates",
+      "currency-rates",
+      "exchange-rate"
+    ],
+    "language": "R",
+    "stars": 101,
+    "stargazers_count": 101,
+    "forks": 23,
+    "forks_count": 23,
+    "pushed_at": "2026-11-29T13:11:18Z",
+    "license": "NOASSERTION"
+  },
+  {
     "id": 676136992,
     "full_name": "devexperts/dxcharts-lite",
     "type": "github",
@@ -1650,7 +1508,7 @@
     "stargazers_count": 105,
     "forks": 17,
     "forks_count": 17,
-    "pushed_at": "2026-12-09T14:49:32Z",
+    "pushed_at": "2026-12-09T14:54:16Z",
     "license": "MPL-2.0"
   },
   {
@@ -1708,27 +1566,6 @@
     "license": "NOASSERTION"
   },
   {
-    "id": 58211970,
-    "full_name": "femtotrader/TALib.jl",
-    "type": "github",
-    "html_url": "https://github.com/femtotrader/TALib.jl",
-    "description": "A Julia wrapper for TA-Lib",
-    "topics": [
-      "ta-lib",
-      "julia",
-      "wrapper",
-      "trading",
-      "technical-analysis"
-    ],
-    "language": "Julia",
-    "stars": 54,
-    "stargazers_count": 54,
-    "forks": 11,
-    "forks_count": 11,
-    "pushed_at": "2017-08-22T09:19:04Z",
-    "license": "NOASSERTION"
-  },
-  {
     "id": 365420437,
     "full_name": "zlq4863947/triangular-arbitrage2",
     "type": "github",
@@ -1741,8 +1578,8 @@
       "trading-algorithms"
     ],
     "language": "TypeScript",
-    "stars": 253,
-    "stargazers_count": 253,
+    "stars": 254,
+    "stargazers_count": 254,
     "forks": 58,
     "forks_count": 58,
     "pushed_at": "2021-10-09T08:28:37Z",
@@ -1764,12 +1601,35 @@
       "structuring"
     ],
     "language": "Python",
-    "stars": 74,
-    "stargazers_count": 74,
+    "stars": 75,
+    "stargazers_count": 75,
     "forks": 21,
     "forks_count": 21,
     "pushed_at": "2026-10-25T11:27:11Z",
     "license": "Apache-2.0"
+  },
+  {
+    "id": 888020822,
+    "full_name": "CFA-Institute-RPC/The-Automation-Ahead",
+    "type": "github",
+    "html_url": "https://github.com/CFA-Institute-RPC/The-Automation-Ahead",
+    "description": "Code repository for The Automation Ahead series, showcasing practical examples for GenAI-driven automation in investments. Each installment dives into specific tools, techniques, and use cases to help professionals assess and apply GenAI effectively.",
+    "topics": [
+      "data-science",
+      "deep-learning",
+      "finance",
+      "financial-data",
+      "jupyter-notebook",
+      "natural-language-processing",
+      "quantitative-finance"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 74,
+    "stargazers_count": 74,
+    "forks": 23,
+    "forks_count": 23,
+    "pushed_at": "2026-09-27T12:57:05Z",
+    "license": "MIT"
   },
   {
     "id": 1186888443,
@@ -1831,8 +1691,8 @@
     "language": "Julia",
     "stars": 94,
     "stargazers_count": 94,
-    "forks": 25,
-    "forks_count": 25,
+    "forks": 24,
+    "forks_count": 24,
     "pushed_at": "2025-12-09T00:20:22Z",
     "license": "NOASSERTION"
   },
@@ -1880,6 +1740,25 @@
     "license": null
   },
   {
+    "id": 511609924,
+    "full_name": "auto-differentiation/QuantLibAAD",
+    "type": "github",
+    "html_url": "https://github.com/auto-differentiation/QuantLibAAD",
+    "description": "QuantLib with AAD",
+    "topics": [
+      "algorithmic-differentiation",
+      "quantitative-finance",
+      "risk-analysis"
+    ],
+    "language": "C++",
+    "stars": 44,
+    "stargazers_count": 44,
+    "forks": 16,
+    "forks_count": 16,
+    "pushed_at": "2026-11-28T13:13:16Z",
+    "license": null
+  },
+  {
     "id": 674276729,
     "full_name": "akashaero/Intrinsic-Value-Calculator",
     "type": "github",
@@ -1887,8 +1766,8 @@
     "description": "This open-source, and convenient python tool is designed to calculate fair value of a stock for given revenue growth and free cash flow margin assumptions of a company. Users can run the tool in batch mode for multiple stock valuations in one go. Download the packaged application in the latest release!",
     "topics": [],
     "language": "Python",
-    "stars": 96,
-    "stargazers_count": 96,
+    "stars": 97,
+    "stargazers_count": 97,
     "forks": 22,
     "forks_count": 22,
     "pushed_at": "2025-07-02T23:01:13Z",
@@ -1984,7 +1863,7 @@
     "stargazers_count": 33,
     "forks": 8,
     "forks_count": 8,
-    "pushed_at": "2026-12-09T08:49:30Z",
+    "pushed_at": "2026-12-10T08:48:03Z",
     "license": "CC0-1.0"
   },
   {
@@ -2056,12 +1935,69 @@
       "trading-strategies"
     ],
     "language": "Python",
-    "stars": 33,
-    "stargazers_count": 33,
+    "stars": 35,
+    "stargazers_count": 35,
     "forks": 5,
     "forks_count": 5,
     "pushed_at": "2026-10-24T10:23:57Z",
     "license": null
+  },
+  {
+    "id": 1300491215,
+    "full_name": "yeh2017/QFO-Quant-Platform",
+    "type": "github",
+    "html_url": "https://github.com/yeh2017/QFO-Quant-Platform",
+    "description": "QFO量化回测平台：面向 A 股的本地化量化回测与数据分析平台，支持数据同步、智能选股、因子研究、策略回测、组合优化、风险分析和新闻情绪跟踪。",
+    "topics": [
+      "a-stock",
+      "backtesting",
+      "fastapi",
+      "quantitative-finance",
+      "tushare",
+      "factor-investing",
+      "stock-analysis",
+      "stock-screener",
+      "a-share",
+      "convertible-bonds",
+      "etf",
+      "portfolio-optimization",
+      "python"
+    ],
+    "language": "Python",
+    "stars": 23,
+    "stargazers_count": 23,
+    "forks": 8,
+    "forks_count": 8,
+    "pushed_at": "2026-11-27T14:18:28Z",
+    "license": "MIT"
+  },
+  {
+    "id": 479978318,
+    "full_name": "ymyke/tessa",
+    "type": "github",
+    "html_url": "https://github.com/ymyke/tessa",
+    "description": "tessa – simple, hassle-free access to price information of financial assets",
+    "topics": [
+      "coingecko",
+      "financial-data",
+      "investing",
+      "python",
+      "pycoingecko",
+      "finance",
+      "financial-analysis",
+      "investment-analysis",
+      "yahoo",
+      "yfinance",
+      "yfinance-api",
+      "yfinance-library"
+    ],
+    "language": "Python",
+    "stars": 56,
+    "stargazers_count": 56,
+    "forks": 7,
+    "forks_count": 7,
+    "pushed_at": "2026-04-09T15:02:57Z",
+    "license": "MIT"
   },
   {
     "id": 747727645,
@@ -2090,61 +2026,32 @@
     "license": "MIT"
   },
   {
-    "id": 479978318,
-    "full_name": "ymyke/tessa",
+    "id": 781408516,
+    "full_name": "auto-differentiation/xad-py",
     "type": "github",
-    "html_url": "https://github.com/ymyke/tessa",
-    "description": "tessa – simple, hassle-free access to price information of financial assets",
+    "html_url": "https://github.com/auto-differentiation/xad-py",
+    "description": "High-Performance Automatic Differentiation for Python",
     "topics": [
-      "coingecko",
-      "financial-data",
-      "investing",
-      "python",
-      "pycoingecko",
-      "finance",
-      "financial-analysis",
-      "investment-analysis",
-      "yahoo",
-      "yfinance",
-      "yfinance-api",
-      "yfinance-library"
+      "computer-graphics",
+      "machine-learning",
+      "robotics",
+      "automatic-differentiation",
+      "biotechnology",
+      "derivatives",
+      "meteorology",
+      "numerical-analysis",
+      "optimisation",
+      "quant-finance",
+      "risk-management",
+      "scientific-computing"
     ],
-    "language": "Python",
-    "stars": 55,
-    "stargazers_count": 55,
-    "forks": 7,
-    "forks_count": 7,
-    "pushed_at": "2026-04-09T15:02:57Z",
-    "license": "MIT"
-  },
-  {
-    "id": 1300491215,
-    "full_name": "yeh2017/QFO-Quant-Platform",
-    "type": "github",
-    "html_url": "https://github.com/yeh2017/QFO-Quant-Platform",
-    "description": "QFO量化回测平台：面向 A 股的本地化量化回测与数据分析平台，支持数据同步、智能选股、因子研究、策略回测、组合优化、风险分析和新闻情绪跟踪。",
-    "topics": [
-      "a-stock",
-      "backtesting",
-      "fastapi",
-      "quantitative-finance",
-      "tushare",
-      "factor-investing",
-      "stock-analysis",
-      "stock-screener",
-      "a-share",
-      "convertible-bonds",
-      "etf",
-      "portfolio-optimization",
-      "python"
-    ],
-    "language": "Python",
+    "language": "C++",
     "stars": 22,
     "stargazers_count": 22,
-    "forks": 7,
-    "forks_count": 7,
-    "pushed_at": "2026-11-27T14:18:28Z",
-    "license": "MIT"
+    "forks": 4,
+    "forks_count": 4,
+    "pushed_at": "2026-11-25T21:16:36Z",
+    "license": "AGPL-3.0"
   },
   {
     "id": 564221652,
@@ -2185,6 +2092,25 @@
     "forks_count": 66,
     "pushed_at": "2022-02-24T20:41:33Z",
     "license": null
+  },
+  {
+    "id": 35602730,
+    "full_name": "deltaray-io/kelly-criterion",
+    "type": "github",
+    "html_url": "https://github.com/deltaray-io/kelly-criterion",
+    "description": "Kelly Criterion calculation",
+    "topics": [
+      "quantitative-finance",
+      "quantitative-trading",
+      "trading-algorithms"
+    ],
+    "language": "Python",
+    "stars": 117,
+    "stargazers_count": 117,
+    "forks": 31,
+    "forks_count": 31,
+    "pushed_at": "2022-12-08T01:36:55Z",
+    "license": "BSD-3-Clause"
   },
   {
     "id": 58871655,
@@ -2391,6 +2317,41 @@
     "license": null
   },
   {
+    "id": 77357945,
+    "full_name": "deependersingla/deep_portfolio",
+    "type": "github",
+    "html_url": "https://github.com/deependersingla/deep_portfolio",
+    "description": null,
+    "topics": [],
+    "language": "Python",
+    "stars": 171,
+    "stargazers_count": 171,
+    "forks": 66,
+    "forks_count": 66,
+    "pushed_at": "2017-09-27T02:57:50Z",
+    "license": null
+  },
+  {
+    "id": 99477720,
+    "full_name": "rmcrkd/rough_bergomi",
+    "type": "github",
+    "html_url": "https://github.com/rmcrkd/rough_bergomi",
+    "description": "A Python implementation of the rough Bergomi model.",
+    "topics": [
+      "rough-volatility",
+      "implied-volatility",
+      "option-pricing",
+      "monte-carlo"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 143,
+    "stargazers_count": 143,
+    "forks": 53,
+    "forks_count": 53,
+    "pushed_at": "2018-09-17T11:39:46Z",
+    "license": "MIT"
+  },
+  {
     "id": 99870025,
     "full_name": "BatuhanUsluel/ArbitrageBot",
     "type": "github",
@@ -2428,6 +2389,24 @@
     "license": "BSD-3-Clause"
   },
   {
+    "id": 115112787,
+    "full_name": "iwat/talib-cdl-go",
+    "type": "github",
+    "html_url": "https://github.com/iwat/talib-cdl-go",
+    "description": "A pure Go port of ta-lib only in candle recognition module (CDL).",
+    "topics": [
+      "technical-analysis",
+      "candlestick-patterns-detection"
+    ],
+    "language": "Go",
+    "stars": 47,
+    "stargazers_count": 47,
+    "forks": 17,
+    "forks_count": 17,
+    "pushed_at": "2020-05-17T07:38:31Z",
+    "license": "BSD-3-Clause"
+  },
+  {
     "id": 76900233,
     "full_name": "johndoe75/gekko-gannswing",
     "type": "github",
@@ -2441,5 +2420,26 @@
     "forks_count": 26,
     "pushed_at": "2017-11-13T09:15:07Z",
     "license": "MIT"
+  },
+  {
+    "id": 58211970,
+    "full_name": "femtotrader/TALib.jl",
+    "type": "github",
+    "html_url": "https://github.com/femtotrader/TALib.jl",
+    "description": "A Julia wrapper for TA-Lib",
+    "topics": [
+      "ta-lib",
+      "julia",
+      "wrapper",
+      "trading",
+      "technical-analysis"
+    ],
+    "language": "Julia",
+    "stars": 54,
+    "stargazers_count": 54,
+    "forks": 11,
+    "forks_count": 11,
+    "pushed_at": "2017-08-22T09:19:04Z",
+    "license": "NOASSERTION"
   }
 ]
