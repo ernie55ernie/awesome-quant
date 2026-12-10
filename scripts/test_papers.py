@@ -2,9 +2,10 @@
 """
 Tests for papers.py, the descriptions saved for papers and the shorter text of their README entries (#35):
 1. An arXiv paper's saved description gives back its authors and abstract. A full stop after an initial, as in
-   "T. J. Barton", doesn't end the authors.
-2. A Google Scholar result's saved description gives back its authors, year and snippet. The year is the last one in
-   the publication details.
+   "T. J. Barton", "Ph. Claudin" or "J. -P. Bouchaud", doesn't end the authors.
+2. A Google Scholar result's saved description gives back its authors, year and snippet, whether its publication
+   details have three parts or two. The year is the last one in the middle part, or in the last part if there are
+   two.
 3. An entry starts "First Author et al., Year.", or names both of two authors. A list that Scholar shortened with "…"
    has more authors than it names.
 4. An entry gives the first sentence, cut at a word to 150 characters, "…" included. A sentence doesn't end at an
@@ -36,6 +37,10 @@ class TestSavedDescriptions(unittest.TestCase):
             ["T. J. Barton", "Chris Constantakis", "Patti Hauseman"],
             ["Kelvin J. L. Koa", "Xiang Yao Ng"],
             ["J.-P. Bouchaud", "Marc Potters"],
+            # As arXiv also writes initials: "-" after a space or alone, and initials of two letters.
+            ["J. -P. Bouchaud", "M. Mezard"],
+            ["J-P. Bouchaud", "M. Potters"],
+            ["L. Vanel", "Ph. Claudin", "J. -Ph. Bouchaud", "M. E. Cates", "E. Clément", "J. P. Wittmer"],
             ["Didier Sornette"],
             ["Martin Luther King Jr."],  # the authors end at the full stop after his
         ):
@@ -47,7 +52,8 @@ class TestSavedDescriptions(unittest.TestCase):
         self.assertIsNone(pp.split_arxiv_description("We study reliability in agents."))
 
     def test_scholar_descriptions_give_back_their_authors_year_and_snippet(self):
-        """The publication details are split at " - ", and the year is the last one in them."""
+        """The publication details are split at " - " into three parts, or two, and the year is the last one in the
+        middle part, or in the last part if there are two."""
         for details, authors, year in (
             ("D Heath, R Jarrow, A Morton - Econometrica: Journal of the Econometric …, 1992 - JSTOR",
              ["D Heath", "R Jarrow", "A Morton"], "1992"),
@@ -59,6 +65,9 @@ class TestSavedDescriptions(unittest.TestCase):
             ("Y Lee - Proceedings of KDD 2019, 2020 - dl.acm.org", ["Y Lee"], "2020"),
             # No year, a list Scholar shortened, and a site with spaces in its name.
             ("A Author, B Author… - Quantitative Finance - Taylor & Francis", ["A Author", "B Author…"], ""),
+            # Two parts: no middle part, and the year, if any, in the last part.
+            ("S Byrne - scss.tcd.ie", ["S Byrne"], ""),
+            ("A Author - 2000", ["A Author"], "2000"),
         ):
             with self.subTest(details=details):
                 description = pp.scholar_description(details, "… models on manifolds. … practical use")
@@ -66,9 +75,9 @@ class TestSavedDescriptions(unittest.TestCase):
                                  (authors, year, "… models on manifolds. … practical use"))
         self.assertEqual(pp.scholar_description("A Author - 2000 - site", "Line one\n  line two."),
                          "A Author - 2000 - site. Line one line two.")
-        # Details without all three parts aren't in Scholar's form, even when " - " comes later, in the snippet.
-        self.assertIsNone(pp.split_scholar_description("A Author - 2000. An abstract."))
-        self.assertIsNone(pp.split_scholar_description("A Author - 2000. A snippet - with - dashes. More."))
+        # A " - " later, in the snippet, doesn't make a part of the details.
+        self.assertEqual(pp.split_scholar_description("A Author - 2000. A snippet - with - dashes. More."),
+                         (["A Author"], "2000", "A snippet - with - dashes. More."))
         self.assertIsNone(pp.split_scholar_description("An abstract."))
 
 
@@ -148,6 +157,14 @@ class TestPaperEntryText(unittest.TestCase):
                                                        "… In this chapter we consider market models. … the LIBOR")}
         self.assertEqual(pp.paper_entry_text(paper),
                          "D Brigo and F Mercurio, 2006. … In this chapter we consider market models.")
+
+    def test_a_scholar_result_whose_details_have_two_parts(self):
+        """Scholar leaves out the middle part when it has no journal or year. The entry still gives the snippet."""
+        snippet = "… with the loan being paid back within the transaction. Flash loans become useful for a…"
+        paper = {"type": "paper", "source": "scholar", "pushed_at": None,
+                 "description": pp.scholar_description("S Byrne - scss.tcd.ie", snippet)}
+        self.assertEqual(pp.paper_entry_text(paper),
+                         "S Byrne. … with the loan being paid back within the transaction.")
 
     def test_an_arxiv_paper_without_an_abstract(self):
         """Its description, once cleaned, ends at the full stop after its authors."""

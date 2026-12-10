@@ -16,17 +16,20 @@ from scripts.text_utils import clean_text
 # The most characters an entry gives of a paper's first sentence, "…" included.
 SUMMARY_LIMIT = 150
 
-# A full stop after an initial, as in "T. J. Barton", "J.-P. Bouchaud" or "U.S.", ends neither an author list nor a
-# sentence. Nor does one after these abbreviations, as in "e.g.", "et al." or "Fig. 2".
-INITIAL_RE = re.compile(r"[A-Z](?:[.-]+[A-Z])*")
+# A full stop after an initial ends neither an author list nor a sentence. An initial is a capital, or "Ch", "Ph",
+# "Sh" or "Th", and "-" can join initials or start one: "T. J. Barton", "U.S.", "Ph. Claudin", "J.-P. Bouchaud",
+# and "J. -P. Bouchaud", as arXiv also writes it. A full stop after these abbreviations doesn't end a sentence
+# either, as in "e.g.", "et al." or "Fig. 2".
+INITIAL_RE = re.compile(r"-?(?:[A-Z]|[CPST]h)(?:[.-]+-?(?:[A-Z]|[CPST]h))*")
 ABBREVIATIONS = {"al", "approx", "cf", "e.g", "eq", "fig", "i.e", "vs"}
 # A sentence ends with ".", "?" or "!" where the next one starts: with a capital, a digit, an opening quote or
 # bracket, or the "…" that Google Scholar puts for text it leaves out.
 SENTENCE_END_RE = re.compile(r"[.!?](?=\s+(?:…|[\"'“‘(\[]?[A-Z0-9]))")
 # Google Scholar's publication details, "A Author, B Author - Journal, 1992 - site", or "A Author - 2000 - site"
-# without a journal, then its snippet. None of the three parts of the details has " - " in it.
+# without a journal, then its snippet. Details in two parts, as in "A Author - site.org", have no middle part, and
+# their year, if any, is in the last part. No part of the details has " - " in it.
 _DETAIL = r"(?:(?! - ).)+?"
-SCHOLAR_RE = re.compile(rf"(?P<authors>{_DETAIL}) - (?P<middle>{_DETAIL}) - (?P<site>{_DETAIL})\. (?P<snippet>.*)")
+SCHOLAR_RE = re.compile(rf"(?P<authors>{_DETAIL}) - (?:(?P<middle>{_DETAIL}) - )?(?P<site>{_DETAIL})\. (?P<snippet>.*)")
 YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 
 
@@ -55,11 +58,12 @@ def split_arxiv_description(description: str) -> tuple[list[str], str] | None:
 
 def split_scholar_description(description: str) -> tuple[list[str], str, str] | None:
     """A Google Scholar result's authors, year and snippet, from its saved description, or None if it isn't in that
-    form. The year is the last one in the details, as in "Available at SSRN 6073, 2001", or "" if there's none."""
+    form. The year is the last one in the middle part of the details, as in "Available at SSRN 6073, 2001", or in
+    the last part if there's no middle one. It's "" if there's no year."""
     match = SCHOLAR_RE.fullmatch(description)
     if not match:
         return None
-    years = YEAR_RE.findall(match["middle"])
+    years = YEAR_RE.findall(match["middle"] or match["site"])
     return match["authors"].split(", "), years[-1] if years else "", match["snippet"]
 
 
