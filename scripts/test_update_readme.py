@@ -89,6 +89,12 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     importing update_readme.py reads no keys (#37).
 36. A paper's entry gives its first author, year and first sentence, cut to 150 characters. The saved description
     keeps every author and the start of the abstract, or Google Scholar's publication details and snippet (#35).
+37. The README says it's generated, in a comment above its title and in its Contribution Guidelines, which link
+    CONTRIBUTING.md and the curated mappings. CONTRIBUTING.md's example entry passes the curated checks, no curated
+    entry has its id, and each id is curated once. The License sections of both dedicate the list to the public
+    domain under CC0-1.0 and put the code in scripts/ under the MIT License, linking each license's file, and say the
+    quoted descriptions belong to their authors. Each license file holds the license its link names, and each file
+    the README or the guide links exists (#40).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -136,6 +142,12 @@ from scripts.test_github_metadata import (
 )
 
 
+def local_links(markdown):
+    """The targets of the markdown's links to files in the repo: not the ones to a URL or a heading."""
+    return [target for target in re.findall(r"\]\(([^)\s]+)\)", markdown)
+            if not re.match(r"[a-z][a-z0-9+.-]*:|#", target)]
+
+
 class TestUpdateReadme(unittest.TestCase):
 
     def setUp(self):
@@ -167,6 +179,12 @@ class TestUpdateReadme(unittest.TestCase):
         pairs = json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"), object_pairs_hook=list)
         names = [name.strip().lower() for name, _ in pairs]
         self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
+
+    def test_each_id_is_curated_once(self):
+        """Each repo id is curated once: an entry copied from another that kept its id would leave its own repo out,
+        with only a warning in the run's log (#40)."""
+        ids = list(self.curated_ids.values())
+        self.assertEqual(sorted({repo_id for repo_id in ids if ids.count(repo_id) > 1}), [])
 
     def test_every_curated_id_loads(self):
         """Every id in the curated file loads: one that isn't a positive whole number is ignored (#44)."""
@@ -497,6 +515,55 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertNotIn("Transaction Cost Analysis", readme)
         self.assertNotIn("No repositories found", readme)
         self.assertNotIn("Candidates to Review", readme)
+
+    def assert_license_section(self, text):
+        """`text`, a License section, dedicates the list to the public domain under CC0-1.0 and puts the code in
+        scripts/ under the MIT License, linking each license's file. It says that the quoted descriptions belong to
+        their authors, and each license file holds the license its link names (#40)."""
+        text = " ".join(text.split())  # Markdown can wrap a sentence, or a link's text, across lines.
+        self.assertIn("dedicated to the public domain under [CC0-1.0](LICENSE)", text)
+        self.assertIn("`scripts/` is under the [MIT License](scripts/LICENSE)", text)
+        self.assertIn("belong to their authors", text)
+        for target, first_line in (("LICENSE", "Creative Commons Legal Code"), ("scripts/LICENSE", "MIT License")):
+            self.assertEqual((ur.REPO_ROOT / target).read_text(encoding="utf-8").splitlines()[0], first_line)
+
+    def test_readme_says_its_generated_and_links_the_guide_and_the_licenses(self):
+        """The README says it's generated, in a comment above the title that anyone editing the file sees first, and
+        in its Contribution Guidelines, which link the curated mappings and CONTRIBUTING.md. Each file it links exists,
+        and its License section passes assert_license_section (#40)."""
+        readme = ur.generate_readme({
+            "Backtesting": [{"full_name": "dev/engine", "html_url": "https://github.com/dev/engine"}],
+        })
+        self.assertRegex(readme.splitlines()[0], r"^<!-- Generated .*CONTRIBUTING\.md.* -->$")
+        guidelines = readme.split("## Contribution Guidelines\n")[1].split("\n## ")[0]
+        self.assertIn("This README is generated", guidelines)
+        links = local_links(readme)
+        self.assertEqual(sorted(links), ["CONTRIBUTING.md", "LICENSE", "data/curated_mappings.json", "scripts/LICENSE"])
+        self.assertEqual([link for link in links if not (ur.REPO_ROOT / link).is_file()], [])
+        self.assertIn("\n## License\n", readme)
+        self.assert_license_section(readme.split("\n## License\n")[1])
+
+    def test_the_contribution_guide_shows_an_entry_the_curated_checks_accept(self):
+        """CONTRIBUTING.md's example entry passes the checks the curated file's entries pass: its id loads and it
+        names a section, with no keys but category, id and notes. No curated entry has the example's id, so an entry
+        copied from the example that kept it fails here, not in the daily run. Each file the guide links exists, and
+        its License section passes assert_license_section (#40)."""
+        guide = (ur.REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        example = json.loads("{" + re.search(r"```json\n(.*?)```", guide, re.S).group(1) + "}")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "curated_mappings.json"
+            path.write_text(json.dumps(example), encoding="utf-8")
+            with mock.patch.object(ur, "CURATED_MAPPINGS_PATH", path), contextlib.redirect_stderr(io.StringIO()) as log:
+                categories, _, ids = ur.load_curated_mappings()
+        self.assertEqual(log.getvalue(), "")
+        self.assertEqual(sorted(ids), sorted(name.lower() for name in example))
+        for name, entry in example.items():
+            self.assertLessEqual(set(entry), {"category", "id", "notes"})
+            self.assertIn(categories[name.lower()], set(ur.CATEGORIES) - ur.INTERNAL_CATEGORIES)
+        self.assertEqual([name for name, repo_id in self.curated_ids.items() if repo_id in ids.values()], [])
+        self.assertEqual([link for link in local_links(guide) if not (ur.REPO_ROOT / link).is_file()], [])
+        self.assertIn("\n## License\n", guide)
+        self.assert_license_section(guide.split("\n## License\n")[1])
 
     def test_saved_data_files_load(self):
         """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""
