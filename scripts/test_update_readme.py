@@ -1334,8 +1334,8 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         """Run collect_repositories() with discovery on: each search finds the records in `search`, and seed lists
         link what their READMEs do.
 
-        `readme` is the README of the one seed list, SEED, or a dict of each seed list's README by its lower-case
-        owner/name, "" for one that can't be read. `arxiv` is the feed arXiv's API answers with, and `pinned` the
+        `readme` is the README of the one seed list, SEED, or a dict of each seed list's README by its owner/name,
+        "" for one that can't be read. `arxiv` is the feed arXiv's API answers with, and `pinned` the
         arXiv ids in data/pinned_papers.txt. With `scholar`, Google Scholar is searched too: it answers each of
         SCHOLAR_KEYWORDS with scholar[keyword], or with nothing; a name stands for scholar_result(name).
         `huggingface`, a FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404.
@@ -1380,7 +1380,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         ):
             final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{name}" for name in readmes],
                                            headers=self.TOKEN_HEADERS if token else {}, table=table,
-                                           rest={name: seed_meta(name) for name in readmes},
+                                           rest={name.lower(): seed_meta(name) for name in readmes},
                                            skip_search=False, pinned=pinned,
                                            keywords=self.SCHOLAR_KEYWORDS if scholar else ())
         self.seed_pass_log = log.getvalue()
@@ -1520,6 +1520,17 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                                          table={"saved/engine": gql_node(3, "saved/engine")})
         self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
                          [("saved/engine", ["seed/one"])])
+
+    def test_a_seed_list_counts_once_whatever_the_case_of_its_name(self):
+        """A seed list counts under its lower-case owner/name, however data/seed_sources.txt writes it: a repo it
+        links for the first time counts it under that name, and a repo the last run saved it for counts it once. Only
+        the list links new/engine, so the run must read it (#42)."""
+        saved = saved_record("saved/engine", id=3, seed_sources=["seed/two"])
+        table = {"saved/engine": gql_node(3, "saved/engine"), "new/engine": gql_node(4, "new/engine")}
+        readme = "https://github.com/saved/engine https://github.com/new/engine"
+        final, _, _ = self.run_seed_pass({"Seed/Two": readme}, {"Backtesting": [saved]}, table=table)
+        self.assertEqual({r["full_name"]: r["seed_sources"] for r in final["Backtesting"]},
+                         {"new/engine": ["seed/two"], "saved/engine": ["seed/two"]})
 
     def test_a_renamed_repo_counts_the_lists_that_link_its_old_name(self):
         """A saved repo that was renamed counts a list that links it by its old name, which isn't looked up again.
