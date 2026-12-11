@@ -1438,9 +1438,10 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     def test_pinned_papers_are_looked_up_without_a_token(self):
         """Without a token, the seed pass doesn't run, and the pinned papers that aren't saved as arXiv papers are
-        looked up on their own, in one request. One saved as a Google Scholar result is listed as an arXiv paper
-        in its place, as it is with a token, so it stays listed when the day's Scholar results replace the saved
-        ones, even when one of them links it. Those arXiv doesn't return are reported (#61)."""
+        looked up on their own, in one request, with or without a SerpApi key. One saved as a Google Scholar result
+        is listed as an arXiv paper in its place, as it is with a token, so it stays listed when the day's Scholar
+        results replace the saved ones, even when one of them links it. Those arXiv doesn't return are reported
+        (#61)."""
         saved_pin = saved_scholar_result("pinned", 1)
         saved_pin["html_url"] = "https://arxiv.org/abs/1706.10059"
         feed = arxiv_feed(("http://arxiv.org/abs/1706.10059v2", "Portfolio Management"),
@@ -1459,26 +1460,35 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                                    "https://scholar.example/a1": "scholar"})
         self.assertEqual([line for line in self.seed_pass_log.splitlines() if line.startswith("Pinned paper")],
                          ["Pinned paper 2412.99999 isn't listed: arXiv didn't return it"])
+        # Without a SerpApi key too, as in most local runs.
+        final, _, urls = self.run_seed_pass("", {"Research Papers & Articles": [self.ARXIV_PAPER]}, arxiv=feed,
+                                            pinned=["1904.00745", "2401.00001"], token=False)
+        self.assertEqual(urls, ["https://export.arxiv.org/api/query?id_list=1904.00745&max_results=1"])
+        self.assertEqual(sorted(r["html_url"] for r in final["Research Papers & Articles"]),
+                         ["https://arxiv.org/abs/1904.00745", "https://arxiv.org/abs/2401.00001"])
 
     def test_a_run_without_search_reports_pinned_papers_that_arent_listed(self):
-        """A run with --skip-search looks no pinned paper up, and reports each one that isn't listed. One saved as
-        a Google Scholar result is listed (#61)."""
-        saved_pin = saved_scholar_result("pinned", 1)
-        saved_pin["html_url"] = "https://arxiv.org/abs/1706.10059"
+        """A run with --skip-search looks no pinned paper up, and reports each one that isn't listed: one that isn't
+        saved as an arXiv paper, such as one saved as a Google Scholar result that expired. One saved as a Scholar
+        result that hasn't expired is listed (#61)."""
+        fresh, expired = saved_scholar_result("fresh", 1), saved_scholar_result("expired", 31)
+        fresh["html_url"], expired["html_url"] = "https://arxiv.org/abs/1706.10059", "https://arxiv.org/abs/1802.03042"
         urls = []
 
         def get(url, **kwargs):
             urls.append(url)
             raise AssertionError(f"unexpected HTTP GET: {url}")
 
+        pinned = ["1706.10059", "1802.03042", "2401.00001", "2412.99999"]
         with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
-            final, _ = self.run_collect({"Research Papers & Articles": [saved_pin, self.ARXIV_PAPER]}, curated={},
-                                        seeds=[], headers={}, pinned=["1706.10059", "2401.00001", "2412.99999"])
+            final, _ = self.run_collect({"Research Papers & Articles": [fresh, expired, self.ARXIV_PAPER]},
+                                        curated={}, seeds=[], headers={}, pinned=pinned)
         self.assertEqual(urls, [])
         self.assertEqual(sorted(r["html_url"] for r in final["Research Papers & Articles"]),
                          ["https://arxiv.org/abs/1706.10059", "https://arxiv.org/abs/2401.00001"])
+        report = "isn't listed: it isn't saved as an arXiv paper, and --skip-search doesn't look it up"
         self.assertEqual([line for line in log.getvalue().splitlines() if line.startswith("Pinned paper")],
-                         ["Pinned paper 2412.99999 isn't listed: it isn't saved, and --skip-search doesn't look it up"])
+                         [f"Pinned paper 1802.03042 {report}", f"Pinned paper 2412.99999 {report}"])
 
     SCHOLAR_KEYWORDS = ("alpha", "beta", "gamma", "delta")
     ARXIV_PAPER = {"type": "paper", "source": "arxiv", "full_name": "An arXiv Paper", "pushed_at": RECENT_PUSH,

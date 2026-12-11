@@ -1391,11 +1391,13 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     grouped = drop_huggingface_copies(dedupe_repositories(grouped))
     # By now curated_map also holds the seed lists and the new names of renamed curated repos.
     final = finalize_categories(grouped, curated_map, pinned_papers)
-    # Each pinned paper that isn't listed is reported, whatever ran (#61).
+    # Each pinned paper that isn't listed is reported, whatever ran (#61). After --skip-search, one saved as a Scholar
+    # result is listed until the result expires, so a missing one is one that isn't saved as an arXiv paper.
     listed = {paper["html_url"] for paper in final["Research Papers & Articles"]}
+    reason = ("it isn't saved as an arXiv paper, and --skip-search doesn't look it up" if skip_search
+              else "arXiv didn't return it")
     for arxiv_id in pinned_papers:
         if arxiv_url(arxiv_id) not in listed:
-            reason = "it isn't saved, and --skip-search doesn't look it up" if skip_search else "arXiv didn't return it"
             print(f"Pinned paper {arxiv_id} isn't listed: {reason}", file=sys.stderr)
     if not skip_search:
         describe_huggingface_entries(final)
