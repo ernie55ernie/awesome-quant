@@ -1191,6 +1191,14 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         # 3. Seed Sources Discovery
         if not get_api_key("GITHUB_TOKEN"):
             print("Skipping seed source discovery because GITHUB_TOKEN is not set in env or api_keys.json.", file=sys.stderr)
+            # The seed pass looks up the pinned papers that aren't saved as arXiv papers in its requests for the papers
+            # the lists link (#58). Without it, they're looked up on their own, so one saved as a Scholar result is
+            # listed as an arXiv paper in its place before the day's Scholar results replace the saved ones (#61).
+            pinned_ids = [arxiv_id for arxiv_id in pinned_papers if arxiv_url(arxiv_id) not in seen]
+            print(f"Looking up {len(pinned_ids)} pinned arXiv papers", file=sys.stderr)
+            for meta in fetch_arxiv_papers(pinned_ids).values():
+                grouped["Research Papers & Articles"][meta["html_url"]] = meta
+                seen.add(meta["html_url"])
         else:
             seed_sources = load_seed_sources()
             discovered: dict[str, dict[str, Any]] = {}
@@ -1294,10 +1302,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     grouped[category][page_url] = meta
                     seen.add(page_url)
 
-            for arxiv_id in pinned_papers:
-                if arxiv_url(arxiv_id) not in seen:
-                    print(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", file=sys.stderr)
-
         # 4. Keywords & SerpApi Discovery
         keywords_path = SCHOLAR_KEYWORDS_PATH
         if not keywords_path.exists():
@@ -1387,6 +1391,14 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     grouped = drop_huggingface_copies(dedupe_repositories(grouped))
     # By now curated_map also holds the seed lists and the new names of renamed curated repos.
     final = finalize_categories(grouped, curated_map, pinned_papers)
+    # Each pinned paper that isn't listed is reported, whatever ran (#61). After --skip-search, one saved as a Scholar
+    # result is listed until the result expires, so a missing one is one that isn't saved as an arXiv paper.
+    listed = {paper["html_url"] for paper in final["Research Papers & Articles"]}
+    reason = ("it isn't saved as an arXiv paper, and --skip-search doesn't look it up" if skip_search
+              else "arXiv didn't return it")
+    for arxiv_id in pinned_papers:
+        if arxiv_url(arxiv_id) not in listed:
+            print(f"Pinned paper {arxiv_id} isn't listed: {reason}", file=sys.stderr)
     if not skip_search:
         describe_huggingface_entries(final)
     return final
