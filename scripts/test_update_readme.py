@@ -89,6 +89,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     importing update_readme.py reads no keys (#37).
 36. A paper's entry gives its first author, year and first sentence, cut to 150 characters. The saved description
     keeps every author and the start of the abstract, or Google Scholar's publication details and snippet (#35).
+37. The README says it's generated, in a comment above its title and in its Contribution Guidelines, which link
+    CONTRIBUTING.md and the curated mappings, and its License section links both licenses. CONTRIBUTING.md's example
+    entry passes the curated checks, and each file the README or the guide links exists (#40).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -134,6 +137,12 @@ import scripts.update_readme as ur
 from scripts.test_github_metadata import (
     RECENT_PUSH, FakeGraphQL, FakeRestById, api_response, gql_node, rest_repo, saved_record,
 )
+
+
+def local_links(markdown):
+    """The targets of the markdown's links to files in the repo: not the ones to a URL or a heading."""
+    return [target for target in re.findall(r"\]\(([^)\s]+)\)", markdown)
+            if not re.match(r"[a-z][a-z0-9+.-]*:|#", target)]
 
 
 class TestUpdateReadme(unittest.TestCase):
@@ -497,6 +506,35 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertNotIn("Transaction Cost Analysis", readme)
         self.assertNotIn("No repositories found", readme)
         self.assertNotIn("Candidates to Review", readme)
+
+    def test_readme_says_its_generated_and_links_the_guide_and_the_licenses(self):
+        """The README says it's generated, in a comment above the title that anyone editing the file sees first, and
+        in its Contribution Guidelines, which link the curated mappings and CONTRIBUTING.md. Its License section links
+        both licenses, and each file the README links exists (#40)."""
+        readme = ur.generate_readme({
+            "Backtesting": [{"full_name": "dev/engine", "html_url": "https://github.com/dev/engine"}],
+        })
+        self.assertRegex(readme.splitlines()[0], r"^<!-- Generated .*CONTRIBUTING\.md.* -->$")
+        links = local_links(readme)
+        self.assertEqual(sorted(links), ["CONTRIBUTING.md", "LICENSE", "data/curated_mappings.json", "scripts/LICENSE"])
+        self.assertEqual([link for link in links if not (ur.REPO_ROOT / link).is_file()], [])
+
+    def test_the_contribution_guide_shows_an_entry_the_curated_checks_accept(self):
+        """CONTRIBUTING.md's example entry passes the checks the curated file's entries pass: its id loads and it
+        names a section, with no keys but category, id and notes. Each file the guide links exists (#40)."""
+        guide = (ur.REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        example = json.loads("{" + re.search(r"```json\n(.*?)```", guide, re.S).group(1) + "}")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "curated_mappings.json"
+            path.write_text(json.dumps(example), encoding="utf-8")
+            with mock.patch.object(ur, "CURATED_MAPPINGS_PATH", path), contextlib.redirect_stderr(io.StringIO()) as log:
+                categories, _, ids = ur.load_curated_mappings()
+        self.assertEqual(log.getvalue(), "")
+        self.assertEqual(sorted(ids), sorted(name.lower() for name in example))
+        for name, entry in example.items():
+            self.assertLessEqual(set(entry), {"category", "id", "notes"})
+            self.assertIn(categories[name.lower()], set(ur.CATEGORIES) - ur.INTERNAL_CATEGORIES)
+        self.assertEqual([link for link in local_links(guide) if not (ur.REPO_ROOT / link).is_file()], [])
 
     def test_saved_data_files_load(self):
         """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""

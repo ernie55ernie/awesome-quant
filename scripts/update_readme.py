@@ -1461,6 +1461,10 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     )
 
     lines: list[str] = [
+        # Above the title, so it's the first thing anyone editing the file sees. GitHub doesn't show it (#40).
+        "<!-- Generated every day by scripts/update_readme.py, so edits to this file are lost. "
+        "To change the list, see CONTRIBUTING.md. -->",
+        "",
         "# Awesome Quant",
         "",
         "A curated list of quantitative research, trading research, and market microstructure resources.",
@@ -1484,7 +1488,11 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         [
             "## Contribution Guidelines",
             "",
-            "Pull requests are welcome.",
+            # Contributions go to the files the run reads, not to the ones it writes (#40).
+            "Pull requests are welcome. This README is generated: a daily job rewrites it, so edits to it are lost. "
+            "To add a repo, or move one to another section, add or change its entry in "
+            "[data/curated_mappings.json](data/curated_mappings.json). [CONTRIBUTING.md](CONTRIBUTING.md) says what "
+            "an entry needs, and which files not to edit.",
             "",
             "Good additions should be:",
             "",
@@ -1498,6 +1506,11 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
             "## Disclaimer",
             "",
             "This repository is for research and education only. Nothing here is financial advice.",
+            "",
+            "## License",
+            "",
+            "This list, and everything else in the repository outside `scripts/`, is dedicated to the public domain "
+            "under [CC0-1.0](LICENSE). The code in `scripts/` is under the [MIT License](scripts/LICENSE).",
             "",
             "---",
             "",
