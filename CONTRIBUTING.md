@@ -22,7 +22,7 @@ Add an entry for the repo to [data/curated_mappings.json](data/curated_mappings.
 ```json
 "owner/name": {
   "category": "Backtesting",
-  "id": 123456789,
+  "id": 9999999999,
   "notes": "What it is, and why it belongs on the list"
 }
 ```
@@ -58,6 +58,7 @@ pull request is merged, the next daily run lists the repo.
 
 ## License
 
-By contributing, you agree to release your contribution under the repository's terms. The list, and everything else
-outside `scripts/`, is dedicated to the public domain under [CC0-1.0](LICENSE); the code in `scripts/` is under the
-[MIT License](scripts/LICENSE).
+The list, and everything else outside `scripts/`, is dedicated to the public domain under [CC0-1.0](LICENSE). The
+descriptions in the list and its data are quoted from the repos, papers, models and datasets they describe, and belong
+to their authors. The code in `scripts/` is under the [MIT License](scripts/LICENSE). By contributing, you agree to
+release your contribution under the same terms.

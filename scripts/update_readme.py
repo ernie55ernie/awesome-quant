@@ -1510,7 +1510,9 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
             "## License",
             "",
             "This list, and everything else in the repository outside `scripts/`, is dedicated to the public domain "
-            "under [CC0-1.0](LICENSE). The code in `scripts/` is under the [MIT License](scripts/LICENSE).",
+            "under [CC0-1.0](LICENSE). The descriptions in the list and its data are quoted from the repos, papers, "
+            "models and datasets they describe, and belong to their authors. The code in `scripts/` is under the "
+            "[MIT License](scripts/LICENSE).",
             "",
             "---",
             "",
