@@ -36,7 +36,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 20. Seed lists' GitHub and Hugging Face links are read up to the end of the name, and GitHub pages
     that aren't repos are skipped (#36).
 21. Papers pinned in data/pinned_papers.txt are never cut from Research Papers & Articles, and the seed
-    pass looks up the ones that aren't saved, even when no list links them (#58).
+    pass looks up the ones that aren't saved, even when no list links them (#58). Without a token, a run that
+    searches looks them up on their own. Each pinned paper that isn't listed is reported, after a run with
+    --skip-search too (#61).
 22. data/pinned_papers.txt names each pinned paper once, by an arXiv id (#58).
 23. A failed Google Scholar search is logged with the SerpApi key hidden, as given and as URL-encoded, and
     an error page is cut to 200 characters after the key is hidden (#32).
@@ -44,7 +46,7 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     already listed, and results without a link, are skipped. They're saved with the date they were found,
     stay while later searches find nothing, and are dropped 30 days after they were found. A pinned or
     linked paper saved as a Scholar result is looked up and listed as an arXiv paper in its place, so
-    replacing the Scholar results doesn't drop it (#32).
+    replacing the Scholar results doesn't drop it (#32). Without a token, a pinned one still is (#61).
 25. In a run that searches, saved Hugging Face models and datasets are looked up again before they're held
     to 5 likes or 500 downloads, as the ones the day's searches and seed lists find are. A model's date and
     task are asked for, and its task is labeled, not given as its description: each listed entry is
@@ -1240,13 +1242,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     SEED = "seed/awesome-quant"
 
-    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None, huggingface=None):
+    def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None, huggingface=None,
+                      token=True):
         """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
 
         `arxiv` is the feed arXiv's API answers with, and `pinned` the arXiv ids in data/pinned_papers.txt.
-        With `scholar`, Google Scholar is searched too: it answers each of SCHOLAR_KEYWORDS with a
-        scholar_result() for each name in scholar[keyword], or with nothing. `huggingface`, a
-        FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404.
+        With `scholar`, Google Scholar is searched too: it answers each of SCHOLAR_KEYWORDS with
+        scholar[keyword], or with nothing; a name stands for scholar_result(name). `huggingface`, a
+        FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404. Without `token`,
+        the run has no GitHub token, so the seed list isn't read.
         Returns the final lists, the GraphQL fake, and the URL of every GET request. The run's log is left
         in self.seed_pass_log.
         """
@@ -1271,19 +1275,21 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
         seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
                      "description": "A curated list of quant trading resources", "stargazers_count": 900}
-        keys = {"GITHUB_TOKEN": "test-token", "SERPAPI_KEY": "test-serpapi-key" if scholar else None}
+        keys = {"GITHUB_TOKEN": "test-token" if token else None, "SERPAPI_KEY": "test-serpapi-key" if scholar else None}
         with (
             mock.patch.object(ur, "get_api_key", keys.get),
             mock.patch.object(ur, "search_repositories", lambda query, headers: []),
             mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
             mock.patch.object(ur, "fetch_serpapi_scholar",
-                              lambda query, api_key: [scholar_result(name) for name in scholar.get(query, [])]),
+                              lambda query, api_key: [scholar_result(answer) if isinstance(answer, str) else answer
+                                                      for answer in scholar.get(query, [])]),
             mock.patch.object(ur.requests, "get", get),
             contextlib.redirect_stderr(io.StringIO()) as log,
         ):
             final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{self.SEED}"],
-                                           headers=self.TOKEN_HEADERS, table=table, rest={self.SEED: seed_meta},
+                                           headers=self.TOKEN_HEADERS if token else {}, table=table,
+                                           rest={self.SEED: seed_meta},
                                            skip_search=False, pinned=pinned,
                                            keywords=self.SCHOLAR_KEYWORDS if scholar else ())
         self.seed_pass_log = log.getvalue()
@@ -1389,7 +1395,8 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     def test_seed_pass_looks_up_pinned_papers(self):
         """Pinned papers that aren't saved are looked up with the linked ones, even when no list links them, and
-        those arXiv doesn't return are reported, whether a list links them or not (#58)."""
+        those arXiv doesn't return are reported, whether a list links them or not (#58). They aren't looked up
+        again (#61)."""
         saved_pinned = {"type": "paper", "source": "arxiv", "full_name": "Deep Hedging",
                         "html_url": "https://arxiv.org/abs/1802.03042", "description": "Authors: A. An abstract.",
                         "pushed_at": "2018-02-08T00:00:00Z"}
@@ -1428,6 +1435,50 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertEqual(sources, {"https://arxiv.org/abs/1706.10059": "arxiv",
                                    "https://arxiv.org/abs/2401.00002": "arxiv",
                                    "https://scholar.example/a1": "scholar"})
+
+    def test_pinned_papers_are_looked_up_without_a_token(self):
+        """Without a token, the seed pass doesn't run, and the pinned papers that aren't saved as arXiv papers are
+        looked up on their own, in one request. One saved as a Google Scholar result is listed as an arXiv paper
+        in its place, as it is with a token, so it stays listed when the day's Scholar results replace the saved
+        ones, even when one of them links it. Those arXiv doesn't return are reported (#61)."""
+        saved_pin = saved_scholar_result("pinned", 1)
+        saved_pin["html_url"] = "https://arxiv.org/abs/1706.10059"
+        feed = arxiv_feed(("http://arxiv.org/abs/1706.10059v2", "Portfolio Management"),
+                          ("http://arxiv.org/abs/1904.00745v4", "Deep Learning in Asset Pricing"))
+        # 2401.00001 is saved as an arXiv paper, and arXiv doesn't return 2412.99999.
+        pinned = ["1706.10059", "1904.00745", "2401.00001", "2412.99999"]
+        scholar = {"alpha": [{"title": "Portfolio Management", "link": "https://arxiv.org/abs/1706.10059"}, "a1"]}
+        final, _, urls = self.run_seed_pass("", {"Research Papers & Articles": [saved_pin, self.ARXIV_PAPER]},
+                                            arxiv=feed, pinned=pinned, scholar=scholar, token=False)
+        self.assertEqual(urls, ["https://export.arxiv.org/api/query"
+                                "?id_list=1706.10059,1904.00745,2412.99999&max_results=3"])
+        sources = {r["html_url"]: r["source"] for r in final["Research Papers & Articles"]}
+        self.assertEqual(sources, {"https://arxiv.org/abs/1706.10059": "arxiv",
+                                   "https://arxiv.org/abs/1904.00745": "arxiv",
+                                   "https://arxiv.org/abs/2401.00001": "arxiv",
+                                   "https://scholar.example/a1": "scholar"})
+        self.assertEqual([line for line in self.seed_pass_log.splitlines() if line.startswith("Pinned paper")],
+                         ["Pinned paper 2412.99999 isn't listed: arXiv didn't return it"])
+
+    def test_a_run_without_search_reports_pinned_papers_that_arent_listed(self):
+        """A run with --skip-search looks no pinned paper up, and reports each one that isn't listed. One saved as
+        a Google Scholar result is listed (#61)."""
+        saved_pin = saved_scholar_result("pinned", 1)
+        saved_pin["html_url"] = "https://arxiv.org/abs/1706.10059"
+        urls = []
+
+        def get(url, **kwargs):
+            urls.append(url)
+            raise AssertionError(f"unexpected HTTP GET: {url}")
+
+        with mock.patch.object(ur.requests, "get", get), contextlib.redirect_stderr(io.StringIO()) as log:
+            final, _ = self.run_collect({"Research Papers & Articles": [saved_pin, self.ARXIV_PAPER]}, curated={},
+                                        seeds=[], headers={}, pinned=["1706.10059", "2401.00001", "2412.99999"])
+        self.assertEqual(urls, [])
+        self.assertEqual(sorted(r["html_url"] for r in final["Research Papers & Articles"]),
+                         ["https://arxiv.org/abs/1706.10059", "https://arxiv.org/abs/2401.00001"])
+        self.assertEqual([line for line in log.getvalue().splitlines() if line.startswith("Pinned paper")],
+                         ["Pinned paper 2412.99999 isn't listed: it isn't saved, and --skip-search doesn't look it up"])
 
     SCHOLAR_KEYWORDS = ("alpha", "beta", "gamma", "delta")
     ARXIV_PAPER = {"type": "paper", "source": "arxiv", "full_name": "An arXiv Paper", "pushed_at": RECENT_PUSH,
