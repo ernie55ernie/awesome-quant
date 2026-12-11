@@ -518,5 +518,25 @@
     "category": "Data and Feeds",
     "id": 1191114524,
     "notes": "Self-hosted financial data MCP server: SEC filings and XBRL financials, 13F holdings, insider and congressional trades, short interest, FRED and daily prices"
+  },
+  "mfrdixon/ML_Finance_Codes": {
+    "category": "Machine Learning for Trading",
+    "id": 211357699,
+    "notes": "Code for the book Machine Learning in Finance: From Theory to Practice, by Dixon, Halperin and Bilokon; curated so the rule on stale repos keeps it, as nobody has pushed to it since 2020 (#42)"
+  },
+  "yli188/WorldQuant_alpha101_code": {
+    "category": "Alpha Research",
+    "id": 174425341,
+    "notes": "Code for the alphas of Kakushadze's paper 101 Formulaic Alphas; curated so the rule on stale repos keeps it, as nobody has pushed to it since 2019 (#42)"
+  },
+  "yhilpisch/dawp": {
+    "category": "Academic Resources",
+    "id": 38818864,
+    "notes": "Notebooks and code for Yves Hilpisch's book Derivatives Analytics with Python; curated so the rule on stale repos keeps it, as nobody has pushed to it since 2021 (#42)"
+  },
+  "MarcosCarreira/DermanPapers": {
+    "category": "Academic Resources",
+    "id": 49539138,
+    "notes": "Notebooks that replicate Emanuel Derman's quantitative finance papers; curated so the rule on stale repos keeps it, as nobody has pushed to it since 2017 (#42)"
   }
 }

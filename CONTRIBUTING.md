@@ -40,6 +40,10 @@ A curated repo is listed in its section whatever its stars, activity or descript
 section. So the pull request is where it's judged, by the criteria in the README's Contribution Guidelines. Once the
 pull request is merged, the next daily run lists the repo.
 
+A repo nobody has pushed to in five years is listed only if it's curated, or two or more of the lists in
+`data/seed_sources.txt` link it. `data/candidates_to_review.md` names the others the run would have listed, with
+the section each would be in.
+
 ## Other changes
 
 - **A curated list to read links from:** add its GitHub URL to [data/seed_sources.txt](data/seed_sources.txt), and

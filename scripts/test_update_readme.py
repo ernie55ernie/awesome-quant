@@ -100,6 +100,11 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     up to SEED_LISTS_COUNTED lists, so a repo that two lists link ranks above one that one list links. A list the run
     can't read keeps what the last run saved for it, and one that isn't a seed list any more counts for nothing.
     The lists are saved with listed entries and candidates (#42).
+39. An entry names its repo's license, says "no license" for a repo without one, and "custom license" for one
+    GitHub can't match to a standard license, and the README says what the two mean. A GitHub repo nobody has
+    pushed to for STALE_AFTER_DAYS, which fewer than STALE_SEED_LISTS seed lists link, is listed only if it's
+    curated: the next repo takes its place, and one that would have been listed goes to Candidates to Review,
+    whose log names the section it would be in (#42).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -507,6 +512,43 @@ class TestUpdateReadme(unittest.TestCase):
         final = ur.finalize_categories(grouped, {name: "Source Lists" for name in lists})
         self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]), sorted(lists))
 
+    def test_a_stale_repo_gives_its_place_to_the_next_repo(self):
+        """A GitHub repo nobody has pushed to for STALE_AFTER_DAYS takes no place, so the next repo takes the one it
+        would have had. One that would have been listed goes to Candidates to Review, after the candidates there, as
+        a copy that names its section, and one that wouldn't have been is dropped. A repo STALE_SEED_LISTS seed lists
+        link isn't stale, nor is a curated one, one pushed to STALE_AFTER_DAYS ago, one without a push date, an old
+        paper or an old model (#42)."""
+        old, limit = pushed_days_ago(ur.STALE_AFTER_DAYS + 1), ur.CATEGORY_LIMIT
+        # Stars 1,000 apart, so a date or a list, which add less, doesn't change the order.
+        engines = section((f"dev/engine{i}", 100_000 - 1000 * i) for i in range(limit + 4))
+        for i, change in {
+            0: {"pushed_at": old},  # the best repo: a candidate for review
+            1: {"pushed_at": old, "seed_sources": [f"seed/list{n}" for n in range(ur.STALE_SEED_LISTS)]},
+            2: {"pushed_at": old, "seed_sources": ["seed/list0"]},
+            3: {"pushed_at": pushed_days_ago(ur.STALE_AFTER_DAYS)},
+            4: {"pushed_at": None},
+            5: {"pushed_at": old},  # curated
+            limit - 1: {"pushed_at": old},  # in the last place it could have had: a candidate for review
+            limit: {"pushed_at": old},  # the first repo below the cut, which is dropped
+        }.items():
+            engines[f"https://github.com/dev/engine{i}"].update(change)
+        paper = {"type": "paper", "source": "arxiv", "full_name": "Paper", "html_url": ur.arxiv_url("1706.10059"),
+                 "pushed_at": old}
+        model = saved_hf_record("org/model", 10, 1000, pushed_at=old)
+        unsorted = saved_record("dev/tool")
+        final = ur.finalize_categories({
+            "Backtesting": engines,
+            "Research Papers & Articles": {paper["html_url"]: paper},
+            "AI Models & Datasets": {model["html_url"]: model},
+            "Candidates to Review": {unsorted["html_url"]: unsorted},
+        }, {"dev/engine5": "Backtesting"})
+        self.assertEqual([r["full_name"] for r in final["Backtesting"]],
+                         [f"dev/engine{i}" for i in range(limit + 4) if i not in (0, 2, limit - 1, limit)])
+        self.assertEqual([(r["full_name"], r.get("stale_section")) for r in final["Candidates to Review"]],
+                         [("dev/tool", None)] + [(f"dev/engine{i}", "Backtesting") for i in (0, 2, limit - 1)])
+        self.assertNotIn("stale_section", engines["https://github.com/dev/engine0"])
+        self.assertEqual((final["Research Papers & Articles"], final["AI Models & Datasets"]), ([paper], [model]))
+
     def test_candidates_purged_from_public_readme(self):
         """Verify Candidates to Review is absent from public README and preserved internally."""
         readme_text = ur.README_PATH.read_text(encoding="utf-8")
@@ -661,6 +703,29 @@ class TestUpdateReadme(unittest.TestCase):
             ur.CANDIDATES_MD_PATH = original_md_path
             ur.DATA_PATH = original_data_path
 
+    def test_an_entry_names_its_license(self):
+        """An entry names its repo's license, as saved or as GitHub's search gives it. One without a license says
+        "no license", and one whose license GitHub couldn't match to a standard license, NOASSERTION, says "custom
+        license". The README says what the two mean (#42)."""
+        def label(license_info):
+            return ur.repo_to_markdown(saved_record("dev/engine", license=license_info)).rsplit(" · ", 1)[1]
+
+        cases = [
+            ("MIT", "license MIT"),
+            ({"key": "apache-2.0", "name": "Apache License 2.0", "spdx_id": "Apache-2.0"}, "license Apache-2.0"),
+            ({"spdx_id": None, "name": "A License"}, "license A License"),
+            (None, "no license"),
+            ("", "no license"),
+            ({}, "no license"),
+            ("NOASSERTION", "custom license"),
+            ({"key": "other", "name": "Other", "spdx_id": "NOASSERTION"}, "custom license"),
+        ]
+        self.assertEqual([label(value) for value, _ in cases], [expected for _, expected in cases])
+        readme = " ".join(ur.generate_readme({"Backtesting": [saved_record("dev/engine")]}).split())
+        self.assertIn("*no license* means the repo has no license file, which [generally means]"
+                      "(https://choosealicense.com/no-permission/) no permission", readme)
+        self.assertIn("*custom license* means GitHub couldn't match its license to a standard one", readme)
+
     def test_topics_are_saved(self):
         """GitHub repos and candidates are saved with their topics, so a run that can't look them up still
         classifies on them (#51)."""
@@ -701,6 +766,17 @@ class TestRulesWithCuratedMappingsAndSearches(unittest.TestCase):
                      "labinatorsolutions/awesome-institutional-trading"):
             with self.subTest(name=name):
                 self.assertEqual(curated.get(name), "Source Lists")
+
+    def test_references_the_rule_on_stale_repos_would_drop_are_curated(self):
+        """Four references nobody has pushed to in five years, which fewer than two seed lists link, are curated in
+        the sections they're listed in, so the rule on stale repos keeps them (#42)."""
+        curated, _, _ = ur.load_curated_mappings()
+        for name, section in (("mfrdixon/ml_finance_codes", "Machine Learning for Trading"),
+                              ("yli188/worldquant_alpha101_code", "Alpha Research"),
+                              ("yhilpisch/dawp", "Academic Resources"),
+                              ("marcoscarreira/dermanpapers", "Academic Resources")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
 
     def test_repos_whose_topics_tip_a_tie_to_the_wrong_section_are_curated(self):
         """Their text ties the right section with others, and their topics add a point to another of those (#51)."""
@@ -854,6 +930,11 @@ def section(names_and_stars):
     """A category as collect_repositories() groups it, {html_url: record}, from (name, stars) pairs."""
     records = (saved_record(name, stars=stars, stargazers_count=stars) for name, stars in names_and_stars)
     return {record["html_url"]: record for record in records}
+
+
+def pushed_days_ago(days):
+    """A push date `days` days before now, as GitHub gives it."""
+    return (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def scholar_result(name):
@@ -1554,6 +1635,59 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         candidates = json.loads((tmp / "candidates.json").read_text(encoding="utf-8"))
         self.assertEqual([r["seed_sources"] for r in saved["Backtesting"]], [["seed/one"]])
         self.assertEqual([r["seed_sources"] for r in candidates], [["seed/one", "seed/two"]])
+
+    def test_the_candidates_log_lists_stale_repos_last_with_their_sections(self):
+        """The candidates log lists the repos kept out as stale after the other candidates, under a heading, each with
+        the section it would be in. The saved candidates don't keep the section: each run works it out again (#42)."""
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        tmp = Path(tmp_dir.name)
+        stale = dict(saved_record("old/engine", pushed_at="2019-03-07T21:49:49Z"), stale_section="Backtesting")
+        unsorted = saved_record("some/tool", description="Tools for quants")
+        heading = f"\n## Not pushed to in {ur.STALE_AFTER_DAYS // 365} years\n"
+        logs, saved = [], []
+        with mock.patch.multiple(ur, DATA_DIR=tmp, DATA_PATH=tmp / "github_repos.json",
+                                 CANDIDATES_JSON_PATH=tmp / "candidates.json",
+                                 CANDIDATES_MD_PATH=tmp / "candidates.md"):
+            for candidates in ([stale, unsorted], [stale], [unsorted], []):
+                ur.save_data({"Backtesting": [], "Candidates to Review": candidates})
+                logs.append((tmp / "candidates.md").read_text(encoding="utf-8"))
+                saved.append(json.loads((tmp / "candidates.json").read_text(encoding="utf-8")))
+        self.assertEqual([(c["full_name"], "stale_section" in c) for c in saved[0]],
+                         [("old/engine", False), ("some/tool", False)])
+        both, only_stale, only_unsorted, none = logs
+        self.assertIn("**Total candidates pending review:** 2", both)
+        others, stale_part = both.split(heading)
+        self.assertIn("- [some/tool](https://github.com/some/tool) — Tools for quants", others)
+        self.assertNotIn("old/engine", others)
+        self.assertIn("- [old/engine](https://github.com/old/engine) — ", stale_part)
+        self.assertIn(" · updated 2019-03-07 · would be in Backtesting\n", stale_part)
+        self.assertNotIn("some/tool", stale_part)
+        self.assertNotIn("_No candidates pending review._", only_stale)
+        self.assertNotIn(heading, only_unsorted)
+        self.assertIn("_No candidates pending review._", none)
+        self.assertNotIn(heading, none)
+
+    def test_a_stale_repo_stays_a_candidate_from_run_to_run(self):
+        """A saved repo nobody has pushed to for STALE_AFTER_DAYS goes to Candidates to Review, and is saved there
+        without its section. The next run, which loads it from there, keeps it out of the section again (#42)."""
+        fresh = [saved_record(f"dev/engine{i}", stars=100 + i, stargazers_count=100 + i)
+                 for i in range(ur.CATEGORY_LIMIT)]
+        stale = saved_record("old/engine", stars=5000, stargazers_count=5000,
+                             pushed_at=pushed_days_ago(ur.STALE_AFTER_DAYS + 30))
+        names = sorted(repo["full_name"] for repo in fresh)
+        final, _ = self.run_collect({"Backtesting": fresh + [stale]}, curated={}, seeds=[], headers={})
+        self.assertEqual(sorted(r["full_name"] for r in final["Backtesting"]), names)
+        self.assertEqual([(r["full_name"], r.get("stale_section")) for r in final["Candidates to Review"]],
+                         [("old/engine", "Backtesting")])
+        ur.save_data(final)  # to run_collect()'s files
+        saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))
+        candidates = json.loads(ur.CANDIDATES_JSON_PATH.read_text(encoding="utf-8"))
+        self.assertEqual([(c["full_name"], "stale_section" in c) for c in candidates], [("old/engine", False)])
+        again, _ = self.run_collect(saved, curated={}, seeds=[], headers={}, candidates=candidates)
+        self.assertEqual(sorted(r["full_name"] for r in again["Backtesting"]), names)
+        self.assertEqual([(r["full_name"], r.get("stale_section")) for r in again["Candidates to Review"]],
+                         [("old/engine", "Backtesting")])
 
     def test_pinned_papers_are_never_cut(self):
         """An old pinned paper keeps its place among more than 50 newer papers, and is listed by date (#58)."""

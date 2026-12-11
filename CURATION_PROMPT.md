@@ -28,7 +28,7 @@ Exclude:
 - generic finance dashboards
 - pure trading bots with no research framework
 - get-rich-quick projects
-- repos with unclear license or suspicious content
+- repos with suspicious content
 - duplicate forks unless the fork is clearly more maintained than the original
 
 Quality criteria:
@@ -93,11 +93,13 @@ A curated list of quantitative research, trading research, and market microstruc
 
 For each resource, use this format:
 
-- [repo-name](repo-url) — concise one-line description. `language`, `stars`, `last update`
+- [repo-name](repo-url) — concise one-line description. `language`, `stars`, `last update`, license
 
 Rules:
 - Do not hallucinate repos.
 - Do not invent stars, descriptions, licenses, or update dates.
+- List a repo whatever its license, and name the license in its entry: "no license" for a repo without a
+  license file, and "custom license" for one whose license GitHub can't match to a standard one.
 - Only include repos from verified GitHub metadata.
 - Prefer fewer high-quality entries over many weak entries.
 - Keep descriptions concise and useful.
@@ -173,7 +175,9 @@ Instructions:
     - track which seed source discovered each resource
     - if a resource appears in multiple seed sources, increase its priority
 11. Prefer resources that appear in multiple reputable lists, are actively maintained, or have strong research value.
-12. Put weak, stale, or uncertain resources into `Candidates to Review` instead of the main list.
+12. Put weak, stale, or uncertain resources into `Candidates to Review` instead of the main list. A GitHub repo
+    nobody has pushed to in five years is stale, unless two or more seed lists link it, and is listed only if
+    it's curated.
 13. Exclude:
     - signal-selling projects
     - pure trading bots without research value
