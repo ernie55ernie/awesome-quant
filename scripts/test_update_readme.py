@@ -1448,7 +1448,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         readme = "\n".join([
             "https://github.com/new/engine",
             "https://github.com/New/Engine",  # the same repo, looked up once
-            "https://github.com/old/name",  # renamed to new/name
+            "https://github.com/old/name",  # renamed to New/Name, a name with capitals
             "https://github.com/gone/repo",  # not found
             "https://github.com/tiny/repo",  # too few stars
             "https://github.com/Saved/Engine",  # already listed as saved/engine, so not looked up
@@ -1456,7 +1456,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         table = {
             "saved/engine": gql_node(1, "saved/engine"),
             "new/engine": gql_node(2, "new/engine"),
-            "old/name": gql_node(3, "new/name"),
+            "old/name": gql_node(3, "New/Name"),
             "tiny/repo": gql_node(4, "tiny/repo", stars=5),
         }
         final, fake, urls = self.run_seed_pass(readme, {"Backtesting": [saved_record("saved/engine")]}, table=table)
@@ -1466,8 +1466,8 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         # Each repo the list links counts it: the saved one, and the renamed one, linked by its old name (#42).
         listed = sorted((cat, r["full_name"], r["seed_sources"]) for cat, repos in final.items() for r in repos)
         self.assertEqual(listed, [
+            ("Backtesting", "New/Name", [self.SEED]),
             ("Backtesting", "new/engine", [self.SEED]),
-            ("Backtesting", "new/name", [self.SEED]),
             ("Backtesting", "saved/engine", [self.SEED]),
             ("Source Lists", self.SEED, []),
         ])
@@ -1534,20 +1534,21 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
 
     def test_a_renamed_repo_counts_the_lists_that_link_its_old_name(self):
         """A saved repo that was renamed counts a list that links it by its old name, which isn't looked up again.
-        Without a token, the run doesn't learn of the rename, and the searches find the repo under its new name:
-        it keeps the lists saved for its old name, matched by its id (#42)."""
+        The new name has capitals, as many do, and names are matched in lower case. Without a token, the run doesn't
+        learn of the rename, and the searches find the repo under its new name: it keeps the lists saved for its old
+        name, matched by its id (#42)."""
         final, fake, _ = self.run_seed_pass("https://github.com/Old/Name",
                                             {"Backtesting": [saved_record("old/name", id=5)]},
-                                            table={"old/name": gql_node(5, "new/name")})
+                                            table={"old/name": gql_node(5, "New/Name")})
         self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
-                         [("new/name", [self.SEED])])
+                         [("New/Name", [self.SEED])])
         self.assertEqual(fake.queries[1:], [])
 
         saved = saved_record("old/name", id=5, seed_sources=[self.SEED])
         final, _, _ = self.run_seed_pass("", {"Backtesting": [saved]}, token=False,
-                                         search=[saved_record("new/name", id=5)])
+                                         search=[saved_record("New/Name", id=5)])
         self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
-                         [("new/name", [self.SEED])])
+                         [("New/Name", [self.SEED])])
 
     def test_candidates_are_saved_with_their_seed_lists(self):
         """A candidate is saved with the seed lists that link it, as a listed entry is, for a run that lists it
