@@ -176,8 +176,8 @@ Instructions:
     - if a resource appears in multiple seed sources, increase its priority
 11. Prefer resources that appear in multiple reputable lists, are actively maintained, or have strong research value.
 12. Put weak, stale, or uncertain resources into `Candidates to Review` instead of the main list. A GitHub repo
-    nobody has pushed to in five years is stale, unless two or more seed lists link it, and is listed only if
-    it's curated.
+    nobody has pushed to in five years is stale, unless two or more seed lists link it. Unless it's curated, a
+    stale repo gives its place in a full section to any repo that isn't stale.
 13. Exclude:
     - signal-selling projects
     - pure trading bots without research value

@@ -101,10 +101,11 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     can't read keeps what the last run saved for it, and one that isn't a seed list any more counts for nothing.
     The lists are saved with listed entries and candidates (#42).
 39. An entry names its repo's license, says "no license" for a repo without one, and "custom license" for one
-    GitHub can't match to a standard license, and the README says what the two mean. A GitHub repo nobody has
-    pushed to for STALE_AFTER_DAYS, which fewer than STALE_SEED_LISTS seed lists link, is listed only if it's
-    curated: the next repo takes its place, and one that would have been listed goes to Candidates to Review,
-    whose log names the section it would be in (#42).
+    GitHub can't match to a standard license, and the README says what the two mean. A section's places go to
+    repos that aren't stale first: a GitHub repo nobody has pushed to for STALE_AFTER_DAYS, which fewer than
+    STALE_SEED_LISTS seed lists link and which isn't curated, keeps its place only if no other repo can take it.
+    One that would have been listed but loses its place goes to Candidates to Review, whose log names the section
+    it would be in (#42).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -508,20 +509,29 @@ class TestUpdateReadme(unittest.TestCase):
     def test_curated_repos_are_never_cut(self):
         """With more curated repos than places, every curated repo stays and no other repo gets in (#30)."""
         lists = [f"seed/list{i}" for i in range(ur.LONGER_CATEGORIES["Source Lists"] + 2)]
-        grouped = {"Source Lists": section([(name, 40) for name in lists] + [("big/awesome-quant", 9000)])}
+        others = [(f"big/awesome-quant{i}", 9000 + i) for i in range(3)]
+        grouped = {"Source Lists": section([(name, 40) for name in lists] + others)}
         final = ur.finalize_categories(grouped, {name: "Source Lists" for name in lists})
         self.assertEqual(sorted(r["full_name"] for r in final["Source Lists"]), sorted(lists))
 
-    def test_a_stale_repo_gives_its_place_to_the_next_repo(self):
-        """A GitHub repo nobody has pushed to for STALE_AFTER_DAYS takes no place, so the next repo takes the one it
-        would have had. One that would have been listed goes to Candidates to Review, after the candidates there, as
-        a copy that names its section, and one that wouldn't have been is dropped. A repo STALE_SEED_LISTS seed lists
-        link isn't stale, nor is a curated one, one pushed to STALE_AFTER_DAYS ago, one without a push date, an old
-        paper or an old model (#42)."""
+    def test_a_stale_repo_gives_its_place_to_a_repo_that_isnt_stale(self):
+        """A section's places go to repos that aren't stale first, each in score order, so a GitHub repo nobody has
+        pushed to for STALE_AFTER_DAYS keeps its place only if no other repo is left to take it, and the best stale
+        repos keep theirs. One that would have been listed but loses its place goes to Candidates to Review, after the
+        candidates there, as a copy that names its section, and one that wouldn't have been is dropped. A repo
+        STALE_SEED_LISTS seed lists link isn't stale, nor is a curated one, one pushed to STALE_AFTER_DAYS ago, one
+        without a push date, an old paper or an old model (#42)."""
         old, limit = pushed_days_ago(ur.STALE_AFTER_DAYS + 1), ur.CATEGORY_LIMIT
-        # Stars 1,000 apart, so a date or a list, which add less, doesn't change the order.
-        engines = section((f"dev/engine{i}", 100_000 - 1000 * i) for i in range(limit + 4))
-        for i, change in {
+
+        def ranked_section(prefix, count, changes):
+            # Stars 1,000 apart, so a date or a list, which add less, doesn't change the order.
+            repos = section((f"dev/{prefix}{i}", 100_000 - 1000 * i) for i in range(count))
+            for i, change in changes.items():
+                repos[f"https://github.com/dev/{prefix}{i}"].update(change)
+            return repos
+
+        # Enough repos that aren't stale for every place.
+        engines = ranked_section("engine", limit + 4, {
             0: {"pushed_at": old},  # the best repo: a candidate for review
             1: {"pushed_at": old, "seed_sources": [f"seed/list{n}" for n in range(ur.STALE_SEED_LISTS)]},
             2: {"pushed_at": old, "seed_sources": ["seed/list0"]},
@@ -530,24 +540,31 @@ class TestUpdateReadme(unittest.TestCase):
             5: {"pushed_at": old},  # curated
             limit - 1: {"pushed_at": old},  # in the last place it could have had: a candidate for review
             limit: {"pushed_at": old},  # the first repo below the cut, which is dropped
-        }.items():
-            engines[f"https://github.com/dev/engine{i}"].update(change)
+        })
+        # Two places more than the repos that aren't stale: the two best stale repos keep theirs.
+        models = ranked_section("model", limit + 2, {i: {"pushed_at": old} for i in (0, 10, limit - 2, limit)})
         paper = {"type": "paper", "source": "arxiv", "full_name": "Paper", "html_url": ur.arxiv_url("1706.10059"),
                  "pushed_at": old}
         model = saved_hf_record("org/model", 10, 1000, pushed_at=old)
         unsorted = saved_record("dev/tool")
         final = ur.finalize_categories({
             "Backtesting": engines,
+            "Risk Modeling": models,
             "Research Papers & Articles": {paper["html_url"]: paper},
             "AI Models & Datasets": {model["html_url"]: model},
             "Candidates to Review": {unsorted["html_url"]: unsorted},
         }, {"dev/engine5": "Backtesting"})
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"dev/engine{i}" for i in range(limit + 4) if i not in (0, 2, limit - 1, limit)])
+        self.assertEqual([r["full_name"] for r in final["Risk Modeling"]],
+                         [f"dev/model{i}" for i in range(limit + 2) if i not in (limit - 2, limit)])
         self.assertEqual([(r["full_name"], r.get("stale_section")) for r in final["Candidates to Review"]],
-                         [("dev/tool", None)] + [(f"dev/engine{i}", "Backtesting") for i in (0, 2, limit - 1)])
+                         [("dev/tool", None)] + [(f"dev/engine{i}", "Backtesting") for i in (0, 2, limit - 1)]
+                         + [(f"dev/model{limit - 2}", "Risk Modeling")])
         self.assertNotIn("stale_section", engines["https://github.com/dev/engine0"])
         self.assertEqual((final["Research Papers & Articles"], final["AI Models & Datasets"]), ([paper], [model]))
+        # Alone in their sections, they would keep their places if they were stale.
+        self.assertEqual([ur.is_stale(record) for record in (paper, model)], [False, False])
 
     def test_candidates_purged_from_public_readme(self):
         """Verify Candidates to Review is absent from public README and preserved internally."""
@@ -1669,8 +1686,9 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertNotIn(heading, none)
 
     def test_a_stale_repo_stays_a_candidate_from_run_to_run(self):
-        """A saved repo nobody has pushed to for STALE_AFTER_DAYS goes to Candidates to Review, and is saved there
-        without its section. The next run, which loads it from there, keeps it out of the section again (#42)."""
+        """A saved repo nobody has pushed to for STALE_AFTER_DAYS gives its place to the section's other repos, goes
+        to Candidates to Review, and is saved there without its section. The next run, which loads it from there,
+        keeps it out of the section again (#42)."""
         fresh = [saved_record(f"dev/engine{i}", stars=100 + i, stargazers_count=100 + i)
                  for i in range(ur.CATEGORY_LIMIT)]
         stale = saved_record("old/engine", stars=5000, stargazers_count=5000,

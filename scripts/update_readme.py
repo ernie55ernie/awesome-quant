@@ -307,8 +307,8 @@ MAX_DAYS_SINCE_PUSH = 3650
 SEED_LIST_BOOST = 150.0
 SEED_LISTS_COUNTED = 4
 # A GitHub repo nobody has pushed to for STALE_AFTER_DAYS (five years) is stale, unless STALE_SEED_LISTS seed lists
-# link it. A section lists a stale repo only if it's curated, and gives the place it would have had to the next repo
-# (#42). MAX_DAYS_SINCE_PUSH leaves out older repos, but not curated ones.
+# link it. A section's places go to repos that aren't stale first, so a stale repo keeps its place only if no other
+# repo is left to take it (#42). MAX_DAYS_SINCE_PUSH leaves out older repos, but not curated ones.
 STALE_AFTER_DAYS = 1825
 STALE_SEED_LISTS = 2
 # Google Scholar results take at most 10 of Research Papers & Articles' 50 places. Each run's results
@@ -1132,9 +1132,9 @@ def finalize_categories(
     id is in `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes
     past its limit only when more entries than that are pinned in it. Each section stays in score order.
 
-    A stale repo (is_stale()) that isn't curated takes no place, so the next repo takes the one it would have had.
-    One that would have been listed goes to Candidates to Review instead, after the others there, as a copy whose
-    "stale_section" names the section it would be in (#42).
+    The places that aren't pinned go to repos that aren't stale (is_stale()) first, so a stale repo keeps its place
+    only if no other repo is left to take it. A stale repo that would have been listed but loses its place goes to
+    Candidates to Review instead, after the others there, as a copy whose "stale_section" names its section (#42).
     """
     pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
@@ -1147,17 +1147,12 @@ def finalize_categories(
         limit = LONGER_CATEGORIES.get(category, CATEGORY_LIMIT)
         pinned = [(repo.get("full_name") or "").strip().lower() in curated or repo.get("html_url") in pinned_urls
                   for repo in repos]
-        room = limit - sum(pinned)
+        room = max(0, limit - sum(pinned))
         unpinned = [repo for repo, is_pinned in zip(repos, pinned) if not is_pinned]
-        stale.extend(dict(repo, stale_section=category) for repo in unpinned[:max(room, 0)] if is_stale(repo))
-        kept: list[dict[str, Any]] = []
-        for repo, is_pinned in zip(repos, pinned):
-            if is_pinned:
-                kept.append(repo)
-            elif room > 0 and not is_stale(repo):
-                kept.append(repo)
-                room -= 1
-        final[category] = kept
+        # The repos that aren't stale, then the stale ones, each in score order: a sort keeps the order of equal keys.
+        placed = {id(repo) for repo in sorted(unpinned, key=is_stale)[:room]}
+        stale.extend(dict(repo, stale_section=category) for repo in unpinned[:room] if id(repo) not in placed)
+        final[category] = [repo for repo, is_pinned in zip(repos, pinned) if is_pinned or id(repo) in placed]
     if stale:
         final.setdefault("Candidates to Review", []).extend(stale)
     return final
@@ -1728,8 +1723,8 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             f"## Not pushed to in {years} years",
             "",
             f"Each of these would be listed in the section it names, but nobody has pushed to it in {years} years, "
-            f"and fewer than {STALE_SEED_LISTS} seed lists link it (#42). To list one anyway, curate it in "
-            "data/curated_mappings.json.",
+            f"fewer than {STALE_SEED_LISTS} seed lists link it, and a repo that isn't stale took its place (#42). To "
+            "list one anyway, curate it in data/curated_mappings.json.",
             "",
             *stale,
             "",
