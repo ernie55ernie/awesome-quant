@@ -1485,42 +1485,43 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         return final, fake, urls
 
     def test_seed_pass_skips_saved_papers_and_models(self):
-        """Saved papers and models are found by their page URL, so they aren't looked up again (#28)."""
+        """Saved papers and models are found by their page URL, so they aren't looked up again (#28). The dataset's id
+        has capitals, as many Hugging Face ids do, and the list that links it counts all the same (#42)."""
         saved_paper = {"type": "paper", "source": "arxiv", "full_name": "Saved Paper",
                        "html_url": "https://arxiv.org/abs/2401.00001", "description": "Authors: A. An abstract.",
                        "pushed_at": RECENT_PUSH}
-        saved_dataset = {"type": "huggingface_dataset", "source": "huggingface", "full_name": "quant/ticks",
-                         "html_url": "https://huggingface.co/datasets/quant/ticks", "description": "Tick data",
+        saved_dataset = {"type": "huggingface_dataset", "source": "huggingface", "full_name": "Quant/Ticks",
+                         "html_url": "https://huggingface.co/datasets/Quant/Ticks", "description": "Tick data",
                          "stargazers_count": 10, "downloads": 1000, "pushed_at": RECENT_PUSH}
         readme = "\n".join([
             "http://arxiv.org/abs/2401.00001",  # saved, linked over http
             "https://arxiv.org/abs/2401.00002",
-            "https://huggingface.co/datasets/quant/ticks",
+            "https://huggingface.co/datasets/Quant/Ticks",
             "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=123",
         ])
         final, _, urls = self.run_seed_pass(
             readme,
             {"Research Papers & Articles": [saved_paper], "AI Models & Datasets": [saved_dataset]},
             arxiv=arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution")),
-            huggingface=FakeHuggingFace(api={"datasets/quant/ticks": hf_item("quant/ticks", 10, 1000)}),
+            huggingface=FakeHuggingFace(api={"datasets/Quant/Ticks": hf_item("Quant/Ticks", 10, 1000)}),
         )
         # The saved dataset is looked up once, as every saved one is refreshed, and the seed pass doesn't look
         # it up again. Listed, its card is read (#33).
         self.assertEqual(urls, [
-            "https://huggingface.co/api/datasets/quant/ticks",
+            "https://huggingface.co/api/datasets/Quant/Ticks",
             "https://export.arxiv.org/api/query?id_list=2401.00002&max_results=1",
-            "https://huggingface.co/datasets/quant/ticks/raw/main/README.md",
+            "https://huggingface.co/datasets/Quant/Ticks/raw/main/README.md",
         ])
         listed = sorted((cat, r["html_url"]) for cat, repos in final.items() for r in repos)
         self.assertEqual(listed, [
-            ("AI Models & Datasets", "https://huggingface.co/datasets/quant/ticks"),
+            ("AI Models & Datasets", "https://huggingface.co/datasets/Quant/Ticks"),
             ("Research Papers & Articles", "https://arxiv.org/abs/2401.00001"),
             ("Research Papers & Articles", "https://arxiv.org/abs/2401.00002"),
             ("Source Lists", f"https://github.com/{self.SEED}"),
         ])
         # The saved paper and dataset count the list that links them too, and the list doesn't count itself (#42).
         self.assertEqual({r["html_url"]: r["seed_sources"] for repos in final.values() for r in repos}, {
-            "https://huggingface.co/datasets/quant/ticks": [self.SEED],
+            "https://huggingface.co/datasets/Quant/Ticks": [self.SEED],
             "https://arxiv.org/abs/2401.00001": [self.SEED],
             "https://arxiv.org/abs/2401.00002": [self.SEED],
             f"https://github.com/{self.SEED}": [],
