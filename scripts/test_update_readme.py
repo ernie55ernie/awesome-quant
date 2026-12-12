@@ -520,7 +520,8 @@ class TestUpdateReadme(unittest.TestCase):
         repos keep theirs. One that would have been listed but loses its place goes to Candidates to Review, after the
         candidates there, as a copy that names its section, and one that wouldn't have been is dropped. A repo
         STALE_SEED_LISTS seed lists link isn't stale, nor is a curated one, one pushed to STALE_AFTER_DAYS ago, one
-        without a push date, an old paper or an old model (#42)."""
+        without a push date, an old paper or an old model. A curated repo takes only its own place, however high it
+        ranks (#42)."""
         old, limit = pushed_days_ago(ur.STALE_AFTER_DAYS + 1), ur.CATEGORY_LIMIT
 
         def ranked_section(prefix, count, changes):
@@ -541,7 +542,8 @@ class TestUpdateReadme(unittest.TestCase):
             limit - 1: {"pushed_at": old},  # in the last place it could have had: a candidate for review
             limit: {"pushed_at": old},  # the first repo below the cut, which is dropped
         })
-        # Two places more than the repos that aren't stale: the two best stale repos keep theirs.
+        # Two places more than the repos that aren't stale: the two best stale repos, model0 and model10, keep theirs.
+        # model1, the second best, is curated and isn't stale, and it takes only its own place.
         models = ranked_section("model", limit + 2, {i: {"pushed_at": old} for i in (0, 10, limit - 2, limit)})
         paper = {"type": "paper", "source": "arxiv", "full_name": "Paper", "html_url": ur.arxiv_url("1706.10059"),
                  "pushed_at": old}
@@ -553,7 +555,7 @@ class TestUpdateReadme(unittest.TestCase):
             "Research Papers & Articles": {paper["html_url"]: paper},
             "AI Models & Datasets": {model["html_url"]: model},
             "Candidates to Review": {unsorted["html_url"]: unsorted},
-        }, {"dev/engine5": "Backtesting"})
+        }, {"dev/engine5": "Backtesting", "dev/model1": "Risk Modeling"})
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"dev/engine{i}" for i in range(limit + 4) if i not in (0, 2, limit - 1, limit)])
         self.assertEqual([r["full_name"] for r in final["Risk Modeling"]],
