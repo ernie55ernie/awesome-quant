@@ -751,10 +751,11 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_an_entry_quotes_its_description_without_emoji_and_shortened(self):
         """An entry quotes its repo's description, or its model's, without emoji or GitHub's emoji shortcodes, such
-        as ":fire:". Other symbols stay, and so do a zero-width joiner that isn't before an emoji and colons that
-        aren't a shortcode's. A description longer than DESCRIPTION_LIMIT characters gives its whole sentences that
-        fit, or if its first sentence is longer, that sentence cut at a word and ended with "…". "e.g." and an
-        initial don't end a sentence. The saved data keeps the whole description (#42)."""
+        as ":fire:", and says "No description provided." for a description of only emoji. Other symbols stay, and so
+        do a zero-width joiner that isn't before an emoji and colons that aren't a shortcode's. A description longer
+        than DESCRIPTION_LIMIT characters without its emoji gives its whole sentences that fit, or if its first
+        sentence is longer, that sentence cut at a word and ended with "…". "e.g." and an initial don't end a
+        sentence. The saved data keeps the whole description (#42)."""
         limit = tu.DESCRIPTION_LIMIT
         first, second = "A" * 99 + ".", "B" * (limit - 102) + "."
         both = f"{first} {second}"  # DESCRIPTION_LIMIT characters, in two sentences
@@ -769,6 +770,7 @@ class TestUpdateReadme(unittest.TestCase):
             ("\U0001F469\u200D\U0001F4BB Tools for quants \u2B50", "Tools for quants"),  # joined emoji
             ("\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F Data", "Data"),  # a flag
             ("1\uFE0F\u20E3 Install", "1 Install"),  # a keycap
+            ("\U0001F1E8\U0001F1F3 A-share data", "A-share data"),  # a country's flag
             ("FinRL®: 金融强化学习 on 2×2 grids", "FinRL®: 金融强化学习 on 2×2 grids"),
             ("\u0915\u094D\u200D\u0937", "\u0915\u094D\u200D\u0937"),  # a joiner in Devanagari
             (":boar: :bear: Deep learning for stocks :fire::zap:", "Deep learning for stocks"),  # shortcodes
@@ -776,6 +778,7 @@ class TestUpdateReadme(unittest.TestCase):
             # Chinese, Japanese and Korean have no capitals, so a sentence can start with any of their characters.
             *[(f"{english} {word * 12}", english) for word in ("金融", "かな", "한국")],
             (both, both),
+            ("\U0001F680 " * 5 + both, both),  # the length is counted without the emoji
             (f"{both} Cc.", both),
             (f"{first} {'B' * limit}.", first),
             ("x" * (limit + 5), "x" * (limit - 1) + "…"),
@@ -789,6 +792,8 @@ class TestUpdateReadme(unittest.TestCase):
         record = saved_record("dev/engine", description=engine_description)
         model = saved_hf_record("org/model", 10, 1000, description=model_description)
         self.assertIn(f"(https://github.com/dev/engine) — {first} `", ur.repo_to_markdown(record))
+        emoji_only = saved_record("dev/emoji", description="\U0001F680 \U0001F4C8")
+        self.assertIn("(https://github.com/dev/emoji) — No description provided. `", ur.repo_to_markdown(emoji_only))
         self.assertIn(f"(https://huggingface.co/org/model) — {first} \U0001F917", ur.repo_to_markdown(model))
         tmp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(tmp_dir.cleanup)
