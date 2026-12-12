@@ -106,6 +106,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     STALE_SEED_LISTS seed lists link and which isn't curated, keeps its place only if no other repo can take it.
     One that would have been listed but loses its place goes to Candidates to Review, whose log names the section
     it would be in (#42).
+40. An entry quotes its repo's or model's description without emoji or emoji shortcodes, and gives one longer than
+    DESCRIPTION_LIMIT characters as its whole sentences that fit, or its first sentence cut at a word. The saved
+    data keeps the whole description (#42).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -147,6 +150,7 @@ if _venv_lib.exists():
 
 import scripts.classify as cl
 import scripts.github_metadata as gm
+import scripts.text_utils as tu
 import scripts.update_readme as ur
 from scripts.test_github_metadata import (
     RECENT_PUSH, FakeGraphQL, FakeRestById, api_response, gql_node, rest_repo, saved_record,
@@ -744,6 +748,58 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertIn("*no license* means the repo has no license file, which [generally means]"
                       "(https://choosealicense.com/no-permission/) no permission", readme)
         self.assertIn("*custom license* means GitHub couldn't match its license to a standard one", readme)
+
+    def test_an_entry_quotes_its_description_without_emoji_and_shortened(self):
+        """An entry quotes its repo's description, or its model's, without emoji or GitHub's emoji shortcodes, such
+        as ":fire:". Other symbols stay, and so do a zero-width joiner that isn't before an emoji and colons that
+        aren't a shortcode's. A description longer than DESCRIPTION_LIMIT characters gives its whole sentences that
+        fit, or if its first sentence is longer, that sentence cut at a word and ended with "…". "e.g." and an
+        initial don't end a sentence. The saved data keeps the whole description (#42)."""
+        limit = tu.DESCRIPTION_LIMIT
+        first, second = "A" * 99 + ".", "B" * (limit - 102) + "."
+        both = f"{first} {second}"  # DESCRIPTION_LIMIT characters, in two sentences
+        long_sentence = "Factor models, e.g. Fama-French, from J. Smith's notes " + "with more words " * (limit // 16)
+        colons = "At 09:30:00 a:b:c, :30: and :TODO: or :camelCase: tags, :py:func:x and std::map: stay."
+        english = f"{'A' * (limit - 30)} rules."  # then a sentence in Chinese, Japanese or Korean
+        cases = [
+            ("\U0001F50E \U0001F4C8 \U0001F40D \U0001F4B0  Backtest trading strategies in Python.",
+             "Backtest trading strategies in Python."),
+            ("Lightning \u26A1\uFE0F fast forecasting. \U0001F916", "Lightning fast forecasting."),
+            ("\u2600\uFE0E Sunny days", "Sunny days"),  # a text presentation selector
+            ("\U0001F469\u200D\U0001F4BB Tools for quants \u2B50", "Tools for quants"),  # joined emoji
+            ("\U0001F3F4\U000E0067\U000E0062\U000E0073\U000E0063\U000E0074\U000E007F Data", "Data"),  # a flag
+            ("1\uFE0F\u20E3 Install", "1 Install"),  # a keycap
+            ("FinRL®: 金融强化学习 on 2×2 grids", "FinRL®: 金融强化学习 on 2×2 grids"),
+            ("\u0915\u094D\u200D\u0937", "\u0915\u094D\u200D\u0937"),  # a joiner in Devanagari
+            (":boar: :bear: Deep learning for stocks :fire::zap:", "Deep learning for stocks"),  # shortcodes
+            (colons, colons),  # colons that aren't a shortcode's
+            # Chinese, Japanese and Korean have no capitals, so a sentence can start with any of their characters.
+            *[(f"{english} {word * 12}", english) for word in ("金融", "かな", "한국")],
+            (both, both),
+            (f"{both} Cc.", both),
+            (f"{first} {'B' * limit}.", first),
+            ("x" * (limit + 5), "x" * (limit - 1) + "…"),
+        ]
+        self.assertEqual([tu.entry_description(text) for text, _ in cases], [expected for _, expected in cases])
+        cut = tu.entry_description(long_sentence)
+        self.assertEqual((cut[-1], len(cut) <= limit, long_sentence.startswith(cut[:-1] + " ")), ("…", True, True))
+        self.assertIn("e.g. Fama-French, from J. Smith's notes with more words", cut)
+
+        engine_description, model_description = f"\U0001F680 {first} {'B' * limit}.", f"{first} {'B' * limit}."
+        record = saved_record("dev/engine", description=engine_description)
+        model = saved_hf_record("org/model", 10, 1000, description=model_description)
+        self.assertIn(f"(https://github.com/dev/engine) — {first} `", ur.repo_to_markdown(record))
+        self.assertIn(f"(https://huggingface.co/org/model) — {first} \U0001F917", ur.repo_to_markdown(model))
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        tmp = Path(tmp_dir.name)
+        with mock.patch.multiple(ur, DATA_DIR=tmp, DATA_PATH=tmp / "github_repos.json",
+                                 CANDIDATES_JSON_PATH=tmp / "candidates.json",
+                                 CANDIDATES_MD_PATH=tmp / "candidates.md"):
+            ur.save_data({"Backtesting": [record], "AI Models & Datasets": [model], "Candidates to Review": []})
+        saved = json.loads((tmp / "github_repos.json").read_text(encoding="utf-8"))
+        self.assertEqual([saved["Backtesting"][0]["description"], saved["AI Models & Datasets"][0]["description"]],
+                         [engine_description, model_description])
 
     def test_topics_are_saved(self):
         """GitHub repos and candidates are saved with their topics, so a run that can't look them up still
