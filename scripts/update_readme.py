@@ -306,6 +306,11 @@ MAX_DAYS_SINCE_PUSH = 3650
 # repo that many lists link from passing far better-starred ones (#42).
 SEED_LIST_BOOST = 150.0
 SEED_LISTS_COUNTED = 4
+# A GitHub repo nobody has pushed to for STALE_AFTER_DAYS (five years) is stale, unless STALE_SEED_LISTS seed lists
+# link it. A section's places go to repos that aren't stale first, so a stale repo keeps its place only if no other
+# repo is left to take it (#42). MAX_DAYS_SINCE_PUSH leaves out older repos, but not curated ones.
+STALE_AFTER_DAYS = 1825
+STALE_SEED_LISTS = 2
 # Google Scholar results take at most 10 of Research Papers & Articles' 50 places. Each run's results
 # replace the last run's, unless it finds none, and a saved one is dropped 30 days after it was found (#32).
 SCHOLAR_LIMIT = 10
@@ -1109,6 +1114,14 @@ def dedupe_repositories(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[s
     return deduped
 
 
+def is_stale(repo: dict[str, Any]) -> bool:
+    """True for a GitHub repo nobody has pushed to for STALE_AFTER_DAYS, unless STALE_SEED_LISTS seed lists link it
+    (#42). A repo without a push date isn't stale: its date is missing, not old."""
+    return (is_github_record(repo) and bool(repo.get("pushed_at"))
+            and days_since(repo.get("pushed_at")) > STALE_AFTER_DAYS
+            and len(repo.get("seed_sources") or ()) < STALE_SEED_LISTS)
+
+
 def finalize_categories(
     grouped: dict[str, dict[str, dict[str, Any]]], curated: dict[str, str], pinned_papers: Iterable[str] = ()
 ) -> dict[str, list[dict[str, Any]]]:
@@ -1118,9 +1131,14 @@ def finalize_categories(
     Candidates to Review isn't cut. Repos whose lower-case name is in `curated` (#30), and papers whose arXiv
     id is in `pinned_papers` (#58), are never cut: the other entries fill the places left, so a section goes
     past its limit only when more entries than that are pinned in it. Each section stays in score order.
+
+    The places that aren't pinned go to repos that aren't stale (is_stale()) first, so a stale repo keeps its place
+    only if no other repo is left to take it. A stale repo that would have been listed but loses its place goes to
+    Candidates to Review instead, after the others there, as a copy whose "stale_section" names its section (#42).
     """
     pinned_urls = {arxiv_url(arxiv_id) for arxiv_id in pinned_papers}
     final: dict[str, list[dict[str, Any]]] = {}
+    stale: list[dict[str, Any]] = []
     for category, repos_by_url in grouped.items():
         repos = sorted(repos_by_url.values(), key=repo_score, reverse=True)
         if category in INTERNAL_CATEGORIES:
@@ -1129,15 +1147,14 @@ def finalize_categories(
         limit = LONGER_CATEGORIES.get(category, CATEGORY_LIMIT)
         pinned = [(repo.get("full_name") or "").strip().lower() in curated or repo.get("html_url") in pinned_urls
                   for repo in repos]
-        room = limit - sum(pinned)
-        kept: list[dict[str, Any]] = []
-        for repo, is_pinned in zip(repos, pinned):
-            if is_pinned:
-                kept.append(repo)
-            elif room > 0:
-                kept.append(repo)
-                room -= 1
-        final[category] = kept
+        room = max(0, limit - sum(pinned))
+        unpinned = [repo for repo, is_pinned in zip(repos, pinned) if not is_pinned]
+        # The repos that aren't stale, then the stale ones, each in score order: a sort keeps the order of equal keys.
+        placed = {id(repo) for repo in sorted(unpinned, key=is_stale)[:room]}
+        stale.extend(dict(repo, stale_section=category) for repo in unpinned[:room] if id(repo) not in placed)
+        final[category] = [repo for repo, is_pinned in zip(repos, pinned) if is_pinned or id(repo) in placed]
+    if stale:
+        final.setdefault("Candidates to Review", []).extend(stale)
     return final
 
 
@@ -1461,6 +1478,19 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     return final
 
 
+def license_label(license_info: str | Mapping[str, Any] | None) -> str:
+    """How an entry names a GitHub repo's license (#42). A repo without a license file says "no license", since that
+    generally means no permission to reuse its code. One whose license GitHub couldn't match to a standard license,
+    which it gives as NOASSERTION, says "custom license"."""
+    if isinstance(license_info, Mapping):
+        license_info = license_info.get("spdx_id") or license_info.get("name")
+    if not license_info:
+        return "no license"
+    if license_info == "NOASSERTION":
+        return "custom license"
+    return f"license {license_info}"
+
+
 def repo_to_markdown(repo: dict[str, Any]) -> str:
     name = clean_text(repo.get("full_name"))
     url = repo.get("html_url", "")
@@ -1488,17 +1518,11 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     stars = repo.get("stargazers_count") or repo.get("stars") or 0
     pushed_at = repo.get("pushed_at")
     pushed_date = pushed_at[:10] if pushed_at else "N/A"
-    license_info = repo.get("license")
-    if isinstance(license_info, str):
-        license_name = license_info
-    else:
-        license_info = license_info or {}
-        license_name = license_info.get("spdx_id") or license_info.get("name") or "N/A"
 
     return (
         f"- [{name}]({url}) — {desc} "
         f"`{language}` · ⭐ {stars:,} · forks {forks:,} · "
-        f"updated {pushed_date} · license {license_name}"
+        f"updated {pushed_date} · {license_label(repo.get('license'))}"
     )
 
 
@@ -1527,6 +1551,11 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         "A curated list of quantitative research, trading research, and market microstructure resources.",
         "",
         "The list is automatically refreshed from GitHub repository metadata.",
+        "",
+        # So readers know before they reuse a repo's code (#42).
+        "Each repo's entry names its license: *no license* means the repo has no license file, which "
+        "[generally means](https://choosealicense.com/no-permission/) no permission to use, modify or share its code, "
+        "and *custom license* means GitHub couldn't match its license to a standard one.",
         "",
         "## Contents",
         "",
@@ -1673,15 +1702,33 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
         f"**Total candidates pending review:** {len(compact_candidates)}",
         "",
     ]
+    # The repos kept out of a section as stale are listed last, each with the section it would be in (#42).
+    unsorted: list[str] = []
+    stale: list[str] = []
+    for repo, c in zip(candidates, compact_candidates):
+        line = (f"- [{c.get('full_name')}]({c.get('html_url')}) — {c.get('description')} "
+                f"`{c.get('language') or 'N/A'}` · ⭐ {c.get('stars', 0):,} · "
+                f"updated {(c.get('pushed_at') or 'N/A')[:10]}")
+        if repo.get("stale_section"):
+            stale.append(f"{line} · would be in {repo['stale_section']}")
+        else:
+            unsorted.append(line)
     if not compact_candidates:
         cand_md_lines.append("_No candidates pending review._\n")
-    else:
-        for c in compact_candidates:
-            cand_md_lines.append(
-                f"- [{c.get('full_name')}]({c.get('html_url')}) — {c.get('description')} "
-                f"`{c.get('language') or 'N/A'}` · ⭐ {c.get('stars', 0):,} · updated {(c.get('pushed_at') or 'N/A')[:10]}"
-            )
-        cand_md_lines.append("")
+    if unsorted:
+        cand_md_lines.extend(unsorted + [""])
+    if stale:
+        years = STALE_AFTER_DAYS // 365
+        cand_md_lines.extend([
+            f"## Not pushed to in {years} years",
+            "",
+            f"Each of these would be listed in the section it names, but nobody has pushed to it in {years} years, "
+            f"fewer than {STALE_SEED_LISTS} seed lists link it, and a repo that isn't stale took its place (#42). To "
+            "list one anyway, curate it in data/curated_mappings.json.",
+            "",
+            *stale,
+            "",
+        ])
 
     CANDIDATES_MD_PATH.write_text("\n".join(cand_md_lines), encoding="utf-8")
 
