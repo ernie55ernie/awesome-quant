@@ -95,6 +95,11 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     domain under CC0-1.0 and put the code in scripts/ under the MIT License, linking each license's file, and say the
     quoted descriptions belong to their authors. Each license file holds the license its link names, and each file
     the README or the guide links exists (#40).
+38. Each entry keeps the seed lists that link it, however the run found it: a saved repo, one the searches found
+    first, and one renamed since count a list's link too. A GitHub repo's score gains SEED_LIST_BOOST for each list,
+    up to SEED_LISTS_COUNTED lists, so a repo that two lists link ranks above one that one list links. A list the run
+    can't read keeps what the last run saved for it, and one that isn't a seed list any more counts for nothing.
+    The lists are saved with listed entries and candidates (#42).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -408,6 +413,22 @@ class TestUpdateReadme(unittest.TestCase):
         undated = {"type": "huggingface", "source": "huggingface", "stargazers_count": 10, "downloads": 1000}
         self.assertEqual(ur.repo_score(undated), 1000 * 0.1 + 10 * 2.0)
         self.assertGreater(ur.repo_score(dict(undated, pushed_at=RECENT_PUSH)), ur.repo_score(undated) + 190)
+
+    def test_each_seed_list_that_links_a_repo_adds_to_its_score_up_to_a_cap(self):
+        """A GitHub repo's score gains SEED_LIST_BOOST for each seed list that links it, counting at most
+        SEED_LISTS_COUNTED lists. Papers and models are scored without the lists (#42)."""
+        def gains(record):
+            base = ur.repo_score(dict(record, seed_sources=[]))
+            return [round(ur.repo_score(dict(record, seed_sources=[f"seed/{n}" for n in range(count)])) - base, 6)
+                    for count in range(ur.SEED_LISTS_COUNTED + 3)]
+
+        cap = ur.SEED_LISTS_COUNTED
+        self.assertGreater(cap, 1)
+        self.assertEqual(gains(saved_record("x/y")), [ur.SEED_LIST_BOOST * min(count, cap) for count in range(cap + 3)])
+        paper = {"type": "paper", "source": "arxiv", "full_name": "Paper", "html_url": ur.arxiv_url("2401.00001"),
+                 "pushed_at": RECENT_PUSH}
+        for record in (paper, saved_hf_record("org/model", 10, 1000)):
+            self.assertEqual(set(gains(record)), {0.0})
 
     def test_classification_and_candidates(self):
         """Verify category rules and candidate triage fallback."""
@@ -844,8 +865,7 @@ def scholar_result(name):
 def saved_scholar_result(name, days_ago):
     """A Google Scholar result as saved `days_ago` days after it was found, or before found_at was saved, if None."""
     record = {"type": "paper", "source": "scholar", "search_keyword": "saved keyword", "full_name": f"Paper {name}",
-              "html_url": f"https://scholar.example/{name}", "description": "An abstract.", "pushed_at": None,
-              "seed_discovered": True}
+              "html_url": f"https://scholar.example/{name}", "description": "An abstract.", "pushed_at": None}
     if days_ago is not None:
         found = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)
         record["found_at"] = found.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -865,7 +885,7 @@ def saved_hf_record(hf_id, likes, downloads, is_dataset=False, **extra):
     record = {"type": "huggingface_dataset" if is_dataset else "huggingface", "source": "huggingface",
               "full_name": hf_id, "html_url": ur.huggingface_url(hf_id, is_dataset), "description": "",
               "stars": likes, "stargazers_count": likes,  # save_data() writes both
-              "downloads": downloads, "pushed_at": RECENT_PUSH, "seed_discovered": True}
+              "downloads": downloads, "pushed_at": RECENT_PUSH}
     record.update(extra)
     return record
 
@@ -1310,19 +1330,22 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
     SEED = "seed/awesome-quant"
 
     def run_seed_pass(self, readme, data, table=None, arxiv="", pinned=(), scholar=None, huggingface=None,
-                      token=True):
-        """Run collect_repositories() with discovery on: search finds nothing, and one seed list links `readme`.
+                      token=True, search=()):
+        """Run collect_repositories() with discovery on: each search finds the records in `search`, and seed lists
+        link what their READMEs do.
 
-        `arxiv` is the feed arXiv's API answers with, and `pinned` the arXiv ids in data/pinned_papers.txt.
-        With `scholar`, Google Scholar is searched too: it answers each of SCHOLAR_KEYWORDS with
-        scholar[keyword], or with nothing; a name stands for scholar_result(name). `huggingface`, a
-        FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404. Without `token`,
-        the run has no GitHub token, so the seed list isn't read.
+        `readme` is the README of the one seed list, SEED, or a dict of each seed list's README by its owner/name,
+        "" for one that can't be read. `arxiv` is the feed arXiv's API answers with, and `pinned` the
+        arXiv ids in data/pinned_papers.txt. With `scholar`, Google Scholar is searched too: it answers each of
+        SCHOLAR_KEYWORDS with scholar[keyword], or with nothing; a name stands for scholar_result(name).
+        `huggingface`, a FakeHuggingFace, answers requests to Hugging Face; by default, each one answers 404.
+        Without `token`, the run has no GitHub token, so the seed lists aren't read.
         Returns the final lists, the GraphQL fake, and the URL of every GET request. The run's log is left
         in self.seed_pass_log.
         """
         urls = []
         huggingface = huggingface or FakeHuggingFace()
+        readmes = readme if isinstance(readme, dict) else {self.SEED: readme}
 
         def get(url, timeout=None, params=None):
             urls.append(url)
@@ -1338,14 +1361,15 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         def fetch_readme_text(owner, repo, headers):
             # With the run's token, as the seed pass's other GitHub requests are made (#56).
             self.assertEqual(headers, self.TOKEN_HEADERS)
-            return readme
+            return readmes[f"{owner}/{repo}"]
 
-        seed_meta = {"full_name": self.SEED, "html_url": f"https://github.com/{self.SEED}", "default_branch": "main",
-                     "description": "A curated list of quant trading resources", "stargazers_count": 900}
+        def seed_meta(name):
+            return {"full_name": name, "html_url": f"https://github.com/{name}", "default_branch": "main",
+                    "description": "A curated list of quant trading resources", "stargazers_count": 900}
         keys = {"GITHUB_TOKEN": "test-token" if token else None, "SERPAPI_KEY": "test-serpapi-key" if scholar else None}
         with (
             mock.patch.object(ur, "get_api_key", keys.get),
-            mock.patch.object(ur, "search_repositories", lambda query, headers: []),
+            mock.patch.object(ur, "search_repositories", lambda query, headers: [dict(repo) for repo in search]),
             mock.patch.object(ur, "fetch_readme_text", fetch_readme_text),
             mock.patch.object(ur, "fetch_huggingface_search", lambda query, is_dataset=False: []),
             mock.patch.object(ur, "fetch_serpapi_scholar",
@@ -1354,50 +1378,56 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             mock.patch.object(ur.requests, "get", get),
             contextlib.redirect_stderr(io.StringIO()) as log,
         ):
-            final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{self.SEED}"],
+            final, fake = self.run_collect(data, curated={}, seeds=[f"https://github.com/{name}" for name in readmes],
                                            headers=self.TOKEN_HEADERS if token else {}, table=table,
-                                           rest={self.SEED: seed_meta},
+                                           rest={name.lower(): seed_meta(name) for name in readmes},
                                            skip_search=False, pinned=pinned,
                                            keywords=self.SCHOLAR_KEYWORDS if scholar else ())
         self.seed_pass_log = log.getvalue()
         return final, fake, urls
 
     def test_seed_pass_skips_saved_papers_and_models(self):
-        """Saved papers and models are found by their page URL, so they aren't looked up again (#28)."""
+        """Saved papers and models are found by their page URL, so they aren't looked up again (#28). The dataset's id
+        has capitals, as many Hugging Face ids do, and the list that links it counts all the same (#42)."""
         saved_paper = {"type": "paper", "source": "arxiv", "full_name": "Saved Paper",
                        "html_url": "https://arxiv.org/abs/2401.00001", "description": "Authors: A. An abstract.",
-                       "pushed_at": RECENT_PUSH, "seed_discovered": True}
-        saved_dataset = {"type": "huggingface_dataset", "source": "huggingface", "full_name": "quant/ticks",
-                         "html_url": "https://huggingface.co/datasets/quant/ticks", "description": "Tick data",
+                       "pushed_at": RECENT_PUSH}
+        saved_dataset = {"type": "huggingface_dataset", "source": "huggingface", "full_name": "Quant/Ticks",
+                         "html_url": "https://huggingface.co/datasets/Quant/Ticks", "description": "Tick data",
                          "stargazers_count": 10, "downloads": 1000, "pushed_at": RECENT_PUSH}
         readme = "\n".join([
             "http://arxiv.org/abs/2401.00001",  # saved, linked over http
             "https://arxiv.org/abs/2401.00002",
-            "https://huggingface.co/datasets/quant/ticks",
+            "https://huggingface.co/datasets/Quant/Ticks",
             "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=123",
         ])
         final, _, urls = self.run_seed_pass(
             readme,
             {"Research Papers & Articles": [saved_paper], "AI Models & Datasets": [saved_dataset]},
             arxiv=arxiv_feed(("http://arxiv.org/abs/2401.00002v1", "Optimal Execution")),
-            huggingface=FakeHuggingFace(api={"datasets/quant/ticks": hf_item("quant/ticks", 10, 1000)}),
+            huggingface=FakeHuggingFace(api={"datasets/Quant/Ticks": hf_item("Quant/Ticks", 10, 1000)}),
         )
         # The saved dataset is looked up once, as every saved one is refreshed, and the seed pass doesn't look
         # it up again. Listed, its card is read (#33).
         self.assertEqual(urls, [
-            "https://huggingface.co/api/datasets/quant/ticks",
+            "https://huggingface.co/api/datasets/Quant/Ticks",
             "https://export.arxiv.org/api/query?id_list=2401.00002&max_results=1",
-            "https://huggingface.co/datasets/quant/ticks/raw/main/README.md",
+            "https://huggingface.co/datasets/Quant/Ticks/raw/main/README.md",
         ])
         listed = sorted((cat, r["html_url"]) for cat, repos in final.items() for r in repos)
         self.assertEqual(listed, [
-            ("AI Models & Datasets", "https://huggingface.co/datasets/quant/ticks"),
+            ("AI Models & Datasets", "https://huggingface.co/datasets/Quant/Ticks"),
             ("Research Papers & Articles", "https://arxiv.org/abs/2401.00001"),
             ("Research Papers & Articles", "https://arxiv.org/abs/2401.00002"),
             ("Source Lists", f"https://github.com/{self.SEED}"),
         ])
-        new_paper = next(r for r in final["Research Papers & Articles"] if r["html_url"].endswith("2401.00002"))
-        self.assertTrue(new_paper["seed_discovered"])
+        # The saved paper and dataset count the list that links them too, and the list doesn't count itself (#42).
+        self.assertEqual({r["html_url"]: r["seed_sources"] for repos in final.values() for r in repos}, {
+            "https://huggingface.co/datasets/Quant/Ticks": [self.SEED],
+            "https://arxiv.org/abs/2401.00001": [self.SEED],
+            "https://arxiv.org/abs/2401.00002": [self.SEED],
+            f"https://github.com/{self.SEED}": [],
+        })
 
     def test_seed_pass_lists_only_popular_huggingface_links(self):
         """A model or dataset a seed list links needs 5 likes or 500 downloads too, and only a listed one's card
@@ -1419,7 +1449,7 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         readme = "\n".join([
             "https://github.com/new/engine",
             "https://github.com/New/Engine",  # the same repo, looked up once
-            "https://github.com/old/name",  # renamed to new/name
+            "https://github.com/old/name",  # renamed to New/Name, a name with capitals
             "https://github.com/gone/repo",  # not found
             "https://github.com/tiny/repo",  # too few stars
             "https://github.com/Saved/Engine",  # already listed as saved/engine, so not looked up
@@ -1427,22 +1457,116 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         table = {
             "saved/engine": gql_node(1, "saved/engine"),
             "new/engine": gql_node(2, "new/engine"),
-            "old/name": gql_node(3, "new/name"),
+            "old/name": gql_node(3, "New/Name"),
             "tiny/repo": gql_node(4, "tiny/repo", stars=5),
         }
         final, fake, urls = self.run_seed_pass(readme, {"Backtesting": [saved_record("saved/engine")]}, table=table)
         # The first query is the refresh of the saved repo and the seed list.
         self.assertEqual(fake.queries[1:], [["gone/repo", "new/engine", "old/name", "tiny/repo"]])
         self.assertEqual(urls, [])
-        listed = sorted((cat, r["full_name"], bool(r.get("seed_discovered")))
-                        for cat, repos in final.items() for r in repos)
+        # Each repo the list links counts it: the saved one, and the renamed one, linked by its old name (#42).
+        listed = sorted((cat, r["full_name"], r["seed_sources"]) for cat, repos in final.items() for r in repos)
         self.assertEqual(listed, [
-            ("Backtesting", "new/engine", True),
-            ("Backtesting", "new/name", True),
-            ("Backtesting", "saved/engine", False),
-            ("Source Lists", self.SEED, False),
+            ("Backtesting", "New/Name", [self.SEED]),
+            ("Backtesting", "new/engine", [self.SEED]),
+            ("Backtesting", "saved/engine", [self.SEED]),
+            ("Source Lists", self.SEED, []),
         ])
         self.assertEqual({r.get("type") for r in final["Backtesting"]}, {"github"})
+
+    def test_a_repo_counts_each_seed_list_that_links_it(self):
+        """A repo counts each seed list that links it, in any case, however the run found it: from a list, by its
+        searches, or saved by the last run. A list's link to itself doesn't count. Each list adds to the repo's
+        score, so a repo that two lists link ranks above one that one list links and that has 50 more stars. The
+        lists are saved with each entry, and a run that can't read them ranks by those (#42)."""
+        lists = {
+            "seed/one": "https://github.com/one/engine https://github.com/both/engine https://github.com/found/engine "
+                        "https://github.com/saved/engine https://github.com/Seed/One https://github.com/seed/two",
+            "seed/two": "https://github.com/Both/Engine and https://github.com/SAVED/Engine",
+        }
+        table = {"one/engine": gql_node(1, "one/engine", stars=250, forks=0),
+                 "both/engine": gql_node(2, "both/engine", stars=200, forks=0),
+                 "saved/engine": gql_node(3, "saved/engine", stars=60, forks=0)}
+        found = saved_record("found/engine", id=4, stars=100, stargazers_count=100)
+        final, _, _ = self.run_seed_pass(lists, {"Backtesting": [saved_record("saved/engine", id=3)]}, table=table,
+                                         search=[found])
+        linked = {
+            "both/engine": ["seed/one", "seed/two"],
+            "one/engine": ["seed/one"],
+            "saved/engine": ["seed/one", "seed/two"],
+            "found/engine": ["seed/one"],
+        }
+
+        def check(entries):
+            self.assertEqual({r["full_name"]: r["seed_sources"] for r in entries}, linked)
+            names = [r["full_name"] for r in entries]
+            self.assertLess(names.index("both/engine"), names.index("one/engine"))
+
+        check(final["Backtesting"])
+        self.assertEqual({r["full_name"]: r["seed_sources"] for r in final["Source Lists"]},
+                         {"seed/one": [], "seed/two": ["seed/one"]})
+        ur.save_data(final)
+        saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))
+        check(saved["Backtesting"])
+        again, _, _ = self.run_seed_pass(lists, saved, search=[found], token=False)
+        check(again["Backtesting"])
+
+    def test_a_list_the_run_cant_read_keeps_what_it_linked_last_time(self):
+        """A seed list whose README the run can't read keeps the links the last run saved for it, so a failed
+        request doesn't cost a repo its place for a day. A list the run reads counts only if it links the repo now,
+        and one that isn't in data/seed_sources.txt any more counts for nothing (#42)."""
+        saved = saved_record("saved/engine", id=3, seed_sources=["seed/gone", "seed/one", "seed/two"])
+        lists = {"seed/one": "", "seed/two": "https://github.com/other/engine"}
+        final, _, _ = self.run_seed_pass(lists, {"Backtesting": [saved]},
+                                         table={"saved/engine": gql_node(3, "saved/engine")})
+        self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
+                         [("saved/engine", ["seed/one"])])
+
+    def test_a_seed_list_counts_once_whatever_the_case_of_its_name(self):
+        """A seed list counts under its lower-case owner/name, however data/seed_sources.txt writes it: a repo it
+        links for the first time counts it under that name, and a repo the last run saved it for counts it once. Only
+        the list links new/engine, so the run must read it (#42)."""
+        saved = saved_record("saved/engine", id=3, seed_sources=["seed/two"])
+        table = {"saved/engine": gql_node(3, "saved/engine"), "new/engine": gql_node(4, "new/engine")}
+        readme = "https://github.com/saved/engine https://github.com/new/engine"
+        final, _, _ = self.run_seed_pass({"Seed/Two": readme}, {"Backtesting": [saved]}, table=table)
+        self.assertEqual({r["full_name"]: r["seed_sources"] for r in final["Backtesting"]},
+                         {"new/engine": ["seed/two"], "saved/engine": ["seed/two"]})
+
+    def test_a_renamed_repo_counts_the_lists_that_link_its_old_name(self):
+        """A saved repo that was renamed counts a list that links it by its old name, which isn't looked up again.
+        The new name has capitals, as many do, and names are matched in lower case. Without a token, the run doesn't
+        learn of the rename, and the searches find the repo under its new name: it keeps the lists saved for its old
+        name, matched by its id (#42)."""
+        final, fake, _ = self.run_seed_pass("https://github.com/Old/Name",
+                                            {"Backtesting": [saved_record("old/name", id=5)]},
+                                            table={"old/name": gql_node(5, "New/Name")})
+        self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
+                         [("New/Name", [self.SEED])])
+        self.assertEqual(fake.queries[1:], [])
+
+        saved = saved_record("old/name", id=5, seed_sources=[self.SEED])
+        final, _, _ = self.run_seed_pass("", {"Backtesting": [saved]}, token=False,
+                                         search=[saved_record("New/Name", id=5)])
+        self.assertEqual([(r["full_name"], r["seed_sources"]) for r in final["Backtesting"]],
+                         [("New/Name", [self.SEED])])
+
+    def test_candidates_are_saved_with_their_seed_lists(self):
+        """A candidate is saved with the seed lists that link it, as a listed entry is, for a run that lists it
+        without reading the lists (#42)."""
+        tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp_dir.cleanup)
+        tmp = Path(tmp_dir.name)
+        listed = saved_record("listed/engine", id=1, seed_sources=["seed/one"])
+        candidate = saved_record("some/tool", id=2, seed_sources=["seed/one", "seed/two"])
+        with mock.patch.multiple(ur, DATA_DIR=tmp, DATA_PATH=tmp / "github_repos.json",
+                                 CANDIDATES_JSON_PATH=tmp / "candidates.json",
+                                 CANDIDATES_MD_PATH=tmp / "candidates.md"):
+            ur.save_data({"Backtesting": [listed], "Candidates to Review": [candidate]})
+        saved = json.loads((tmp / "github_repos.json").read_text(encoding="utf-8"))
+        candidates = json.loads((tmp / "candidates.json").read_text(encoding="utf-8"))
+        self.assertEqual([r["seed_sources"] for r in saved["Backtesting"]], [["seed/one"]])
+        self.assertEqual([r["seed_sources"] for r in candidates], [["seed/one", "seed/two"]])
 
     def test_pinned_papers_are_never_cut(self):
         """An old pinned paper keeps its place among more than 50 newer papers, and is listed by date (#58)."""
@@ -1481,8 +1605,8 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                                 "?id_list=1706.10059,1904.00745,2401.00002,2412.88888,2412.99999&max_results=5"])
         papers = {r["html_url"].rsplit("/", 1)[1]: r for r in final["Research Papers & Articles"]}
         self.assertEqual(sorted(papers), ["1706.10059", "1802.03042", "1904.00745", "2401.00002"])
-        self.assertTrue(papers["1706.10059"]["seed_discovered"])
-        self.assertNotIn("seed_discovered", papers["1904.00745"])  # no list links it
+        self.assertEqual(papers["1706.10059"]["seed_sources"], [self.SEED])
+        self.assertEqual(papers["1904.00745"]["seed_sources"], [])  # no list links it
         for arxiv_id in ("2412.88888", "2412.99999"):  # one linked, one not
             self.assertIn(f"Pinned paper {arxiv_id} isn't listed: arXiv didn't return it", self.seed_pass_log)
         self.assertEqual(self.seed_pass_log.count("Pinned paper"), 2)

@@ -301,6 +301,11 @@ LONGER_CATEGORIES = {"Research Papers & Articles": 50, "Source Lists": 40}
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20
 MAX_DAYS_SINCE_PUSH = 3650
+# A GitHub repo's score gains SEED_LIST_BOOST for each seed list that links it, counting at most SEED_LISTS_COUNTED
+# lists, so a repo that several lists link ranks above one that only one list links. The cap keeps a little-known
+# repo that many lists link from passing far better-starred ones (#42).
+SEED_LIST_BOOST = 150.0
+SEED_LISTS_COUNTED = 4
 # Google Scholar results take at most 10 of Research Papers & Articles' 50 places. Each run's results
 # replace the last run's, unless it finds none, and a saved one is dropped 30 days after it was found (#32).
 SCHOLAR_LIMIT = 10
@@ -533,7 +538,6 @@ def add_scholar_results(
             "description": scholar_description(pub_info, result.get("snippet", "")),
             "pushed_at": None,
             "found_at": found_at,
-            "seed_discovered": True,
         }
         seen.add(link)
         listed += 1
@@ -952,11 +956,8 @@ def repo_score(repo: dict[str, Any]) -> float:
     open_issues = repo.get("open_issues_count") or 0
     pushed_days = days_since(repo.get("pushed_at"))
     recency_score = max(0.0, 1.0 - pushed_days / MAX_DAYS_SINCE_PUSH)
-    
-    # Give priority boost for repos coming from seed source extraction
-    boost = 0.0
-    if repo.get("seed_discovered", False):
-        boost = 500.0
+    # Each seed list that links a repo vouches for it, however the run found the repo (#42).
+    boost = SEED_LIST_BOOST * min(len(repo.get("seed_sources") or ()), SEED_LISTS_COUNTED)
 
     return (
         stars * 1.0
@@ -993,6 +994,55 @@ def load_seed_repo_names() -> set[str]:
         if parsed:
             names.add(f"{parsed[0]}/{parsed[1]}".lower())
     return names
+
+
+def seed_link_key(link_type: str, link_id: str) -> str:
+    """The page a seed list's link leads to, which a listed record has as its html_url, in lower case (#42)."""
+    if link_type == "github":
+        url = f"https://github.com/{link_id}"
+    elif link_type == "arxiv":
+        url = arxiv_url(link_id)
+    else:
+        url = huggingface_url(link_id, is_dataset=link_type == "huggingface_dataset")
+    return url.lower()
+
+
+def resource_key(repo: dict[str, Any]) -> str:
+    """One resource's key across runs: a GitHub repo's id, which survives renames, or else its page in lower case."""
+    return github_id_key(repo) or (repo.get("html_url") or "").strip().lower()
+
+
+def update_seed_sources(
+    grouped: dict[str, dict[str, dict[str, Any]]],
+    links: Mapping[str, set[str]],
+    seed_lists: set[str],
+    read_lists: set[str],
+    saved: Mapping[str, Iterable[str]],
+    renamed: Mapping[str, str],
+) -> None:
+    """Set each record's "seed_sources": the lower-case owner/name of every seed list that links it, sorted (#42).
+
+    `links` maps each link in the lists read in this run, by seed_link_key(), to the lists that have it. A GitHub
+    repo's links count under each of its names: `renamed` maps an old lower-case owner/name to the new one.
+    `seed_lists` are the lists in data/seed_sources.txt, and `read_lists` those whose README this run read. A list
+    the run didn't read, because its README couldn't be fetched or the seed pass didn't run, keeps the links the last
+    run saved (`saved`, by resource_key()), so a failed request doesn't cost a repo its place for a day. A list that
+    isn't in data/seed_sources.txt any more counts for nothing.
+    """
+    unread = seed_lists - read_lists
+    old_names: dict[str, set[str]] = {}
+    for old_name, new_name in renamed.items():
+        old_names.setdefault(new_name, set()).add(old_name)
+    for repos in grouped.values():
+        for repo in repos.values():
+            keys = {(repo.get("html_url") or "").strip().lower()}
+            if is_github_record(repo):
+                name = (repo.get("full_name") or "").strip().lower()
+                keys |= {seed_link_key("github", each) for each in old_names.get(name, set()) | {name}}
+            sources = {seed_list for seed_list in saved.get(resource_key(repo), ()) if seed_list in unread}
+            for key in keys:
+                sources |= links.get(key, set())
+            repo["seed_sources"] = sorted(sources)
 
 
 def drop_huggingface_copies(grouped: dict[str, dict[str, dict[str, Any]]]) -> dict[str, dict[str, dict[str, Any]]]:
@@ -1097,7 +1147,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     pinned_papers = load_pinned_papers()
     # Seed lists always belong in Source Lists, even when seed discovery can't run,
     # so they are never classified into a second category by keyword.
-    for seed_name in load_seed_repo_names():
+    seed_lists = load_seed_repo_names()
+    for seed_name in seed_lists:
         curated_map.setdefault(seed_name, "Source Lists")
 
     grouped: dict[str, dict[str, dict[str, Any]]] = {
@@ -1112,7 +1163,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         category = curated_map.get(norm_name, "Research Frameworks")
         html_url = meta.get("html_url") or f"https://github.com/{meta.get('full_name', norm_name)}"
         meta.setdefault("type", "github")
-        meta.setdefault("seed_discovered", True)
         if category not in grouped:
             grouped[category] = {}
         grouped[category][html_url] = meta
@@ -1131,6 +1181,11 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             curated_map[new_name] = curated_map[old_name]
         # Seed links and curated keys that use the old name are handled under the new name.
         seen.add(old_name)
+    # For update_seed_sources() (#42): the seed lists the last run saved for each resource, and each link in the
+    # lists this run reads, by seed_link_key(), with its type, its id and the lists that have it.
+    saved_seed_sources = {resource_key(repo): repo.get("seed_sources") or () for repo in saved_records}
+    discovered: dict[str, dict[str, Any]] = {}
+    read_lists: set[str] = set()
     if not skip_search:
         # Hugging Face needs no token, but only a run that searches looks anything up there (#33).
         refresh_huggingface_records(saved_records)
@@ -1200,9 +1255,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 grouped["Research Papers & Articles"][meta["html_url"]] = meta
                 seen.add(meta["html_url"])
         else:
-            seed_sources = load_seed_sources()
-            discovered: dict[str, dict[str, Any]] = {}
-            for seed_url in seed_sources:
+            for seed_url in load_seed_sources():
                 parsed = repo_api_path(seed_url)
                 if not parsed:
                     continue
@@ -1226,16 +1279,16 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 seen.add(seed_normalized)
 
                 readme_text = fetch_readme_text(owner, repo, headers)
-                for link_type, linked_url, link_id in extract_links(readme_text):
-                    if link_type == "github" and linked_url == seed_normalized:
-                        continue
-                    
-                    # Use a unique identifier key mapping to the type
-                    unique_key = f"{link_type}:{link_id}"
-                    if unique_key not in discovered:
-                        discovered[unique_key] = {"type": link_type, "url": linked_url, "id": link_id, "count": 1}
-                    else:
-                        discovered[unique_key]["count"] += 1
+                seed_list = f"{owner}/{repo}".lower()
+                if readme_text:
+                    read_lists.add(seed_list)
+                for link_type, _, link_id in extract_links(readme_text):
+                    # Links are matched in lower case, so a list that links a repo twice, in two cases, counts once.
+                    key = seed_link_key(link_type, link_id)
+                    if key == seed_link_key("github", seed_list):
+                        continue  # the list's link to itself
+                    item = discovered.setdefault(key, {"type": link_type, "id": link_id, "lists": set()})
+                    item["lists"].add(seed_list)
                 time.sleep(1.5)
 
             # Look the linked repos up with GraphQL, 50 to a query, and the linked arXiv papers with arXiv's API,
@@ -1244,6 +1297,11 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             repo_names = sorted({item["id"].lower() for item in discovered.values()
                                  if item["type"] == "github" and item["id"].lower() not in seen})
             linked_repos = fetch_repos_graphql(repo_names, headers)
+            # A list that links a repo by an old name links the repo (#42).
+            for name, meta in linked_repos.items():
+                new_name = ((meta or {}).get("full_name") or "").lower()
+                if new_name and new_name != name:
+                    renamed[name] = new_name
             found = sum(1 for meta in linked_repos.values() if meta)
             print(f"Looked up {len(repo_names)} GitHub repos linked from seed lists: {found} found, "
                   f"{len(linked_repos) - found} not found, {len(repo_names) - len(linked_repos)} lookups failed",
@@ -1252,7 +1310,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                          if item["type"] == "arxiv" and arxiv_url(item["id"]) not in seen]
             # Pinned papers that aren't saved, and that no list links, are looked up in the same requests (#58).
             pinned_ids = [arxiv_id for arxiv_id in pinned_papers
-                          if arxiv_url(arxiv_id) not in seen and f"arxiv:{arxiv_id}" not in discovered]
+                          if arxiv_url(arxiv_id) not in seen and seed_link_key("arxiv", arxiv_id) not in discovered]
             print(f"Looking up {len(arxiv_ids)} arXiv papers linked from seed lists and {len(pinned_ids)} pinned ones",
                   file=sys.stderr)
             papers = fetch_arxiv_papers(arxiv_ids + pinned_ids)
@@ -1262,7 +1320,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     grouped["Research Papers & Articles"][meta["html_url"]] = meta
                     seen.add(meta["html_url"])
 
-            for unique_key, item in discovered.items():
+            for item in discovered.values():
                 link_type = item["type"]
                 link_id = item["id"]
 
@@ -1271,7 +1329,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if not meta or is_bad_repo(meta, curated_map, curated_ids):
                         continue
                     meta["type"] = "github"
-                    meta["seed_discovered"] = True
                     category = classify_repo(meta, curated_map)
                     html_url = meta.get("html_url")
                     if category not in grouped:
@@ -1284,7 +1341,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     meta = papers.get(link_id)
                     if not meta:
                         continue
-                    meta["seed_discovered"] = True
                     category = "Research Papers & Articles"
                     grouped[category][meta["html_url"]] = meta
                     seen.add(meta["html_url"])
@@ -1297,7 +1353,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     time.sleep(1.0)
                     if not meta or is_bad_repo(meta, curated_map):
                         continue
-                    meta["seed_discovered"] = True
                     category = "AI Models & Datasets"
                     grouped[category][page_url] = meta
                     seen.add(page_url)
@@ -1351,7 +1406,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     if not link or link in seen or is_bad_repo(res, curated_map):
                         continue
                     res["search_keyword"] = kw
-                    res["seed_discovered"] = True
                     grouped[hf_category][link] = res
                     seen.add(link)
                 time.sleep(1.0)
@@ -1375,7 +1429,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                           "in its place. Update or remove its entry in data/curated_mappings.json.", file=sys.stderr)
                 continue
             meta["type"] = "github"
-            meta["seed_discovered"] = True
             html_url = meta.get("html_url") or f"https://github.com/{owner}/{repo_name}"
             if target_cat not in grouped:
                 grouped[target_cat] = {}
@@ -1385,6 +1438,10 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             if new_name:
                 seen.add(new_name)
 
+    # Every record is checked against the lists' links, however it was found: a saved repo, or one the searches
+    # found first, counts the lists that link it too (#42).
+    update_seed_sources(grouped, {key: item["lists"] for key, item in discovered.items()}, seed_lists, read_lists,
+                        saved_seed_sources, renamed)
     # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy. Then one
     # Hugging Face model (or dataset) is kept of those uploaded under the same name by different owners.
@@ -1558,7 +1615,8 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 "forks_count": forks,
                 "pushed_at": repo.get("pushed_at"),
                 "license": license_id,
-                "seed_discovered": repo.get("seed_discovered"),
+                # The seed lists that link it, which count for the lists a run can't read (#42).
+                "seed_sources": repo.get("seed_sources") or [],
             }
             if repo.get("source") == "scholar":
                 entry["found_at"] = repo.get("found_at")  # for its expiry (#32)
@@ -1598,6 +1656,8 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
             "forks_count": forks,
             "pushed_at": repo.get("pushed_at"),
             "license": license_id,
+            # Kept too, for a run that lists the candidate without reading the lists (#42).
+            "seed_sources": repo.get("seed_sources") or [],
         })
 
     CANDIDATES_JSON_PATH.write_text(
