@@ -102,7 +102,7 @@ Rules:
   license file, and "custom license" for one whose license GitHub can't match to a standard one.
 - Only include repos from verified GitHub metadata.
 - Prefer fewer high-quality entries over many weak entries.
-- Keep descriptions concise and useful.
+- Keep descriptions concise by quoting fewer sentences, not by rewriting them (instruction 7).
 - Group each repo into the most relevant category.
 - If a repo fits multiple categories, place it in the most useful category and avoid duplication.
 - Put uncertain repos into a final section called “Candidates to Review”.
@@ -150,7 +150,9 @@ Instructions:
    - last pushed date
    - archived/fork status
 6. Do not hallucinate metadata.
-7. Do not copy descriptions blindly from source awesome lists. Rewrite concise neutral descriptions based on verified repo metadata and README context.
+7. Quote each resource's own description, from its GitHub metadata, model card or abstract: don't copy one from the
+   source awesome lists, or rewrite one. A list entry leaves out emoji, and shortens a long description to 200
+   characters, at the end of a sentence where it can. A claim a description makes is its authors', not the list's.
 8. Classify each resource into the most appropriate category:
    - Research Frameworks
    - Backtesting
