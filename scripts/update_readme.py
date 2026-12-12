@@ -54,7 +54,7 @@ from scripts.github_metadata import (
     request_json,
 )
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
-from scripts.text_utils import clean_text
+from scripts.text_utils import clean_text, entry_description
 
 README_PATH = REPO_ROOT / "README.md"
 DATA_DIR = REPO_ROOT / "data"
@@ -1494,7 +1494,9 @@ def license_label(license_info: str | Mapping[str, Any] | None) -> str:
 def repo_to_markdown(repo: dict[str, Any]) -> str:
     name = clean_text(repo.get("full_name"))
     url = repo.get("html_url", "")
-    desc = clean_text(repo.get("description")) or "No description provided."
+    # The entry quotes a description without emoji, and only the start of a long one. The saved data keeps all of it,
+    # for the classifier (#42).
+    desc = entry_description(clean_text(repo.get("description"))) or "No description provided."
     
     if repo.get("source") == "huggingface":
         likes = repo.get("stargazers_count") or 0

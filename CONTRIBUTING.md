@@ -33,8 +33,8 @@ Add an entry for the repo to [data/curated_mappings.json](data/curated_mappings.
   `gh api repos/OWNER/NAME --jq .id`, or copy the first `"id"` in `https://api.github.com/repos/OWNER/NAME`. Then
   check it: `gh api repositories/ID --jq .full_name` should print the repo's name. The run looks the repo up by its
   id, so a wrong id leaves the repo out, or lists another repo in its place.
-- **`notes`** say what the repo is, for reviewers. The README doesn't show them: it uses the repo's GitHub
-  description.
+- **`notes`** say what the repo is, for reviewers. The README doesn't show them: it quotes the repo's GitHub
+  description without its emoji, and shortens one longer than 200 characters, at the end of a sentence where it can.
 
 A curated repo is listed in its section whatever its stars, activity or description, and it's never cut from a full
 section. So the pull request is where it's judged, by the criteria in the README's Contribution Guidelines. Once the

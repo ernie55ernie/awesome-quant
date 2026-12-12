@@ -11,20 +11,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from scripts.text_utils import clean_text
+from scripts.text_utils import INITIAL_RE, clean_text, cut_at_word, first_sentence
 
 # The most characters an entry gives of a paper's first sentence, "…" included.
 SUMMARY_LIMIT = 150
 
-# A full stop after an initial ends neither an author list nor a sentence. An initial is a capital, or "Ch", "Ph",
-# "Sh" or "Th", and "-" can join initials or start one: "T. J. Barton", "U.S.", "Ph. Claudin", "J.-P. Bouchaud",
-# and "J. -P. Bouchaud", as arXiv also writes it. A full stop after these abbreviations doesn't end a sentence
-# either, as in "e.g.", "et al." or "Fig. 2".
-INITIAL_RE = re.compile(r"-?(?:[A-Z]|[CPST]h)(?:[.-]+-?(?:[A-Z]|[CPST]h))*")
-ABBREVIATIONS = {"al", "approx", "cf", "e.g", "eq", "fig", "i.e", "vs"}
-# A sentence ends with ".", "?" or "!" where the next one starts: with a capital, a digit, an opening quote or
-# bracket, or the "…" that Google Scholar puts for text it leaves out.
-SENTENCE_END_RE = re.compile(r"[.!?](?=\s+(?:…|[\"'“‘(\[]?[A-Z0-9]))")
 # Google Scholar's publication details, "A Author, B Author - Journal, 1992 - site", or "A Author - 2000 - site"
 # without a journal, then its snippet. Details in two parts, as in "A Author - site.org", have no middle part, and
 # their year, if any, is in the last part. No part of the details has " - " in it.
@@ -85,25 +76,10 @@ def byline(authors: list[str], year: str) -> str:
     return text if not text or text.endswith(".") else f"{text}."
 
 
-def first_sentence(text: str) -> str:
-    """The text's first sentence, or all of the text if no second sentence starts in it."""
-    for end in SENTENCE_END_RE.finditer(text):
-        word = text[:end.start()].rsplit(" ", 1)[-1]
-        if end.group() == "." and (word.lower() in ABBREVIATIONS or INITIAL_RE.fullmatch(word)):
-            continue
-        return text[:end.end()]
-    return text
-
-
 def summary(text: str) -> str:
     """The text's first sentence, cut at the last space that leaves room for "…" if it's longer than
     SUMMARY_LIMIT characters."""
-    sentence = first_sentence(text)
-    if len(sentence) <= SUMMARY_LIMIT:
-        return sentence
-    space = sentence.rfind(" ", 0, SUMMARY_LIMIT)
-    cut = sentence[:space] if space > 0 else sentence[:SUMMARY_LIMIT - 1]
-    return cut.rstrip(" ,;:…") + "…"
+    return cut_at_word(first_sentence(text), SUMMARY_LIMIT)
 
 
 def paper_entry_text(paper: dict[str, Any]) -> str:
