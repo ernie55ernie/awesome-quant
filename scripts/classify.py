@@ -136,10 +136,12 @@ def has_finance_topic(repo: dict[str, Any]) -> bool:
 
 
 def is_domain_relevant(repo: dict[str, Any], curated: dict[str, str] | None = None) -> bool:
-    """Validates that a repository belongs to quantitative finance, trading, or market analysis."""
+    """Validates that a repository belongs to quantitative finance, trading, or market analysis.
+
+    A Hugging Face model or dataset is read as a repo is, by its id and description, which is its card's summary.
+    is_bad_repo() asks this only of the ones Hugging Face's search finds (#15).
+    """
     if repo.get("type") == "paper" or repo.get("source") in ("arxiv", "scholar"):
-        return True
-    if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         return True
 
     name = clean_text(repo.get("full_name")).lower()

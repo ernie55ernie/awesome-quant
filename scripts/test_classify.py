@@ -713,6 +713,27 @@ class TestDomainCheck(unittest.TestCase):
             with self.subTest(repo=found["full_name"]):
                 self.assertFalse(cl.is_domain_relevant(found))
 
+    def test_the_domain_check_reads_a_hugging_face_entry_as_a_repo(self):
+        """A Hugging Face model or dataset is read as a repo is, by its id and its description, which is its card's
+        summary, or empty until the entry is listed. Hugging Face's search found the first by the keyword "SABR
+        model", a seed list links the second, and the searches found the rest (#15)."""
+        def entry(hf_id, description="", kind="huggingface"):
+            return {"type": kind, "source": "huggingface", "full_name": hf_id, "description": description}
+
+        singer = entry("mmaluchnick/sabrina-carpenter-flux-model")
+        self.assertFalse(cl.is_domain_relevant(singer))
+        self.assertFalse(cl.is_domain_relevant(dict(singer, description="You should use sabrina to trigger the image "
+                                                                         "generation.")))
+        benchmark = entry("ByteSeedXpert/FinSearchComp", kind="huggingface_dataset")
+        self.assertFalse(cl.is_domain_relevant(benchmark))
+        self.assertTrue(cl.is_domain_relevant(dict(benchmark, description="A benchmark for evaluating financial "
+                                                                           "search and reasoning.")))
+        for hf_id in ("VedantPadwal/quantitative-finance-reasoning", "gandush/nyse-market-microstructure-32",
+                      "ParallelLLC/algorithmic_trading",
+                      "salarking/Multi-Agent_Reinforcement_Learning_Trading_System_Models"):
+            with self.subTest(hf_id=hf_id):
+                self.assertTrue(cl.is_domain_relevant(entry(hf_id)))
+
 
 if __name__ == "__main__":
     unittest.main()

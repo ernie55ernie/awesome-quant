@@ -584,6 +584,8 @@ def fetch_huggingface_metadata(hf_id: str, is_dataset: bool = False) -> dict[str
     return None
 
 def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[str, Any]]:
+    """The five most-downloaded models (or datasets) Hugging Face's search finds for `query`, as records with `query`
+    as their search keyword, which holds them to the domain check in is_bad_repo() (#15)."""
     api_url = "https://huggingface.co/api/datasets" if is_dataset else "https://huggingface.co/api/models"
     params = {
         "search": query,
@@ -595,7 +597,8 @@ def fetch_huggingface_search(query: str, is_dataset: bool = False) -> list[dict[
     try:
         response = requests.get(api_url, params=params, timeout=15)
         if response.status_code == 200:
-            return [huggingface_record(item.get("id"), item, is_dataset) for item in response.json()]
+            return [dict(huggingface_record(item.get("id"), item, is_dataset), search_keyword=query)
+                    for item in response.json()]
     except Exception as exc:
         print(f"Failed HF Search: {query} — {exc}", file=sys.stderr)
     return []
@@ -918,7 +921,14 @@ def is_bad_repo(
     # Hugging Face models and datasets need likes or downloads instead of GitHub's thresholds (#33)
     if repo.get("source") == "huggingface" or repo.get("type") in ("huggingface", "huggingface_dataset"):
         likes = repo.get("stargazers_count") or 0
-        return likes < HF_MIN_LIKES and (repo.get("downloads") or 0) < HF_MIN_DOWNLOADS
+        if likes < HF_MIN_LIKES and (repo.get("downloads") or 0) < HF_MIN_DOWNLOADS:
+            return True
+        # A search result has to pass the domain check too. Hugging Face's search matches a keyword inside longer
+        # words, so "SABR model" found mmaluchnick/sabrina-carpenter-flux-model, a text-to-image model of a singer.
+        # The check reads the id, and once the entry is saved, its card's summary too: the card is read only for
+        # listed entries. A seed list's links don't need it: the list is about finance, and the id is all the
+        # check could read when the seed pass finds one (#15).
+        return bool(repo.get("search_keyword")) and not is_domain_relevant(repo, curated)
 
     if mentions(repo_keyword_text(repo), *NEGATIVE_KEYWORDS):
         return True
@@ -1422,7 +1432,6 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     link = res.get("html_url")
                     if not link or link in seen or is_bad_repo(res, curated_map):
                         continue
-                    res["search_keyword"] = kw
                     grouped[hf_category][link] = res
                     seen.add(link)
                 time.sleep(1.0)
