@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19461,
-    "stargazers_count": 19461,
-    "forks": 1729,
-    "forks_count": 1729,
-    "pushed_at": "2026-12-12T14:49:36Z",
+    "stars": 19482,
+    "stargazers_count": 19482,
+    "forks": 1736,
+    "forks_count": 1736,
+    "pushed_at": "2026-12-13T15:50:00Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -32,10 +32,10 @@
       "quantitative-finance"
     ],
     "language": "Cython",
-    "stars": 12521,
-    "stargazers_count": 12521,
-    "forks": 2024,
-    "forks_count": 2024,
+    "stars": 12523,
+    "stargazers_count": 12523,
+    "forks": 2025,
+    "forks_count": 2025,
     "pushed_at": "2026-12-05T00:08:20Z",
     "license": "BSD-2-Clause",
     "seed_sources": [
@@ -54,8 +54,8 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10291,
-    "stargazers_count": 10291,
+    "stars": 10292,
+    "stargazers_count": 10292,
     "forks": 3071,
     "forks_count": 3071,
     "pushed_at": "2026-10-16T13:58:19Z",
@@ -72,11 +72,11 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 10724,
-    "stargazers_count": 10724,
-    "forks": 1575,
-    "forks_count": 1575,
-    "pushed_at": "2026-12-12T14:04:35Z",
+    "stars": 10831,
+    "stargazers_count": 10831,
+    "forks": 1582,
+    "forks_count": 1582,
+    "pushed_at": "2026-12-13T09:06:14Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -101,10 +101,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9253,
-    "stargazers_count": 9253,
-    "forks": 1799,
-    "forks_count": 1799,
+    "stars": 9271,
+    "stargazers_count": 9271,
+    "forks": 1800,
+    "forks_count": 1800,
     "pushed_at": "2026-12-08T06:36:47Z",
     "license": null,
     "seed_sources": [
@@ -139,11 +139,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9861,
-    "stargazers_count": 9861,
-    "forks": 1464,
-    "forks_count": 1464,
-    "pushed_at": "2026-12-12T16:51:12Z",
+    "stars": 9865,
+    "stargazers_count": 9865,
+    "forks": 1466,
+    "forks_count": 1466,
+    "pushed_at": "2026-12-13T07:58:34Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -167,8 +167,8 @@
     "language": "C",
     "stars": 8503,
     "stargazers_count": 8503,
-    "forks": 1919,
-    "forks_count": 1919,
+    "forks": 1918,
+    "forks_count": 1918,
     "pushed_at": "2026-02-28T05:15:31Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -188,11 +188,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 9964,
-    "stargazers_count": 9964,
-    "forks": 886,
-    "forks_count": 886,
-    "pushed_at": "2026-12-12T15:53:03Z",
+    "stars": 9975,
+    "stargazers_count": 9975,
+    "forks": 888,
+    "forks_count": 888,
+    "pushed_at": "2026-12-13T15:56:02Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -245,8 +245,8 @@
     "language": "C++",
     "stars": 2997,
     "stargazers_count": 2997,
-    "forks": 364,
-    "forks_count": 364,
+    "forks": 363,
+    "forks_count": 363,
     "pushed_at": "2026-12-10T16:35:47Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
@@ -282,10 +282,10 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1698,
-    "stargazers_count": 1698,
-    "forks": 853,
-    "forks_count": 853,
+    "stars": 1700,
+    "stargazers_count": 1700,
+    "forks": 854,
+    "forks_count": 854,
     "pushed_at": "2026-11-30T06:37:35Z",
     "license": null,
     "seed_sources": [
@@ -309,11 +309,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2915,
-    "stargazers_count": 2915,
-    "forks": 226,
-    "forks_count": 226,
-    "pushed_at": "2026-12-12T15:54:13Z",
+    "stars": 2919,
+    "stargazers_count": 2919,
+    "forks": 227,
+    "forks_count": 227,
+    "pushed_at": "2026-12-13T15:42:02Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -424,10 +424,10 @@
       "trade-platform"
     ],
     "language": "C++",
-    "stars": 1496,
-    "stargazers_count": 1496,
-    "forks": 419,
-    "forks_count": 419,
+    "stars": 1495,
+    "stargazers_count": 1495,
+    "forks": 418,
+    "forks_count": 418,
     "pushed_at": "2025-10-18T08:29:29Z",
     "license": null,
     "seed_sources": [
@@ -475,10 +475,10 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 1248,
-    "stargazers_count": 1248,
-    "forks": 363,
-    "forks_count": 363,
+    "stars": 1249,
+    "stargazers_count": 1249,
+    "forks": 362,
+    "forks_count": 362,
     "pushed_at": "2025-02-05T08:11:17Z",
     "license": "MIT",
     "seed_sources": [
@@ -518,8 +518,8 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 1271,
-    "stargazers_count": 1271,
+    "stars": 1272,
+    "stargazers_count": 1272,
     "forks": 233,
     "forks_count": 233,
     "pushed_at": "2026-12-12T13:31:49Z",
@@ -751,8 +751,8 @@
     "description": "基金投资策略分析，基金回测工具",
     "topics": [],
     "language": "TypeScript",
-    "stars": 940,
-    "stargazers_count": 940,
+    "stars": 941,
+    "stargazers_count": 941,
     "forks": 177,
     "forks_count": 177,
     "pushed_at": "2023-01-26T23:43:12Z",
@@ -849,8 +849,8 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 649,
-    "stargazers_count": 649,
+    "stars": 650,
+    "stargazers_count": 650,
     "forks": 174,
     "forks_count": 174,
     "pushed_at": "2025-09-02T12:11:48Z",
@@ -932,8 +932,8 @@
       "model-context-protocol-server"
     ],
     "language": "Python",
-    "stars": 396,
-    "stargazers_count": 396,
+    "stars": 397,
+    "stargazers_count": 397,
     "forks": 104,
     "forks_count": 104,
     "pushed_at": "2026-11-01T10:09:28Z",
@@ -965,7 +965,7 @@
     "stargazers_count": 344,
     "forks": 84,
     "forks_count": 84,
-    "pushed_at": "2026-12-12T09:19:07Z",
+    "pushed_at": "2026-12-12T22:05:52Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1140,8 +1140,8 @@
       "edgar-api"
     ],
     "language": "Python",
-    "stars": 301,
-    "stargazers_count": 301,
+    "stars": 302,
+    "stargazers_count": 302,
     "forks": 89,
     "forks_count": 89,
     "pushed_at": "2026-11-16T16:43:40Z",
@@ -1392,11 +1392,11 @@
       "recursion"
     ],
     "language": "Python",
-    "stars": 139,
-    "stargazers_count": 139,
+    "stars": 140,
+    "stargazers_count": 140,
     "forks": 36,
     "forks_count": 36,
-    "pushed_at": "2026-12-12T15:23:46Z",
+    "pushed_at": "2026-12-13T12:20:45Z",
     "license": "LGPL-3.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1506,7 +1506,7 @@
     "stargazers_count": 124,
     "forks": 28,
     "forks_count": 28,
-    "pushed_at": "2026-12-08T05:10:58Z",
+    "pushed_at": "2026-12-12T21:57:34Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -1968,8 +1968,8 @@
       "options-pricing"
     ],
     "language": "Julia",
-    "stars": 94,
-    "stargazers_count": 94,
+    "stars": 93,
+    "stargazers_count": 93,
     "forks": 24,
     "forks_count": 24,
     "pushed_at": "2025-12-09T00:20:22Z",
@@ -2043,6 +2043,35 @@
     "license": "LGPL-2.1",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
+    "id": 1473178181,
+    "full_name": "Hithink-Tech-Org/ThsFund-Skill",
+    "type": "github",
+    "html_url": "https://github.com/Hithink-Tech-Org/ThsFund-Skill",
+    "description": "同花顺爱基金交易Skill",
+    "topics": [
+      "agent-skills",
+      "ai-agent",
+      "claude-skills",
+      "codex-skills",
+      "cursor-skills",
+      "finance",
+      "mutual-funds",
+      "python",
+      "quant",
+      "trading"
+    ],
+    "language": "Python",
+    "stars": 60,
+    "stargazers_count": 60,
+    "forks": 3,
+    "forks_count": 3,
+    "pushed_at": "2026-12-13T04:40:00Z",
+    "license": "MIT",
+    "seed_sources": [
+      "thuquant/awesome-quant"
     ]
   },
   {
@@ -2144,39 +2173,10 @@
     "stargazers_count": 33,
     "forks": 8,
     "forks_count": 8,
-    "pushed_at": "2026-12-12T08:51:30Z",
+    "pushed_at": "2026-12-13T08:51:04Z",
     "license": "CC0-1.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 1473178181,
-    "full_name": "Hithink-Tech-Org/ThsFund-Skill",
-    "type": "github",
-    "html_url": "https://github.com/Hithink-Tech-Org/ThsFund-Skill",
-    "description": "同花顺爱基金交易Skill",
-    "topics": [
-      "agent-skills",
-      "ai-agent",
-      "claude-skills",
-      "codex-skills",
-      "cursor-skills",
-      "finance",
-      "mutual-funds",
-      "python",
-      "quant",
-      "trading"
-    ],
-    "language": "Python",
-    "stars": 45,
-    "stargazers_count": 45,
-    "forks": 2,
-    "forks_count": 2,
-    "pushed_at": "2026-12-10T12:00:07Z",
-    "license": "MIT",
-    "seed_sources": [
-      "thuquant/awesome-quant"
     ]
   },
   {
@@ -2256,8 +2256,8 @@
     "language": "Python",
     "stars": 25,
     "stargazers_count": 25,
-    "forks": 8,
-    "forks_count": 8,
+    "forks": 9,
+    "forks_count": 9,
     "pushed_at": "2026-11-27T14:18:28Z",
     "license": "MIT",
     "seed_sources": [
@@ -2612,8 +2612,8 @@
       "trading-strategies"
     ],
     "language": "Python",
-    "stars": 35,
-    "stargazers_count": 35,
+    "stars": 36,
+    "stargazers_count": 36,
     "forks": 5,
     "forks_count": 5,
     "pushed_at": "2026-10-24T10:23:57Z",
@@ -2919,8 +2919,8 @@
     "language": "Python",
     "stars": 1980,
     "stargazers_count": 1980,
-    "forks": 445,
-    "forks_count": 445,
+    "forks": 444,
+    "forks_count": 444,
     "pushed_at": "2020-06-18T05:37:24Z",
     "license": "MIT",
     "seed_sources": [
@@ -2956,8 +2956,8 @@
       "regression-models"
     ],
     "language": "Python",
-    "stars": 777,
-    "stargazers_count": 777,
+    "stars": 778,
+    "stargazers_count": 778,
     "forks": 207,
     "forks_count": 207,
     "pushed_at": "2019-08-03T23:26:00Z",
@@ -2992,8 +2992,8 @@
     "description": "This project uses reinforcement learning on stock market and agent tries to learn trading. The goal is to check if the agent can learn to read tape. The project is dedicated to hero in life great Jesse Livermore. ",
     "topics": [],
     "language": "Python",
-    "stars": 1503,
-    "stargazers_count": 1503,
+    "stars": 1504,
+    "stargazers_count": 1504,
     "forks": 492,
     "forks_count": 492,
     "pushed_at": "2018-01-22T14:35:51Z",
@@ -3019,8 +3019,8 @@
       "stock-price-prediction"
     ],
     "language": "Python",
-    "stars": 1411,
-    "stargazers_count": 1411,
+    "stars": 1410,
+    "stargazers_count": 1410,
     "forks": 342,
     "forks_count": 342,
     "pushed_at": "2018-11-29T17:06:12Z",
