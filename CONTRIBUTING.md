@@ -28,7 +28,8 @@ Add an entry for the repo to [data/curated_mappings.json](data/curated_mappings.
 ```
 
 - **The key** is the repo's `owner/name`, as in its GitHub URL.
-- **`category`** is the README section to list it in, named as in the README's contents.
+- **`category`** is the README section to list it in, named as in the README's contents. The contents group the
+  sections under seven pillars, such as Core Engines & Platforms: name the section, not its pillar.
 - **`id`** is GitHub's id for the repo, which stays the same when the repo is renamed. Get it with
   `gh api repos/OWNER/NAME --jq .id`, or copy the first `"id"` in `https://api.github.com/repos/OWNER/NAME`. Then
   check it: `gh api repositories/ID --jq .full_name` should print the repo's name. The run looks the repo up by its

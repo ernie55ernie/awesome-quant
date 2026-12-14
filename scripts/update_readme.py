@@ -274,6 +274,63 @@ CATEGORIES: dict[str, list[str]] = {
     "AI Models & Datasets": [],
 }
 
+# The README groups its sections under these seven pillars, in this order, each with its sections in the order given
+# (#15). Every section in CATEGORIES but Candidates to Review is in exactly one. Only the README's headings and
+# contents follow the pillars: the searches, the sections repos are sorted into and the saved data follow CATEGORIES.
+PILLARS: dict[str, list[str]] = {
+    "Core Engines & Platforms": [
+        "Research Frameworks",
+        "Backtesting",
+        "Simulation & Synthetic Data",
+        "Execution and HFT",
+        "Hardware Acceleration (FPGA & GPU)",
+        "Brokerage & Exchange APIs (Execution Frameworks)",
+        "Utilities",
+    ],
+    "Alpha, Strategies & Microstructure": [
+        "Alpha Research",
+        "Statistical Arbitrage",
+        "Event-Driven Trading",
+        "Market Making & Liquidity Provision",
+        "Factor Investing & Smart Beta",
+        "Market Microstructure",
+        "Transaction Cost Analysis (TCA) & Market Impact",
+    ],
+    "Modern AI & Foundation Models": [
+        "Machine Learning for Trading",
+        "Reinforcement Learning for Trading",
+        "Financial NLP (Traditional)",
+        "LLM / AI Agents for Finance",
+        "AI Models & Datasets",
+        "Time Series Analysis & Econometrics",
+    ],
+    "Asset Class Specialties & Pricing": [
+        "Derivatives & Options Pricing",
+        "Fixed Income & Credit Models",
+        "Foreign Exchange (FX) & Commodities",
+        "Crypto Quant",
+        "DeFi & MEV",
+    ],
+    "Portfolio Construction & Risk Management": [
+        "Portfolio Optimization",
+        "Risk Modeling",
+        "Performance Analytics & Attribution",
+    ],
+    "Market Data & Infrastructure": [
+        "Data and Feeds",
+        "Alternative Data & Web Scraping",
+        "Time-Series Databases & Data Infrastructure",
+        "Financial Visualization & Dashboards",
+    ],
+    "Research, Papers & Career": [
+        "Research Papers & Articles",
+        "Academic Resources",
+        "Quantum Finance",
+        "Interview / Learning",
+        "Source Lists",
+    ],
+}
+
 NEGATIVE_KEYWORDS = {
     "casino",
     "gambling",
@@ -1537,6 +1594,14 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     )
 
 
+def heading_anchor(heading: str) -> str:
+    """The anchor GitHub gives one of the README's headings, for a link in the contents: the heading in lower case,
+    with only its letters, digits, spaces and hyphens, and each space made a hyphen. GitHub also keeps underscores and
+    letters outside a-z, which no heading has. The heading's level doesn't change the anchor, so a section keeps its
+    link under its pillar's heading (#15)."""
+    return re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-")
+
+
 def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
 
@@ -1547,10 +1612,25 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         if cat not in INTERNAL_CATEGORIES and repos
     }
 
-    contents = "\n".join(
-        f"- [{category}](#{re.sub(r'[^a-z0-9 -]', '', category.lower()).replace(' ', '-')})"
-        for category in public_grouped
-    )
+    # Each section goes under its pillar, and the pillars and their sections keep PILLARS's order. A pillar with no
+    # section left is left out too. A section in no pillar would drop out of the README with its entries, so it's an
+    # error instead. The run doesn't meet it: the tests hold the classifier's rules and the curated categories to
+    # CATEGORIES, so every section the run gives is one of those, and each of those is in a pillar (#15).
+    placed = {section for sections in PILLARS.values() for section in sections}
+    unplaced = [category for category in public_grouped if category not in placed]
+    if unplaced:
+        raise ValueError(f"No pillar in PILLARS lists these sections: {', '.join(unplaced)}")
+    pillars: dict[str, list[str]] = {}
+    for pillar, sections in PILLARS.items():
+        listed = [section for section in sections if section in public_grouped]
+        if listed:
+            pillars[pillar] = listed
+
+    contents_lines: list[str] = []
+    for pillar, sections in pillars.items():
+        contents_lines.append(f"- [{pillar}](#{heading_anchor(pillar)})")
+        contents_lines.extend(f"  - [{section}](#{heading_anchor(section)})" for section in sections)
+    contents = "\n".join(contents_lines)
 
     lines: list[str] = [
         # Above the title, so it's the first thing anyone editing the file sees. GitHub doesn't show it (#40).
@@ -1574,12 +1654,15 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         "",
     ]
 
-    for category, repos in public_grouped.items():
-        lines.append(f"## {category}")
+    for pillar, sections in pillars.items():
+        lines.append(f"## {pillar}")
         lines.append("")
-        for repo in repos:
-            lines.append(repo_to_markdown(repo))
-        lines.append("")
+        for section in sections:
+            lines.append(f"### {section}")
+            lines.append("")
+            for repo in public_grouped[section]:
+                lines.append(repo_to_markdown(repo))
+            lines.append("")
 
     lines.extend(
         [
