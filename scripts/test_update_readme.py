@@ -686,16 +686,21 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_every_heading_in_the_readme_has_its_own_anchor(self):
         """No two of the headings the README can have share an anchor, so each link in the contents leads to its own
-        heading. A section's anchor is made as it was before the pillars, so a link to a section still works (#15)."""
+        heading. A section's anchor is made as it was before the pillars, so a link to a section still works. The
+        anchors pinned here drop what GitHub drops, such as "&", "(" and "/", and keep what it keeps, such as the
+        hyphens of Event-Driven Trading and Time-Series Databases & Data Infrastructure (#15)."""
         headings = ["Awesome Quant", "Contents", *ur.PILLARS,
                     *[section for section in ur.CATEGORIES if section not in ur.INTERNAL_CATEGORIES],
                     "Contribution Guidelines", "Disclaimer", "License"]
         anchors = [ur.heading_anchor(heading) for heading in headings]
         self.assertEqual(sorted({anchor for anchor in anchors if anchors.count(anchor) > 1}), [])
-        self.assertEqual(
-            [ur.heading_anchor(section) for section in ("Brokerage & Exchange APIs (Execution Frameworks)",
-                                                        "LLM / AI Agents for Finance")],
-            ["brokerage--exchange-apis-execution-frameworks", "llm--ai-agents-for-finance"])
+        pinned = {
+            "Brokerage & Exchange APIs (Execution Frameworks)": "brokerage--exchange-apis-execution-frameworks",
+            "LLM / AI Agents for Finance": "llm--ai-agents-for-finance",
+            "Event-Driven Trading": "event-driven-trading",
+            "Time-Series Databases & Data Infrastructure": "time-series-databases--data-infrastructure",
+        }
+        self.assertEqual({section: ur.heading_anchor(section) for section in pinned}, pinned)
 
     def test_a_section_that_no_pillar_lists_stops_the_readme(self):
         """A section with entries that no pillar lists is an error that names it, so it can't drop out of the README
