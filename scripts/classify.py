@@ -262,9 +262,10 @@ SECTION_RULES = (
                 pairs=((("data", "dataset"), ("api", "feed", "market")),)),
     SectionRule("Quantum Finance", ("quantum finance",), pairs=((("quantum computing",), ("finance", "trading")),)),
     # Notebooks too: many go with a book or a course
-    SectionRule("Academic Resources", ("course", "book", "cookbook", "handbook", "notebook", "academic"),
-                fallback_keywords=("paper",)),
-    SectionRule("Interview / Learning", ("interview", "tutorial"), fallback_keywords=("learn",)),
+    # With the keywords of Interview / Learning, a section of its own until #15
+    SectionRule("Academic Resources",
+                ("course", "book", "cookbook", "handbook", "notebook", "academic", "interview", "tutorial"),
+                fallback_keywords=("paper", "learn")),
     SectionRule("Source Lists", ("curated list", "awesome list"), name_keywords=("awesome",)),
     SectionRule("Utilities", ("indicator", "technical analysis"),
                 fallback_keywords=("library", "util", "utility", "utilities")),
