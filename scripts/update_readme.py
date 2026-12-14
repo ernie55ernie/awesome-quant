@@ -201,16 +201,15 @@ CATEGORIES: dict[str, list[str]] = {
         'market microstructure trading stars:>20 fork:false archived:false',
         'limit order book research stars:>20 fork:false archived:false',
         'order book imbalance trading stars:>20 fork:false archived:false',
+        # Transaction cost analysis and market impact had a section of their own until #15 merged it into this one
+        # Exact phrases: with "finance" or "quantitative" added, these searches found nothing (#67)
+        '"transaction cost analysis" stars:>10 fork:false archived:false',
+        '"market impact" stars:>10 fork:false archived:false',
     ],
     "Execution and HFT": [
         '"high frequency trading" framework stars:>50 fork:false archived:false',
         'trade execution algorithm stars:>20 fork:false archived:false',
         '"optimal execution" stars:>20 fork:false archived:false',
-    ],
-    # Exact phrases: with "finance" or "quantitative" added, these searches found nothing (#67)
-    "Transaction Cost Analysis (TCA) & Market Impact": [
-        '"transaction cost analysis" stars:>10 fork:false archived:false',
-        '"market impact" stars:>10 fork:false archived:false',
     ],
     "Hardware Acceleration (FPGA & GPU)": [
         'fpga high frequency trading stars:>10 fork:false archived:false',
@@ -294,7 +293,6 @@ PILLARS: dict[str, list[str]] = {
         "Market Making & Liquidity Provision",
         "Factor Investing & Smart Beta",
         "Market Microstructure",
-        "Transaction Cost Analysis (TCA) & Market Impact",
     ],
     "Modern AI & Foundation Models": [
         "Machine Learning for Trading",
@@ -353,8 +351,13 @@ NEGATIVE_KEYWORDS = {
 
 CATEGORY_LIMIT = 20
 # Sections with more places than CATEGORY_LIMIT. Source Lists' 20 seed lists are never cut (#30), so it gets 20
-# places on top of them, for lists that are curated or found by search (#51).
-LONGER_CATEGORIES = {"Research Papers & Articles": 50, "Source Lists": 40}
+# places on top of them, for lists that are curated or found by search (#51). Market Microstructure took in
+# Transaction Cost Analysis (TCA) & Market Impact, and the 3 places its entries filled (#15).
+LONGER_CATEGORIES = {
+    "Research Papers & Articles": 50,
+    "Source Lists": 40,
+    "Market Microstructure": CATEGORY_LIMIT + 3,
+}
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20
 MAX_DAYS_SINCE_PUSH = 3650
