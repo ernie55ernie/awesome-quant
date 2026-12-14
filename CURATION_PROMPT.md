@@ -82,7 +82,6 @@ A curated list of quantitative research, trading research, and market microstruc
 - Time-Series Databases & Data Infrastructure
 - Research Papers & Articles
 - Academic Resources
-- Interview / Learning
 - LLM / AI Agents for Finance
 - Quantum Finance
 - Utilities
@@ -168,7 +167,6 @@ Instructions:
    - Data and Feeds
    - Research Papers & Articles
    - Academic Resources
-   - Interview / Learning
    - LLM / AI Agents for Finance
    - Utilities
 9. Add the seed awesome-list repositories themselves into a section called `Source Lists`.

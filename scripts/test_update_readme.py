@@ -10,9 +10,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
    thresholds, and one without a date scores as old (#33).
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40, Market Microstructure
-   to 23), Candidates to Review isn't cut, and curated repos and seed lists are never cut from a full section
-   (#30, #51, #15).
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40, and Market Microstructure
+   and Academic Resources to 3 and 1 more than CATEGORY_LIMIT), Candidates to Review isn't cut, and curated repos
+   and seed lists are never cut from a full section (#30, #51, #15).
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -124,6 +124,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     merges of small sections: it's no longer a section, Market Microstructure runs its two searches as they were and
     files what they find, and the README keeps the 3 places TCA's entries filled, so Market Microstructure has 3
     more than CATEGORY_LIMIT (#15).
+44. Interview / Learning is merged into Academic Resources, the second of Phase 3's merges: it's no longer a section,
+    Academic Resources' rule has its keywords, its one entry, LLMQuant/quant-wiki, is curated there, and the README
+    keeps the place that entry filled, so Academic Resources has 1 more than CATEGORY_LIMIT (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -532,18 +535,21 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_candidates_not_truncated(self):
         """Candidates to Review isn't cut; research papers are cut to 50, Source Lists to 40 (#51), Market
-        Microstructure to 3 more than CATEGORY_LIMIT (#15), and other sections to CATEGORY_LIMIT."""
+        Microstructure and Academic Resources to 3 and 1 more than CATEGORY_LIMIT (#15), and other sections to
+        CATEGORY_LIMIT."""
         grouped = {
             "Candidates to Review": section((f"user/cand{i}", 100 + i) for i in range(35)),
             "Research Papers & Articles": section((f"user/paper{i}", 100 + i) for i in range(60)),
             "Source Lists": section((f"user/awesome-list{i}", 100 + i) for i in range(45)),
             "Backtesting": section((f"user/engine{i}", 100 + i) for i in range(35)),
             "Market Microstructure": section((f"user/order-book{i}", 100 + i) for i in range(35)),
+            "Academic Resources": section((f"user/course{i}", 100 + i) for i in range(35)),
         }
         final = ur.finalize_categories(grouped, {})
         sizes = {category: len(repos) for category, repos in final.items()}
         expected = {"Candidates to Review": 35, "Research Papers & Articles": 50, "Source Lists": 40,
-                    "Backtesting": ur.CATEGORY_LIMIT, "Market Microstructure": ur.CATEGORY_LIMIT + 3}
+                    "Backtesting": ur.CATEGORY_LIMIT, "Market Microstructure": ur.CATEGORY_LIMIT + 3,
+                    "Academic Resources": ur.CATEGORY_LIMIT + 1}
         self.assertEqual(sizes, expected)
         self.assertEqual([r["full_name"] for r in final["Backtesting"]],
                          [f"user/engine{i}" for i in range(34, 34 - ur.CATEGORY_LIMIT, -1)])
@@ -1013,6 +1019,15 @@ class TestRulesWithCuratedMappingsAndSearches(unittest.TestCase):
                       '"market impact" stars:>10 fork:false archived:false'):
             with self.subTest(query=query):
                 self.assertIn(query, ur.CATEGORIES["Market Microstructure"])
+
+    def test_interview_learning_is_merged_into_academic_resources(self):
+        """Interview / Learning isn't a section any more, nor a rule: Academic Resources' rule has its keywords, as
+        test_classify.py checks, and its one entry, LLMQuant/quant-wiki, is curated there (#15)."""
+        merged = "Interview / Learning"
+        self.assertNotIn(merged, ur.CATEGORIES)
+        self.assertNotIn(merged, {rule.section for rule in cl.SECTION_RULES})
+        curated, _, _ = ur.load_curated_mappings()
+        self.assertEqual(curated.get("llmquant/quant-wiki"), "Academic Resources")
 
     def test_sections_with_searches_have_rules(self):
         """The rules file what the searches find, so a section with searches but no rule gets none of it. A rule

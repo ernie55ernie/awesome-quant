@@ -257,7 +257,6 @@ CATEGORIES: dict[str, list[str]] = {
         '"quantitative finance" book stars:>50 fork:false archived:false',
         'algorithmic trading course stars:>50 fork:false archived:false',
     ],
-    "Interview / Learning": [],
     "LLM / AI Agents for Finance": [],
     "Quantum Finance": [
         'quantum computing finance stars:>10 fork:false archived:false',
@@ -324,7 +323,6 @@ PILLARS: dict[str, list[str]] = {
         "Research Papers & Articles",
         "Academic Resources",
         "Quantum Finance",
-        "Interview / Learning",
         "Source Lists",
     ],
 }
@@ -352,11 +350,13 @@ NEGATIVE_KEYWORDS = {
 CATEGORY_LIMIT = 20
 # Sections with more places than CATEGORY_LIMIT. Source Lists' 20 seed lists are never cut (#30), so it gets 20
 # places on top of them, for lists that are curated or found by search (#51). Market Microstructure took in
-# Transaction Cost Analysis (TCA) & Market Impact, and the 3 places its entries filled (#15).
+# Transaction Cost Analysis (TCA) & Market Impact, and the 3 places its entries filled, and Academic Resources took
+# in Interview / Learning, and the place its one entry filled (#15).
 LONGER_CATEGORIES = {
     "Research Papers & Articles": 50,
     "Source Lists": 40,
     "Market Microstructure": CATEGORY_LIMIT + 3,
+    "Academic Resources": CATEGORY_LIMIT + 1,
 }
 QUERY_RESULT_LIMIT = 15
 MIN_STARS = 20

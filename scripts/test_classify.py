@@ -18,6 +18,7 @@ Tests for classify.py, the domain check and section rules that update_readme.py 
    It reads a repo's topics too, with "-" read as a space. A topic counts if any of its finance keywords isn't one of
    the four too broad for a topic: finance, broker, econometrics and causal inference. A finance topic also lets an
    awesome list in (#70).
+6. The keywords of Interview / Learning file a repo under Academic Resources, which took in the section (#15).
 
 test_update_readme.py tests them with the run's curated mappings, searches and filters.
 """
@@ -187,7 +188,7 @@ class TestKeywordRules(unittest.TestCase):
         ("mvkro1/Web-Scraper", "A Python-based web scraper for extracting financial data from multiple sources.",
          "Alternative Data & Web Scraping"),
         ("JackJacquier/QuantumComputing", "Quantum Computing for Finance", "Quantum Finance"),
-        ("dev/quant-interview-prep", "Practice questions for quant trading interviews", "Interview / Learning"),
+        ("dev/quant-interview-prep", "Practice questions for quant trading interviews", "Academic Resources"),
     ]
 
     def assert_classified(self, cases):
@@ -410,8 +411,7 @@ class TestSectionScores(unittest.TestCase):
                            "Market data", "Dataset API"),
         "Quantum Finance": ("Quantum finance", "Quantum computing for finance", "Quantum computing for trading"),
         "Academic Resources": ("Online course", "Code for the book", "Cookbook", "Handbook", "Notebooks",
-                               "Academic", "Code for a paper"),
-        "Interview / Learning": ("Interview questions", "Tutorials", "Learn to trade"),
+                               "Academic", "Code for a paper", "Interview questions", "Tutorials", "Learn to trade"),
         "Source Lists": ("A curated list", "An awesome list"),
         "Utilities": ("Indicators", "Technical analysis", "A library", "Utils", "Utility", "Utilities"),
     }
