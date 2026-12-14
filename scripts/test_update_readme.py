@@ -109,14 +109,19 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 40. An entry quotes its repo's or model's description without emoji or emoji shortcodes, and gives one longer than
     DESCRIPTION_LIMIT characters as its whole sentences that fit, or its first sentence cut at a word. The saved
     data keeps the whole description (#42).
+41. A model or dataset that Hugging Face's search finds must pass the domain check, as a GitHub repo must: by its id
+    when the search finds it, before its card is read, and by its id and its card's summary once it's saved, so a
+    run drops a saved one that fails without waiting for its keyword's next search. The search matches a keyword
+    inside longer words, so "SABR model" found a text-to-image model of a singer. A seed list's links, and curated
+    entries, don't have to pass (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
 
 The classification is tested on its own in test_classify.py: the keyword rules (item 15), the section scores
 (item 26) with the names and phrases read as what they mean (item 29) and the repos the TCA searches find
-(item 28), and the domain check's reading of "_" and of topics (items 30 and 31). The tests here check the rules
-with the run's curated mappings, searches and filters.
+(item 28), and the domain check's reading of "_", of topics and of Hugging Face entries (items 30, 31 and 41). The
+tests here check the rules with the run's curated mappings, searches and filters.
 
 Papers' entries are tested on their own in test_papers.py: the authors, year and first sentence read from the saved
 descriptions (item 36). The tests here check the entries of papers made from arXiv's and Scholar's answers.
@@ -417,6 +422,40 @@ class TestUpdateReadme(unittest.TestCase):
             self.assertEqual(ur.classify_repo(item(kind, 5, 0), self.cat_map), "AI Models & Datasets")
         # Curated, one is kept below the minimum, as a curated repo is kept below GitHub's.
         self.assertFalse(ur.is_bad_repo(item("huggingface", 0, 0), {"user/fin-item": "AI Models & Datasets"}))
+
+    def test_huggingface_search_results_must_pass_the_domain_check(self):
+        """A model or dataset that Hugging Face's search finds must pass the domain check too. It's read from the id
+        when the search finds it, and from the id and the card's summary once it's saved. The search matches a
+        keyword inside longer words, so "SABR model" found a text-to-image model of a singer, and a saved result
+        stayed listed until its keyword's next search, 30 days later. Links from seed lists don't have to pass, nor
+        does a curated entry (#15)."""
+        def entry(hf_id, description="", is_dataset=False, **extra):
+            return {"type": "huggingface_dataset" if is_dataset else "huggingface", "source": "huggingface",
+                    "full_name": hf_id, "description": description, "stargazers_count": 12, "downloads": 105, **extra}
+
+        singer = entry("mmaluchnick/sabrina-carpenter-flux-model", pipeline_tag="text-to-image")
+        found = dict(singer, search_keyword="SABR model")
+        self.assertTrue(ur.is_bad_repo(found, self.cat_map))
+        saved = dict(found, description="You should use sabrina to trigger the image generation.")
+        self.assertTrue(ur.is_bad_repo(saved, self.cat_map))
+        # Without a search keyword, as the seed pass finds a list's link and as a seed list's link is saved
+        self.assertFalse(ur.is_bad_repo(singer, self.cat_map))
+        self.assertFalse(ur.is_bad_repo(dict(singer, seed_sources=["someone/awesome-quant"]), self.cat_map))
+        self.assertFalse(ur.is_bad_repo(found, {"mmaluchnick/sabrina-carpenter-flux-model": "AI Models & Datasets"}))
+        # Search results listed on 2026-12-13, whose ids name finance terms, "_" read as a space
+        for hf_id, keyword in (("VedantPadwal/quantitative-finance-reasoning", "quantitative finance"),
+                               ("ParallelLLC/algorithmic_trading", "algorithmic trading"),
+                               ("BlockDB/MEV-Arbitrage-Paths-Ethereum-And-EVM-Cryptocurrency-Data", "Ethereum MEV")):
+            with self.subTest(hf_id=hf_id):
+                self.assertFalse(ur.is_bad_repo(entry(hf_id, search_keyword=keyword), self.cat_map))
+        # An id that names no finance term passes once its saved card's summary names one
+        benchmark = entry("ByteSeedXpert/FinSearchComp", is_dataset=True, search_keyword="financial search")
+        self.assertTrue(ur.is_bad_repo(benchmark, self.cat_map))
+        summary = "A benchmark for evaluating financial search and reasoning capabilities of LLM-based agents."
+        self.assertFalse(ur.is_bad_repo(dict(benchmark, description=summary), self.cat_map))
+        # The likes and downloads come first
+        self.assertTrue(ur.is_bad_repo(dict(entry("quant/finance-data", search_keyword="finance"),
+                                            stargazers_count=4, downloads=499), self.cat_map))
 
     def test_huggingface_entry_without_a_date_scores_as_old(self):
         """A Hugging Face entry without a date gets no recency score, not the full one (#33)."""
@@ -1605,6 +1644,22 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         self.assertCountEqual(huggingface.requests,
                               ["models/quant/popular-model", "datasets/quant/quiet-data", "quant/popular-model"])
 
+    def test_seed_pass_lists_huggingface_links_without_the_domain_check(self):
+        """A seed list's links don't have to pass the domain check that search results do: the list is about finance,
+        and the id is all the check could read before the card is. FinSearchComp's id names no finance term, and a
+        seed list links it (#15)."""
+        readme = "https://huggingface.co/datasets/ByteSeedXpert/FinSearchComp"
+        card = ("This repository contains the FinSearchComp dataset, a benchmark for evaluating financial search and "
+                "reasoning capabilities of LLM-based agents.")
+        huggingface = FakeHuggingFace(
+            api={"datasets/ByteSeedXpert/FinSearchComp": hf_item("ByteSeedXpert/FinSearchComp", 20, 4588)},
+            cards={"datasets/ByteSeedXpert/FinSearchComp": card},
+        )
+        final, _, _ = self.run_seed_pass(readme, {}, huggingface=huggingface)
+        self.assertEqual([(r["full_name"], r["description"], r.get("search_keyword"))
+                          for r in final["AI Models & Datasets"]],
+                         [("ByteSeedXpert/FinSearchComp", card, None)])
+
     def test_seed_pass_looks_repos_up_with_graphql(self):
         """Repos linked from a seed list are looked up together with GraphQL, not with a REST request each (#28)."""
         readme = "\n".join([
@@ -2105,6 +2160,40 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
         saved = json.loads(ur.DATA_PATH.read_text(encoding="utf-8"))["AI Models & Datasets"]
         self.assertEqual([repo["pipeline_tag"] for repo in saved],
                          ["text-classification", None, "reinforcement-learning"])
+
+    def test_the_days_search_results_must_pass_the_domain_check(self):
+        """The day's search results must pass the domain check, by their ids, before their cards are read. Hugging
+        Face's search for "SABR model" found a text-to-image model of a singer, whose id names no finance term (#15)."""
+        huggingface = FakeHuggingFace(
+            api={
+                "models?SABR model": [
+                    hf_item("mmaluchnick/sabrina-carpenter-flux-model", 12, 105, task="text-to-image"),
+                    hf_item("quantlab/sabr-volatility-calibration", 8, 600),
+                ],
+                "datasets?SABR model": [],
+            },
+            cards={"quantlab/sabr-volatility-calibration": "Calibrates the SABR model to swaption volatility smiles."},
+        )
+        final = self.run_huggingface([], huggingface, keywords=("SABR model",))
+        self.assertEqual([(repo["full_name"], repo["search_keyword"]) for repo in final["AI Models & Datasets"]],
+                         [("quantlab/sabr-volatility-calibration", "SABR model")])
+        self.assertEqual([key for key in huggingface.requests if "?" not in key],
+                         ["quantlab/sabr-volatility-calibration"])
+
+    def test_saved_search_results_must_pass_the_domain_check_on_every_run(self):
+        """A saved search result is held to the domain check on every run, by its id and its card's summary, so a run
+        drops one that fails without waiting 30 days for its keyword's next search. A seed list's link stays, though
+        its id names no finance term (#15)."""
+        singer = saved_hf_record("mmaluchnick/sabrina-carpenter-flux-model", 12, 105, pipeline_tag="text-to-image",
+                                 description="You should use sabrina to trigger the image generation.",
+                                 search_keyword="SABR model")
+        benchmark = saved_hf_record("ByteSeedXpert/FinSearchComp", 20, 4588, is_dataset=True,
+                                    description="A benchmark for evaluating financial search and reasoning.",
+                                    seed_sources=["tom-roujiang/awesome-llm-quantitative-trading-papers"])
+        # Hugging Face answers nothing, so both keep their saved data, and the searches find nothing.
+        final = self.run_huggingface([singer, benchmark], FakeHuggingFace(), keywords=self.SCHOLAR_KEYWORDS)
+        self.assertEqual([repo["full_name"] for repo in final["AI Models & Datasets"]],
+                         ["ByteSeedXpert/FinSearchComp"])
 
     def test_skip_search_asks_nothing_of_huggingface(self):
         """A run without search doesn't look saved models and datasets up, or read their cards (#33)."""
