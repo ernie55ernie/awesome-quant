@@ -538,5 +538,20 @@
     "category": "Academic Resources",
     "id": 49539138,
     "notes": "Notebooks that replicate Emanuel Derman's quantitative finance papers; curated so the rule on stale repos keeps it, as nobody has pushed to it since 2017 (#42)"
+  },
+  "nooperpudd/ctpwrapper": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 113638543,
+    "notes": "Cython wrapper of CTP, the trading and market data API of China's futures brokers; curated as the CTP gateway #15 asks for, since no section rule files it (#15)"
+  },
+  "moment-timeseries-foundation-model/moment": {
+    "category": "Time Series Analysis & Econometrics",
+    "id": 798892173,
+    "notes": "MOMENT, a family of open time-series foundation models (ICML 2024) for forecasting, classification, anomaly detection and imputation; curated as the foundation model #15 names, since no search or seed list finds it (#15)"
+  },
+  "quant-king299/EasyXT": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 1055609635,
+    "notes": "Python wrapper of xtquant, the API of the QMT trading terminal that Chinese brokers offer: free with miniQMT, and with the full QMT client through a bridge kept for its paid community; curated as the QMT gateway #15 asks for, since no search or seed list finds it and no section rule files it (#15)"
   }
 }
