@@ -548,5 +548,10 @@
     "category": "Time Series Analysis & Econometrics",
     "id": 798892173,
     "notes": "MOMENT, a family of open time-series foundation models (ICML 2024) for forecasting, classification, anomaly detection and imputation; curated as the foundation model #15 names, since no search or seed list finds it (#15)"
+  },
+  "quant-king299/EasyXT": {
+    "category": "Brokerage & Exchange APIs (Execution Frameworks)",
+    "id": 1055609635,
+    "notes": "Python wrapper of xtquant, the API of the QMT trading terminal that Chinese brokers offer: free with miniQMT, and with the full QMT client through a bridge kept for its paid community; curated as the QMT gateway #15 asks for, since no search or seed list finds it and no section rule files it (#15)"
   }
 }
