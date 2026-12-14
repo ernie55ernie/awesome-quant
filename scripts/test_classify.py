@@ -609,6 +609,12 @@ class TestSectionScores(unittest.TestCase):
               "derivatives-pricing", "numba", "bonds", "students", "fixed-income", "derivatives", "investment",
               "currency", "credit"],
              "Derivatives & Options Pricing"),
+            # Notebooks tie with indicators, and Academic Resources comes first
+            ("tradingeconomics/notebooks",
+             "Trading Economics Python Jupyter Notebooks showcase how everyone can make insights and data science. "
+             "Trading Economics has more than 20 million indicators from 196 countries plus historical, delayed and "
+             "live quotes for exchange rates, stocks, indexes, bonds and commodity prices",
+             [], "Academic Resources"),
         ])
 
     def test_a_topic_adds_to_a_section_the_text_names(self):

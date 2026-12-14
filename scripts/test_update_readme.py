@@ -10,9 +10,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
    thresholds, and one without a date scores as old (#33).
 7. Word boundary matching prevents false-positive substring leaks (optional, global, methods, programming).
 8. Timezone-naive datetimes are parsed safely without offset-naive/aware TypeError.
-9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40, and Market Microstructure
-   and Academic Resources to 3 and 1 more than CATEGORY_LIMIT), Candidates to Review isn't cut, and curated repos
-   and seed lists are never cut from a full section (#30, #51, #15).
+9. Sections are cut to CATEGORY_LIMIT by score (research papers to 50, Source Lists to 40, Market Microstructure to 3
+   more than CATEGORY_LIMIT and Academic Resources to 1 more), Candidates to Review isn't cut, and curated repos and
+   seed lists are never cut from a full section (#30, #51, #15).
 10. Saved GitHub metadata is refreshed each run (saved candidates included): renames are followed,
     deleted repos are dropped, failed lookups keep the saved data, and a refresh where every lookup
     fails, or too many repos come back not found, stops the run (#24).
@@ -535,7 +535,7 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_candidates_not_truncated(self):
         """Candidates to Review isn't cut; research papers are cut to 50, Source Lists to 40 (#51), Market
-        Microstructure and Academic Resources to 3 and 1 more than CATEGORY_LIMIT (#15), and other sections to
+        Microstructure to 3 more than CATEGORY_LIMIT and Academic Resources to 1 more (#15), and other sections to
         CATEGORY_LIMIT."""
         grouped = {
             "Candidates to Review": section((f"user/cand{i}", 100 + i) for i in range(35)),

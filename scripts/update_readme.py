@@ -350,8 +350,8 @@ NEGATIVE_KEYWORDS = {
 CATEGORY_LIMIT = 20
 # Sections with more places than CATEGORY_LIMIT. Source Lists' 20 seed lists are never cut (#30), so it gets 20
 # places on top of them, for lists that are curated or found by search (#51). Market Microstructure took in
-# Transaction Cost Analysis (TCA) & Market Impact, and the 3 places its entries filled, and Academic Resources took
-# in Interview / Learning, and the place its one entry filled (#15).
+# Transaction Cost Analysis (TCA) & Market Impact, and the 3 places its entries filled. Academic Resources took in
+# Interview / Learning, and the place its one entry filled (#15).
 LONGER_CATEGORIES = {
     "Research Papers & Articles": 50,
     "Source Lists": 40,
