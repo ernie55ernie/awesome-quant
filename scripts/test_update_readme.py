@@ -114,6 +114,11 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     run drops a saved one that fails without waiting for its keyword's next search. The search matches a keyword
     inside longer words, so "SABR model" found a text-to-image model of a singer. A seed list's links, and curated
     entries, don't have to pass (#15).
+42. The README groups its sections under the seven pillars of #15, in PILLARS's order, with each section's heading
+    a level below its pillar's, and its contents list nests each section under its pillar. Every public section is
+    in exactly one pillar, so each is listed once, with the entries it had before, and keeps its heading text, and so
+    its link. A pillar with no section left is left out, as an empty section is (#34), and a section that no pillar
+    lists is an error, so it can't drop out of the README with its entries (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -636,10 +641,69 @@ class TestUpdateReadme(unittest.TestCase):
         })
         self.assertIn("- [Backtesting](#backtesting)", readme)
         self.assertIn("- [Utilities](#utilities)", readme)
-        self.assertLess(readme.index("## Backtesting"), readme.index("## Utilities"))
+        self.assertLess(readme.index("### Backtesting"), readme.index("### Utilities"))
         self.assertNotIn("Transaction Cost Analysis", readme)
         self.assertNotIn("No repositories found", readme)
         self.assertNotIn("Candidates to Review", readme)
+
+    def test_every_public_section_is_in_one_pillar(self):
+        """The README's seven pillars list every public section once, and nothing else: a section that no pillar
+        lists would stop the run, one listed twice would be listed twice, and a misspelt one never would be (#15)."""
+        listed = [section for sections in ur.PILLARS.values() for section in sections]
+        self.assertEqual(len(ur.PILLARS), 7)
+        self.assertEqual(sorted({section for section in listed if listed.count(section) > 1}), [])
+        self.assertEqual(sorted(listed), sorted(set(ur.CATEGORIES) - ur.INTERNAL_CATEGORIES))
+
+    def test_the_readme_groups_its_sections_under_their_pillars(self):
+        """Each pillar gets a heading, in PILLARS's order, and its sections get headings a level below, in the
+        pillar's order, whatever order the run gives them in. The contents list nests each section under its pillar,
+        and a pillar whose sections are all empty is left out, as an empty section is (#34). Each heading keeps its
+        text, so a section keeps its link (#15)."""
+        def repo(name):
+            return {"full_name": f"dev/{name}", "html_url": f"https://github.com/dev/{name}", "description": name}
+
+        readme = ur.generate_readme({
+            "Source Lists": [repo("lists")],
+            "Utilities": [repo("indicators")],
+            "Risk Modeling": [],
+            "Backtesting": [repo("backtester")],
+            "Candidates to Review": [repo("unsorted")],
+        })
+        self.assertEqual([line for line in readme.splitlines() if line.startswith("#")], [
+            "# Awesome Quant", "## Contents",
+            "## Core Engines & Platforms", "### Backtesting", "### Utilities",
+            "## Research, Papers & Career", "### Source Lists",
+            "## Contribution Guidelines", "## Disclaimer", "## License",
+        ])
+        self.assertEqual(readme.split("## Contents\n\n")[1].split("\n\n")[0].splitlines(), [
+            "- [Core Engines & Platforms](#core-engines--platforms)",
+            "  - [Backtesting](#backtesting)",
+            "  - [Utilities](#utilities)",
+            "- [Research, Papers & Career](#research-papers--career)",
+            "  - [Source Lists](#source-lists)",
+        ])
+        self.assertIn("### Backtesting\n\n- [dev/backtester](https://github.com/dev/backtester)", readme)
+
+    def test_every_heading_in_the_readme_has_its_own_anchor(self):
+        """No two of the headings the README can have share an anchor, so each link in the contents leads to its own
+        heading. A section's anchor is made as it was before the pillars, so a link to a section still works (#15)."""
+        headings = ["Awesome Quant", "Contents", *ur.PILLARS,
+                    *[section for section in ur.CATEGORIES if section not in ur.INTERNAL_CATEGORIES],
+                    "Contribution Guidelines", "Disclaimer", "License"]
+        anchors = [ur.heading_anchor(heading) for heading in headings]
+        self.assertEqual(sorted({anchor for anchor in anchors if anchors.count(anchor) > 1}), [])
+        self.assertEqual(
+            [ur.heading_anchor(section) for section in ("Brokerage & Exchange APIs (Execution Frameworks)",
+                                                        "LLM / AI Agents for Finance")],
+            ["brokerage--exchange-apis-execution-frameworks", "llm--ai-agents-for-finance"])
+
+    def test_a_section_that_no_pillar_lists_stops_the_readme(self):
+        """A section with entries that no pillar lists is an error that names it, so it can't drop out of the README
+        with its entries. An empty one is left out, like any empty section (#15)."""
+        entry = {"full_name": "dev/engine", "html_url": "https://github.com/dev/engine"}
+        with self.assertRaisesRegex(ValueError, "Unsorted Section"):
+            ur.generate_readme({"Backtesting": [entry], "Unsorted Section": [entry]})
+        self.assertNotIn("Unsorted Section", ur.generate_readme({"Backtesting": [entry], "Unsorted Section": []}))
 
     def assert_license_section(self, text):
         """`text`, a License section, dedicates the list to the public domain under CC0-1.0 and puts the code in
