@@ -53,10 +53,13 @@ from scripts.github_metadata import (
     GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
     request_json,
 )
+from scripts.language_page import PAGE_NAME, generate_language_page, language_badges
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
-from scripts.text_utils import clean_text, entry_description
+from scripts.text_utils import clean_text, entry_description, heading_anchor
 
 README_PATH = REPO_ROOT / "README.md"
+# The page of the README's repos by language, which its language badges link to (#15).
+LANGUAGES_PATH = REPO_ROOT / PAGE_NAME
 DATA_DIR = REPO_ROOT / "data"
 DATA_PATH = DATA_DIR / "github_repos.json"
 CURATED_MAPPINGS_PATH = DATA_DIR / "curated_mappings.json"
@@ -1597,23 +1600,15 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     )
 
 
-def heading_anchor(heading: str) -> str:
-    """The anchor GitHub gives one of the README's headings, for a link in the contents: the heading in lower case,
-    with only its letters, digits, spaces and hyphens, and each space made a hyphen. GitHub also keeps underscores and
-    letters outside a-z, which no heading has. The heading's level doesn't change the anchor, so a section keeps its
-    link under its pillar's heading (#15)."""
-    return re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-")
+def readme_sections(grouped: Mapping[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """The sections the README lists, and the language page with them (#15): all but the internal triage categories,
+    and none with no entries (#34), since a link in the contents shouldn't lead to an empty section."""
+    return {cat: repos for cat, repos in grouped.items() if cat not in INTERNAL_CATEGORIES and repos}
 
 
 def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-    # Leave out internal triage categories, and sections with no entries (#34): a link in the contents
-    # shouldn't lead to an empty section
-    public_grouped = {
-        cat: repos for cat, repos in grouped.items()
-        if cat not in INTERNAL_CATEGORIES and repos
-    }
+    public_grouped = readme_sections(grouped)
 
     # Each section goes under its pillar, and the pillars and their sections keep PILLARS's order. A pillar with no
     # section left is left out too. A section in no pillar would drop out of the README with its entries, so it's an
@@ -1634,6 +1629,7 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         contents_lines.append(f"- [{pillar}](#{heading_anchor(pillar)})")
         contents_lines.extend(f"  - [{section}](#{heading_anchor(section)})" for section in sections)
     contents = "\n".join(contents_lines)
+    badges = language_badges(public_grouped)
 
     lines: list[str] = [
         # Above the title, so it's the first thing anyone editing the file sees. GitHub doesn't show it (#40).
@@ -1644,6 +1640,8 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         "",
         "A curated list of quantitative research, trading research, and market microstructure resources.",
         "",
+        # Under the description, so the badges are the first links a reader meets (#15).
+        *([badges, ""] if badges else []),
         "The list is automatically refreshed from GitHub repository metadata.",
         "",
         # So readers know before they reuse a repo's code (#42).
@@ -1847,15 +1845,19 @@ def main() -> None:
 
     grouped = collect_repositories(skip_search=args.skip_search)
     readme = generate_readme(grouped)
+    # Made before either file is written, so a run that fails here leaves no badges that lead to an old page.
+    language_page = generate_language_page(readme_sections(grouped))
 
     if args.check:
         print(readme)
         return
 
     README_PATH.write_text(readme, encoding="utf-8")
+    LANGUAGES_PATH.write_text(language_page, encoding="utf-8")
     save_data(grouped)
 
     print(f"Updated {README_PATH}")
+    print(f"Updated {LANGUAGES_PATH}")
     print(f"Saved metadata to {DATA_PATH}")
     print(f"Saved internal candidates to {CANDIDATES_JSON_PATH} and {CANDIDATES_MD_PATH}")
 

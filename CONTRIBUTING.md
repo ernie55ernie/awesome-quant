@@ -9,6 +9,7 @@ A daily job, [.github/workflows/update-readme.yml](.github/workflows/update-read
 curated lists in `data/seed_sources.txt`, and rewrites these files from what it finds:
 
 - `README.md`
+- `LANGUAGES.md`, the page of the README's repos by language
 - `data/github_repos.json`
 - `data/candidates_to_review.json` and `data/candidates_to_review.md`
 
@@ -58,7 +59,8 @@ repos that gave up their places, with the section each would be in.
 
   ```sh
   pip install -r requirements.txt
-  python -m unittest scripts.test_update_readme scripts.test_github_metadata scripts.test_classify scripts.test_papers
+  python -m unittest scripts.test_update_readme scripts.test_github_metadata scripts.test_classify \
+    scripts.test_papers scripts.test_language_page
   ```
 
 ## License

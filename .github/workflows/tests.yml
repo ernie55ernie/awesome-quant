@@ -27,4 +27,4 @@ jobs:
       - name: Run tests
         run: >-
           python -m unittest scripts.test_update_readme scripts.test_github_metadata scripts.test_classify
-          scripts.test_papers
+          scripts.test_papers scripts.test_language_page
