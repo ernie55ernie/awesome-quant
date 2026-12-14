@@ -500,9 +500,9 @@
     "notes": "Web scraping tutorials with financial and alternative data crawlers: WallStreetBets, CME, CFTC, Reuters, Bloomberg and more; curated because its financial-data topic tips a tie in its text to Data and Feeds, whose limit cuts it (#51)"
   },
   "cuemacro/tcapy": {
-    "category": "Transaction Cost Analysis (TCA) & Market Impact",
+    "category": "Market Microstructure",
     "id": 142280236,
-    "notes": "Open-source transaction cost analysis library for FX spot, by Cuemacro; curated so the section keeps its one established library whatever its searches return (#67)"
+    "notes": "Open-source transaction cost analysis library for FX spot, by Cuemacro; curated so the README keeps the one established TCA library whatever the TCA searches return (#67), under Market Microstructure since #15 merged the TCA section into it"
   },
   "man-group/ArcticDB": {
     "category": "Time-Series Databases & Data Infrastructure",

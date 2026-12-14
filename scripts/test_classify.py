@@ -12,7 +12,8 @@ Tests for classify.py, the domain check and section rules that update_readme.py 
 3. Names and phrases are read as what they mean: scikit-learn isn't a lesson, Alpha Vantage sells market data, paper
    trading isn't a paper, an automated market maker is DeFi's, "non-options" aren't options, and NetFPGA is an FPGA
    platform (#51, #69).
-4. The repos the TCA searches find pass the domain check and are filed under TCA (#67).
+4. The repos the TCA searches find pass the domain check and are filed under Market Microstructure, which took in
+   TCA's section and its keywords (#67, #15).
 5. The domain check reads "_" as a space, as the section rules do, and the curated lookup keeps the real name (#73).
    It reads a repo's topics too, with "-" read as a space. A topic counts if any of its finance keywords isn't one of
    the four too broad for a topic: finance, broker, econometrics and causal inference. A finance topic also lets an
@@ -168,7 +169,7 @@ class TestKeywordRules(unittest.TestCase):
         ("dbrojas/optlib", "A library for financial options pricing written in Python.",
          "Derivatives & Options Pricing"),
         ("dev/tca-toolkit", "Transaction cost analysis and market impact models for equity orders",
-         "Transaction Cost Analysis (TCA) & Market Impact"),
+         "Market Microstructure"),
         ("pmxt-dev/pmxt",
          "CCXT for prediction markets. PMXT is a unified API for trading on Polymarket, Kalshi, and more.",
          "Brokerage & Exchange APIs (Execution Frameworks)"),
@@ -389,9 +390,8 @@ class TestSectionScores(unittest.TestCase):
                                           "Black-Scholes for options", "Heston model for options",
                                           "Derivatives pricing"),
         "Risk Modeling": ("Risk models", "Risk management", "Value at risk"),
-        "Market Microstructure": ("Market microstructure", "Order book replay", "Order flow imbalance"),
-        "Transaction Cost Analysis (TCA) & Market Impact": ("Transaction cost analysis", "Market impact",
-                                                            "Slippage models", "TCA reports"),
+        "Market Microstructure": ("Market microstructure", "Order book replay", "Order flow imbalance",
+                                  "Transaction cost analysis", "Market impact", "Slippage models", "TCA reports"),
         "Brokerage & Exchange APIs (Execution Frameworks)": ("Interactive Brokers", "IBKR", "Alpaca", "CCXT",
                                                              "Brokerage API"),
         "Execution and HFT": ("HFT", "High frequency", "Execution algorithms"),
@@ -427,7 +427,8 @@ class TestSectionScores(unittest.TestCase):
 
     def test_repos_the_tca_searches_find_are_filed_there(self):
         """The phrase searches for TCA find these repos. Their real names, descriptions and topics pass the domain
-        check and file them under TCA, so the section fills once the run finds them (#67)."""
+        check and file them under Market Microstructure, which took in TCA's section and its keywords, so they're
+        listed there once the run finds them (#67, #15)."""
         found = [
             ("cuemacro/tcapy", "Open source TCA (transaction cost analysis) Python library for FX spot", []),
             ("viai957/Optimal-Portfolio-Transactions",
@@ -445,7 +446,7 @@ class TestSectionScores(unittest.TestCase):
             repo = {"full_name": full_name, "description": description, "topics": topics}
             with self.subTest(repo=full_name):
                 self.assertTrue(cl.is_domain_relevant(repo))
-                self.assertEqual(cl.classify_repo(repo, {}), "Transaction Cost Analysis (TCA) & Market Impact")
+                self.assertEqual(cl.classify_repo(repo, {}), "Market Microstructure")
 
     def test_each_keyword_files_a_repo_by_itself(self):
         self.assert_classified([("dev/example", description, [], section)

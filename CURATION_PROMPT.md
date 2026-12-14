@@ -70,7 +70,6 @@ A curated list of quantitative research, trading research, and market microstruc
 - Derivatives & Options Pricing
 - Market Microstructure
 - Execution and HFT
-- Transaction Cost Analysis (TCA) & Market Impact
 - Hardware Acceleration (FPGA & GPU)
 - Brokerage & Exchange APIs (Execution Frameworks)
 - Machine Learning for Trading

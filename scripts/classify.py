@@ -239,9 +239,10 @@ SECTION_RULES = (
     SectionRule("Derivatives & Options Pricing",
                 pairs=((("option", "derivative"), ("pricing", "greeks", "volatility", "black scholes", "heston")),)),
     SectionRule("Risk Modeling", pairs=((("risk",), ("model*", "manag*", "value at risk")),)),
-    SectionRule("Market Microstructure", ("microstructure", "order book", "imbalance")),
-    SectionRule("Transaction Cost Analysis (TCA) & Market Impact",
-                ("transaction cost analysis", "market impact", "slippage model*", "tca")),
+    # With the keywords of Transaction Cost Analysis (TCA) & Market Impact, a section of its own until #15
+    SectionRule("Market Microstructure",
+                ("microstructure", "order book", "imbalance", "transaction cost analysis", "market impact",
+                 "slippage model*", "tca")),
     SectionRule("Brokerage & Exchange APIs (Execution Frameworks)", ("interactive brokers", "ibkr", "alpaca", "ccxt"),
                 pairs=((("broker*",), ("api",)),)),
     SectionRule("Execution and HFT", ("hft", "high frequency", "execution")),
