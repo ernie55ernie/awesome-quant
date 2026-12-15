@@ -131,6 +131,11 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     GitHub gives each, except the awesome lists in Source Lists. The run writes the page with the README, the daily
     job commits every file a run writes, and CONTRIBUTING.md names each as a file not to edit. Both workflows and the
     guide's command run every test module, as the new test_language_page.py needs (#15).
+46. Backtesting opens with a table that compares leading engines: how each runs a backtest, vectorized,
+    event-driven or tick and order book, what its strategies are written in, and whether it trades live, each claim
+    linked to its source. The claims are in data/backtesting_engines.json, which the run reads before its searches
+    and, like the other data files, stops on if it can't use it, before writing anything (#15, #47). An engine is
+    found by its curated id, so it keeps its row when GitHub renames its repo, as its entry does (#44).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -146,6 +151,10 @@ descriptions (item 36). The tests here check the entries of papers made from arX
 The language page is tested on its own in test_language_page.py: the order of its languages and repos, its anchors,
 the README's badges and where each link leads (item 45). The tests here check that the run writes the page and the
 daily job commits it.
+
+The engines table is tested on its own in test_engine_table.py: the repo's engines, what the file must hold, the
+table's rows and its place in the README (item 46). The tests here check that the run reads the file first, puts
+the table in the README, keeps a renamed engine's row, and stops on a file it can't use.
 """
 
 import base64
@@ -175,9 +184,11 @@ if _venv_lib.exists():
             sys.path.insert(0, str(_p))
 
 import scripts.classify as cl
+import scripts.engine_table as et
 import scripts.github_metadata as gm
 import scripts.text_utils as tu
 import scripts.update_readme as ur
+from scripts.test_engine_table import engine_entry
 from scripts.test_github_metadata import (
     RECENT_PUSH, FakeGraphQL, FakeRestById, api_response, gql_node, rest_repo, saved_record,
 )
@@ -2551,6 +2562,7 @@ class TestUnusableDataFiles(unittest.TestCase):
             "CANDIDATES_MD_PATH": self.tmp / "candidates_to_review.md",
             "CURATED_MAPPINGS_PATH": self.tmp / "curated_mappings.json",
             "SEED_SOURCES_PATH": self.tmp / "seed_sources.txt",
+            "ENGINES_PATH": self.tmp / "backtesting_engines.json",
         }
         for patcher in (
             *(mock.patch.object(ur, name, path) for name, path in self.files.items()),
@@ -2576,6 +2588,7 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.files["CURATED_MAPPINGS_PATH"].write_text(json.dumps({"owner/engine": {"category": "Backtesting"}}),
                                                        encoding="utf-8")
         self.files["SEED_SOURCES_PATH"].write_text("", encoding="utf-8")
+        self.files["ENGINES_PATH"].write_text(json.dumps([engine_entry("owner/engine")], indent=2), encoding="utf-8")
 
     def snapshot(self):
         return {path.name: path.read_bytes() for path in self.tmp.iterdir()}
@@ -2602,6 +2615,10 @@ class TestUnusableDataFiles(unittest.TestCase):
             ("CURATED_MAPPINGS_PATH", "cut short", cut_short, parse_error),
             ("CURATED_MAPPINGS_PATH", "a list, not a mapping", lambda data: b'["owner/engine"]', not_a_mapping),
             ("CURATED_MAPPINGS_PATH", "a string, not a mapping", lambda data: b'"owner/engine"', not_a_mapping),
+            ("ENGINES_PATH", "cut short", cut_short, parse_error),
+            ("ENGINES_PATH", "a mapping, not a list", lambda data: b'{"engines": []}', "expected a list of engines"),
+            ("ENGINES_PATH", "an approach #15 doesn't name", lambda data: data.replace(b"Event-driven", b"Vectorised"),
+             "owner/engine's approach is 'Vectorised', not one of"),
         ]
         for name, label, corrupt, problem in cases:
             with self.subTest(file=name, case=label):
@@ -2675,6 +2692,43 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.assertIn("\n## Rust\n\n- [owner/engine](https://github.com/owner/engine) — ", page)
         self.assertIn("listed in [Backtesting](README.md#backtesting)", page)
         self.assertNotIn("owner/new-engine", page)
+
+    def test_the_run_reads_the_engines_first_and_opens_backtesting_with_their_table(self):
+        """The run reads data/backtesting_engines.json before its searches, so a file it can't use stops it before
+        they start, and the README's Backtesting section opens with the table of the engines it lists (#15)."""
+        self.write_files()
+        grouped = {"Backtesting": [saved_record("owner/engine")]}
+        steps = []
+        load_engines = ur.load_engines
+        with (
+            mock.patch.object(ur, "load_engines", side_effect=lambda: steps.append("engines") or load_engines()),
+            mock.patch.object(ur, "collect_repositories",
+                              side_effect=lambda **_: steps.append("searches") or grouped),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ur.main()
+        self.assertEqual(steps, ["engines", "searches"])
+        readme = self.files["README_PATH"].read_text(encoding="utf-8")
+        self.assertIn(f"\n### Backtesting\n\n{et.INTRO}\n\n{et.HEADER}\n{et.ALIGNMENT}\n"
+                      "| [owner/engine](https://github.com/owner/engine) | "
+                      "[Event-driven](https://example.com/engine) | ", readme)
+
+    def test_the_run_keeps_the_row_of_an_engine_github_renamed(self):
+        """GitHub renamed the engine's repo. The run lists it under its new name, found by its curated id (#44), and
+        the engines table finds it by the same id, so it keeps its row (#15)."""
+        self.write_files()
+        self.files["CURATED_MAPPINGS_PATH"].write_text(
+            json.dumps({"owner/engine": {"category": "Backtesting", "id": 4242}}), encoding="utf-8")
+        grouped = {"Backtesting": [saved_record("new-owner/engine", id=4242)]}
+        with (
+            mock.patch.object(ur, "collect_repositories", return_value=grouped),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+        ):
+            ur.main()
+        readme = self.files["README_PATH"].read_text(encoding="utf-8")
+        self.assertIn(f"{et.ALIGNMENT}\n| [new-owner/engine](https://github.com/new-owner/engine) | ", readme)
+        self.assertNotIn("engines table", log.getvalue())
 
 
 class TestScholarSearch(unittest.TestCase):
