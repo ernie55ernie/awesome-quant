@@ -51,12 +51,15 @@ import requests
 from scripts.classify import classify_repo, is_domain_relevant, mentions, repo_keyword_text
 from scripts.github_metadata import (
     GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
-    request_json,
+    request_json, star_count,
 )
+from scripts.language_page import PAGE_NAME, generate_language_page, language_badges
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
-from scripts.text_utils import clean_text, entry_description
+from scripts.text_utils import clean_text, heading_anchor, quoted_description
 
 README_PATH = REPO_ROOT / "README.md"
+# The page of the README's repos by language, which its language badges link to (#15).
+LANGUAGES_PATH = REPO_ROOT / PAGE_NAME
 DATA_DIR = REPO_ROOT / "data"
 DATA_PATH = DATA_DIR / "github_repos.json"
 CURATED_MAPPINGS_PATH = DATA_DIR / "curated_mappings.json"
@@ -998,7 +1001,7 @@ def is_bad_repo(
         return True
     if repo.get("archived") or repo.get("fork"):
         return True
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     if stars < MIN_STARS:
         return True
     if repo.get("pushed_at") and days_since(repo.get("pushed_at")) > MAX_DAYS_SINCE_PUSH:
@@ -1027,7 +1030,7 @@ def repo_score(repo: dict[str, Any]) -> float:
         return 500.0 + recency_score * 100.0 + boost
 
     forks = repo.get("forks_count") or repo.get("forks") or 0
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     open_issues = repo.get("open_issues_count") or 0
     pushed_days = days_since(repo.get("pushed_at"))
     recency_score = max(0.0, 1.0 - pushed_days / MAX_DAYS_SINCE_PUSH)
@@ -1290,7 +1293,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         grouped[category][url] = repo
 
         if repo.get("type") == "github":
-            stars = repo.get("stargazers_count") or repo.get("stars") or 0
+            stars = star_count(repo)
             if stars == 0 or repo.get("stars") == 0 or repo.get("stargazers_count") is None:
                 continue
             if full_name:
@@ -1565,7 +1568,7 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     url = repo.get("html_url", "")
     # The entry quotes a description without emoji, and only the start of a long one. The saved data keeps all of it,
     # for the classifier (#42).
-    desc = entry_description(clean_text(repo.get("description"))) or "No description provided."
+    desc = quoted_description(repo.get("description"))
     
     if repo.get("source") == "huggingface":
         likes = repo.get("stargazers_count") or 0
@@ -1586,7 +1589,7 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
 
     language = repo.get("language") or "N/A"
     forks = repo.get("forks_count") or repo.get("forks") or 0
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     pushed_at = repo.get("pushed_at")
     pushed_date = pushed_at[:10] if pushed_at else "N/A"
 
@@ -1597,23 +1600,15 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     )
 
 
-def heading_anchor(heading: str) -> str:
-    """The anchor GitHub gives one of the README's headings, for a link in the contents: the heading in lower case,
-    with only its letters, digits, spaces and hyphens, and each space made a hyphen. GitHub also keeps underscores and
-    letters outside a-z, which no heading has. The heading's level doesn't change the anchor, so a section keeps its
-    link under its pillar's heading (#15)."""
-    return re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-")
+def readme_sections(grouped: Mapping[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+    """The sections the README lists, and the language page with them (#15): all but the internal triage categories,
+    and none with no entries (#34), since a link in the contents shouldn't lead to an empty section."""
+    return {cat: repos for cat, repos in grouped.items() if cat not in INTERNAL_CATEGORIES and repos}
 
 
 def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
-
-    # Leave out internal triage categories, and sections with no entries (#34): a link in the contents
-    # shouldn't lead to an empty section
-    public_grouped = {
-        cat: repos for cat, repos in grouped.items()
-        if cat not in INTERNAL_CATEGORIES and repos
-    }
+    public_grouped = readme_sections(grouped)
 
     # Each section goes under its pillar, and the pillars and their sections keep PILLARS's order. A pillar with no
     # section left is left out too. A section in no pillar would drop out of the README with its entries, so it's an
@@ -1634,6 +1629,7 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         contents_lines.append(f"- [{pillar}](#{heading_anchor(pillar)})")
         contents_lines.extend(f"  - [{section}](#{heading_anchor(section)})" for section in sections)
     contents = "\n".join(contents_lines)
+    badges = language_badges(public_grouped)
 
     lines: list[str] = [
         # Above the title, so it's the first thing anyone editing the file sees. GitHub doesn't show it (#40).
@@ -1644,6 +1640,8 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         "",
         "A curated list of quantitative research, trading research, and market microstructure resources.",
         "",
+        # Under the description, so the badges are the first links a reader meets (#15).
+        *([badges, ""] if badges else []),
         "The list is automatically refreshed from GitHub repository metadata.",
         "",
         # So readers know before they reuse a repo's code (#42).
@@ -1723,7 +1721,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 license_id = (license_info or {}).get("spdx_id")
                 
             forks = repo.get("forks_count") or repo.get("forks") or 0
-            stars = repo.get("stargazers_count") or repo.get("stars") or 0
+            stars = star_count(repo)
 
             entry = {
                 "id": repo.get("id") if github_id_key(repo) else None,
@@ -1760,7 +1758,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
     # Save candidates to internal artifacts
     compact_candidates = []
     for repo in candidates:
-        stars = repo.get("stargazers_count") or repo.get("stars") or 0
+        stars = star_count(repo)
         forks = repo.get("forks_count") or repo.get("forks") or 0
         license_info = repo.get("license")
         if isinstance(license_info, str):
@@ -1847,15 +1845,19 @@ def main() -> None:
 
     grouped = collect_repositories(skip_search=args.skip_search)
     readme = generate_readme(grouped)
+    # Made before either file is written, so a run that fails here leaves no badges that lead to an old page.
+    language_page = generate_language_page(readme_sections(grouped))
 
     if args.check:
         print(readme)
         return
 
     README_PATH.write_text(readme, encoding="utf-8")
+    LANGUAGES_PATH.write_text(language_page, encoding="utf-8")
     save_data(grouped)
 
     print(f"Updated {README_PATH}")
+    print(f"Updated {LANGUAGES_PATH}")
     print(f"Saved metadata to {DATA_PATH}")
     print(f"Saved internal candidates to {CANDIDATES_JSON_PATH} and {CANDIDATES_MD_PATH}")
 

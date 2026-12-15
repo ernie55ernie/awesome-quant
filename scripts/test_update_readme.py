@@ -127,6 +127,10 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 44. Interview / Learning is merged into Academic Resources, the second of Phase 3's merges: it's no longer a section,
     Academic Resources' rule has its keywords, its one entry, LLMQuant/quant-wiki, is curated there, and the README
     keeps the place that entry filled, so Academic Resources has 1 more than CATEGORY_LIMIT (#15).
+45. The README's language badges link to LANGUAGES.md, a page of the README's GitHub repos under the main language
+    GitHub gives each, except the awesome lists in Source Lists. The run writes the page with the README, the daily
+    job commits every file a run writes, and CONTRIBUTING.md names each as a file not to edit. Both workflows and the
+    guide's command run every test module, as the new test_language_page.py needs (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -138,6 +142,10 @@ tests here check the rules with the run's curated mappings, searches and filters
 
 Papers' entries are tested on their own in test_papers.py: the authors, year and first sentence read from the saved
 descriptions (item 36). The tests here check the entries of papers made from arXiv's and Scholar's answers.
+
+The language page is tested on its own in test_language_page.py: the order of its languages and repos, its anchors,
+the README's badges and where each link leads (item 45). The tests here check that the run writes the page and the
+daily job commits it.
 """
 
 import base64
@@ -173,6 +181,9 @@ import scripts.update_readme as ur
 from scripts.test_github_metadata import (
     RECENT_PUSH, FakeGraphQL, FakeRestById, api_response, gql_node, rest_repo, saved_record,
 )
+
+# The repo's files, by their names in update_readme.py, as they are before any test points a name at a temporary file.
+REPO_FILES = {name: value for name, value in vars(ur).items() if name.endswith("_PATH") and isinstance(value, Path)}
 
 
 def local_links(markdown):
@@ -770,6 +781,16 @@ class TestUpdateReadme(unittest.TestCase):
         self.assertEqual([link for link in local_links(guide) if not (ur.REPO_ROOT / link).is_file()], [])
         self.assertIn("\n## License\n", guide)
         self.assert_license_section(guide.split("\n## License\n")[1])
+
+    def test_every_test_module_runs_in_both_workflows_and_the_guide(self):
+        """The tests workflow, the daily job and CONTRIBUTING.md's command each run every test module in scripts/. A
+        module left out of a workflow would never run there, as test_language_page.py, new in #15, could have been."""
+        modules = sorted(f"scripts.{path.stem}" for path in (ur.REPO_ROOT / "scripts").glob("test_*.py"))
+        self.assertIn("scripts.test_language_page", modules)
+        for name in (".github/workflows/tests.yml", ".github/workflows/update-readme.yml", "CONTRIBUTING.md"):
+            with self.subTest(file=name):
+                text = (ur.REPO_ROOT / name).read_text(encoding="utf-8")
+                self.assertEqual(sorted(set(re.findall(r"scripts\.test_\w+", text))), modules)
 
     def test_saved_data_files_load(self):
         """The saved data files have the shape the next run needs, so a broken hand edit fails here first (#47)."""
@@ -2524,6 +2545,7 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.tmp = Path(tmp_dir.name)
         self.files = {
             "README_PATH": self.tmp / "README.md",
+            "LANGUAGES_PATH": self.tmp / "LANGUAGES.md",
             "DATA_PATH": self.tmp / "github_repos.json",
             "CANDIDATES_JSON_PATH": self.tmp / "candidates_to_review.json",
             "CANDIDATES_MD_PATH": self.tmp / "candidates_to_review.md",
@@ -2619,6 +2641,40 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.assertEqual([record for records in saved.values() for record in records], [])
         self.assertEqual(json.loads(self.files["CANDIDATES_JSON_PATH"].read_text(encoding="utf-8")), [])
         self.assertTrue(self.files["README_PATH"].exists())
+
+    def test_the_daily_job_commits_every_file_a_run_writes(self):
+        """The daily job commits each file a first run writes, and CONTRIBUTING.md names each as a file not to edit. A
+        file the job didn't commit would never be published: without the language page, new in #15, the README's
+        badges would lead to no page."""
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            ur.main()
+        written = sorted(REPO_FILES[name].relative_to(ur.REPO_ROOT).as_posix()
+                         for name, path in self.files.items() if path.exists())
+        self.assertIn("LANGUAGES.md", written)
+        workflow = (ur.REPO_ROOT / ".github" / "workflows" / "update-readme.yml").read_text(encoding="utf-8")
+        added = re.search(r"git add ((?:.*\\\n)*.*)", workflow).group(1).replace("\\\n", " ").split()
+        self.assertEqual(sorted(added), written)
+        guide = (ur.REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        not_to_edit = guide.split("## Files not to edit\n", 1)[1].split("\n## ", 1)[0]
+        self.assertEqual([name for name in written if f"`{name}`" not in not_to_edit], [])
+
+    def test_the_run_writes_the_language_page_with_the_readme(self):
+        """The run writes LANGUAGES.md with the README, for the repos the README lists: the Rust repo under Backtesting,
+        but not the candidate in Python, which the README doesn't list. The README's Rust badge leads to the page
+        (#15)."""
+        grouped = {"Backtesting": [saved_record("owner/engine", language="Rust")],
+                   "Candidates to Review": [saved_record("owner/new-engine", language="Python")]}
+        with (
+            mock.patch.object(ur, "collect_repositories", return_value=grouped),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ur.main()
+        readme = self.files["README_PATH"].read_text(encoding="utf-8")
+        page = self.files["LANGUAGES_PATH"].read_text(encoding="utf-8")
+        self.assertIn("**Repos by language:** [`Rust`](LANGUAGES.md#rust) 1 · [all languages](LANGUAGES.md)", readme)
+        self.assertIn("\n## Rust\n\n- [owner/engine](https://github.com/owner/engine) — ", page)
+        self.assertIn("listed in [Backtesting](README.md#backtesting)", page)
+        self.assertNotIn("owner/new-engine", page)
 
 
 class TestScholarSearch(unittest.TestCase):
