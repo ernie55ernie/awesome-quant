@@ -27,7 +27,7 @@ import sys
 import time
 import re
 import xml.etree.ElementTree as ET
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import quote, quote_plus, urlparse
@@ -49,9 +49,10 @@ if _venv_lib.exists():
 import requests
 
 from scripts.classify import classify_repo, is_domain_relevant, mentions, repo_keyword_text
+from scripts.engine_table import TABLE_SECTION, Engine, engine_table, parse_engines
 from scripts.github_metadata import (
-    GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
-    request_json, star_count,
+    CUSTOM_LICENSE, GITHUB_API, NO_LICENSE, fetch_repo_metadata, fetch_repos_graphql, github_id_key,
+    is_github_record, license_name, refresh_github_records, request_json, star_count,
 )
 from scripts.language_page import PAGE_NAME, generate_language_page, language_badges
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
@@ -63,6 +64,8 @@ LANGUAGES_PATH = REPO_ROOT / PAGE_NAME
 DATA_DIR = REPO_ROOT / "data"
 DATA_PATH = DATA_DIR / "github_repos.json"
 CURATED_MAPPINGS_PATH = DATA_DIR / "curated_mappings.json"
+# The claims of the table that compares backtesting engines (#15).
+ENGINES_PATH = DATA_DIR / "backtesting_engines.json"
 CANDIDATES_JSON_PATH = DATA_DIR / "candidates_to_review.json"
 CANDIDATES_MD_PATH = DATA_DIR / "candidates_to_review.md"
 SEED_SOURCES_PATH = DATA_DIR / "seed_sources.txt"
@@ -902,6 +905,21 @@ def load_curated_mappings() -> tuple[dict[str, str], dict[str, dict[str, Any]], 
     return category_map, seed_metadata, repo_ids
 
 
+def load_engines() -> list[Engine]:
+    """The engines the table at the top of Backtesting compares, from data/backtesting_engines.json (#15).
+
+    A missing file means no table. Like the other data files (#47), one that can't be read, or that isn't what
+    engine_table.parse_engines takes, stops the run: carrying on would publish the README without the table, or
+    with a claim that has no source. The run reads it first, before its searches."""
+    if not ENGINES_PATH.exists():
+        return []
+    data = read_json_file(ENGINES_PATH)
+    try:
+        return parse_engines(data)
+    except ValueError as exc:
+        stop_on_unusable_file(ENGINES_PATH, str(exc))
+
+
 BLACKLISTED_REPOS = {
     # Generic Deep Learning & Machine Learning Frameworks
     "pytorch/pytorch",
@@ -1551,16 +1569,10 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
 
 
 def license_label(license_info: str | Mapping[str, Any] | None) -> str:
-    """How an entry names a GitHub repo's license (#42). A repo without a license file says "no license", since that
-    generally means no permission to reuse its code. One whose license GitHub couldn't match to a standard license,
-    which it gives as NOASSERTION, says "custom license"."""
-    if isinstance(license_info, Mapping):
-        license_info = license_info.get("spdx_id") or license_info.get("name")
-    if not license_info:
-        return "no license"
-    if license_info == "NOASSERTION":
-        return "custom license"
-    return f"license {license_info}"
+    """How an entry names a GitHub repo's license (#42): "license MIT", say, or license_name's "no license" or
+    "custom license", which the README explains."""
+    name = license_name(license_info)
+    return name if name in (NO_LICENSE, CUSTOM_LICENSE) else f"license {name}"
 
 
 def repo_to_markdown(repo: dict[str, Any]) -> str:
@@ -1606,7 +1618,7 @@ def readme_sections(grouped: Mapping[str, list[dict[str, Any]]]) -> dict[str, li
     return {cat: repos for cat, repos in grouped.items() if cat not in INTERNAL_CATEGORIES and repos}
 
 
-def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
+def generate_readme(grouped: dict[str, list[dict[str, Any]]], engines: Sequence[Engine] = ()) -> str:
     now = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d %H:%M UTC")
     public_grouped = readme_sections(grouped)
 
@@ -1661,6 +1673,9 @@ def generate_readme(grouped: dict[str, list[dict[str, Any]]]) -> str:
         for section in sections:
             lines.append(f"### {section}")
             lines.append("")
+            if section == TABLE_SECTION:
+                # The table can compare engines from any section, so it gets all the README's entries (#15).
+                lines.extend(engine_table(engines, [repo for repos in public_grouped.values() for repo in repos]))
             for repo in public_grouped[section]:
                 lines.append(repo_to_markdown(repo))
             lines.append("")
@@ -1843,8 +1858,10 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    # First, so a file the table can't use stops the run before its searches (#47).
+    engines = load_engines()
     grouped = collect_repositories(skip_search=args.skip_search)
-    readme = generate_readme(grouped)
+    readme = generate_readme(grouped, engines)
     # Made before either file is written, so a run that fails here leaves no badges that lead to an old page.
     language_page = generate_language_page(readme_sections(grouped))
 

@@ -121,6 +121,23 @@ def star_count(repo: Mapping[str, Any]) -> int:
     return repo.get("stargazers_count") or repo.get("stars") or 0
 
 
+NO_LICENSE = "no license"
+CUSTOM_LICENSE = "custom license"
+
+
+def license_name(license_info: str | Mapping[str, Any] | None) -> str:
+    """A repo's license as the README names it (#42): its SPDX id, such as MIT, or failing that its name. A repo
+    without a license file has NO_LICENSE, since that generally means no permission to reuse its code, and one whose
+    license GitHub couldn't match to a standard license, which it gives as NOASSERTION, has CUSTOM_LICENSE."""
+    if isinstance(license_info, Mapping):
+        license_info = license_info.get("spdx_id") or license_info.get("name")
+    if not license_info:
+        return NO_LICENSE
+    if license_info == "NOASSERTION":
+        return CUSTOM_LICENSE
+    return license_info
+
+
 def github_id_key(repo: dict[str, Any]) -> str | None:
     """Key for GitHub's numeric repository id, which survives renames and transfers."""
     repo_id = repo.get("id")

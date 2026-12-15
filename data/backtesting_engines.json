@@ -1,0 +1,188 @@
+[
+  {
+    "repo": "polakowo/vectorbt",
+    "approach": {
+      "value": "Vectorized",
+      "source": "https://github.com/polakowo/vectorbt/blob/master/README.md",
+      "quotes": [
+        "Fast, vectorized backtesting"
+      ]
+    },
+    "strategies_in": {
+      "value": "Python",
+      "source": "https://github.com/polakowo/vectorbt/blob/master/README.md",
+      "quotes": [
+        "VectorBT is a Python toolkit for trading research."
+      ]
+    },
+    "live_trading": null
+  },
+  {
+    "repo": "vnpy/vnpy",
+    "approach": {
+      "value": "Event-driven",
+      "source": "https://github.com/vnpy/vnpy/blob/master/README_ENG.md",
+      "quotes": [
+        "Simple and easy-to-use event-driven engine (vnpy.event), which is the core of event-driven trading programs"
+      ]
+    },
+    "strategies_in": {
+      "value": "Python",
+      "source": "https://github.com/vnpy/vnpy/blob/master/README_ENG.md",
+      "quotes": [
+        "VeighNa is a Python-based open source quantitative trading system development framework"
+      ]
+    },
+    "live_trading": {
+      "value": "Yes",
+      "source": "https://github.com/vnpy/vnpy/blob/master/README_ENG.md",
+      "quotes": [
+        "Trading interfaces (vnpy.gateway) covering all domestic and international trading varieties"
+      ]
+    },
+    "notes": "The English README; the Chinese one, README.md, says the same."
+  },
+  {
+    "repo": "mementum/backtrader",
+    "approach": {
+      "value": "Event-driven",
+      "source": "https://www.backtrader.com/docu/quickstart/quickstart/",
+      "quotes": [
+        "The strategy next method will be called on each bar of the system clock (self.datas[0])."
+      ]
+    },
+    "strategies_in": {
+      "value": "Python",
+      "source": "https://github.com/mementum/backtrader/blob/master/README.rst",
+      "quotes": [
+        "Live Trading and backtesting platform written in Python."
+      ]
+    },
+    "live_trading": {
+      "value": "Yes",
+      "source": "https://github.com/mementum/backtrader/blob/master/README.rst",
+      "quotes": [
+        "Live Trading and backtesting platform written in Python.",
+        "Live Data Feed and Trading with",
+        "Interactive Brokers",
+        "Oanda"
+      ]
+    },
+    "notes": "Indicators can be computed for the whole history at once, but the strategy still runs bar by bar."
+  },
+  {
+    "repo": "QuantConnect/Lean",
+    "approach": {
+      "value": "Event-driven",
+      "source": "https://github.com/QuantConnect/Lean/blob/master/readme.md",
+      "quotes": [
+        "LEAN is an event-driven, professional-caliber algorithmic trading platform"
+      ]
+    },
+    "strategies_in": {
+      "value": "Python, C#",
+      "source": "https://github.com/QuantConnect/Lean",
+      "quotes": [
+        "Lean Algorithmic Trading Engine by QuantConnect (Python, C#)"
+      ]
+    },
+    "live_trading": {
+      "value": "Yes",
+      "source": "https://github.com/QuantConnect/Lean/blob/master/readme.md",
+      "quotes": [
+        "Out-of-the-box alternative data and live-trading support."
+      ]
+    },
+    "notes": "The languages are in the repo's About, on its GitHub page."
+  },
+  {
+    "repo": "quantopian/zipline",
+    "approach": {
+      "value": "Event-driven",
+      "source": "https://github.com/quantopian/zipline/blob/master/README.rst",
+      "quotes": [
+        "It is an event-driven system for backtesting."
+      ]
+    },
+    "strategies_in": {
+      "value": "Python",
+      "source": "https://github.com/quantopian/zipline/blob/master/README.rst",
+      "quotes": [
+        "Zipline is a Pythonic algorithmic trading library."
+      ]
+    },
+    "live_trading": null,
+    "notes": "Its README says it was the live-trading engine powering Quantopian, which closed in 2020. The library connects to no broker, so the table doesn't say it trades live."
+  },
+  {
+    "repo": "kernc/backtesting.py",
+    "approach": {
+      "value": "Event-driven",
+      "source": "https://kernc.github.io/backtesting.py/doc/backtesting/backtesting.html#backtesting.backtesting.Strategy.next",
+      "quotes": [
+        "Main strategy runtime method, called as each new Strategy.data instance (row; full candlestick bar) becomes available."
+      ]
+    },
+    "strategies_in": {
+      "value": "Python",
+      "source": "https://github.com/kernc/backtesting.py/blob/master/README.md",
+      "quotes": [
+        "Backtest trading strategies with Python."
+      ]
+    },
+    "live_trading": null,
+    "notes": "Indicators are computed for the whole history at once, in Strategy.init(), but the strategy's next() runs bar by bar."
+  },
+  {
+    "repo": "nautechsystems/nautilus_trader",
+    "approach": {
+      "value": "Tick and order book",
+      "source": "https://github.com/nautechsystems/nautilus_trader/blob/develop/README.md",
+      "quotes": [
+        "historical quote tick, trade tick, bar, order book, and custom data with nanosecond resolution"
+      ]
+    },
+    "strategies_in": {
+      "value": "Python, Rust",
+      "source": "https://github.com/nautechsystems/nautilus_trader/blob/develop/README.md",
+      "quotes": [
+        "with Python serving as the control plane for strategy logic",
+        "Trading systems can also be written entirely in Rust for mission-critical workloads."
+      ]
+    },
+    "live_trading": {
+      "value": "Yes",
+      "source": "https://github.com/nautechsystems/nautilus_trader/blob/develop/README.md",
+      "quotes": [
+        "The same strategy and execution-algorithm code can run across backtest and live systems"
+      ]
+    },
+    "notes": "Its order book guide, docs/concepts/order_book.md, says the books in backtests can be Level 2 or Level 3."
+  },
+  {
+    "repo": "nkaz001/hftbacktest",
+    "approach": {
+      "value": "Tick and order book",
+      "source": "https://github.com/nkaz001/hftbacktest/blob/master/README.rst",
+      "quotes": [
+        "Complete tick-by-tick simulation with a customizable time interval or based on the feed and order receipt.",
+        "Full order book reconstruction based on Level-2 Market-By-Price and Level-3 Market-By-Order feeds."
+      ]
+    },
+    "strategies_in": {
+      "value": "Python, Rust",
+      "source": "https://github.com/nkaz001/hftbacktest/blob/master/README.rst",
+      "quotes": [
+        "Working in Numba JIT function (Python).",
+        "Rust examples"
+      ]
+    },
+    "live_trading": {
+      "value": "Rust only",
+      "source": "https://github.com/nkaz001/hftbacktest/blob/master/README.rst",
+      "quotes": [
+        "Deployment of a live trading bot for quick prototyping and testing using the same algorithm code: currently for Binance Futures and Bybit. (Rust-only)"
+      ]
+    }
+  }
+]
