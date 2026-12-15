@@ -51,12 +51,12 @@ import requests
 from scripts.classify import classify_repo, is_domain_relevant, mentions, repo_keyword_text
 from scripts.engine_table import TABLE_SECTION, Engine, engine_table, parse_engines
 from scripts.github_metadata import (
-    CUSTOM_LICENSE, GITHUB_API, NO_LICENSE, fetch_repo_metadata, fetch_repos_graphql, github_id_key,
-    is_github_record, license_name, refresh_github_records, request_json, star_count,
+    GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
+    request_json, star_count,
 )
 from scripts.language_page import PAGE_NAME, generate_language_page, language_badges
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
-from scripts.text_utils import clean_text, heading_anchor, quoted_description
+from scripts.text_utils import CUSTOM_LICENSE, NO_LICENSE, clean_text, heading_anchor, license_name, quoted_description
 
 README_PATH = REPO_ROOT / "README.md"
 # The page of the README's repos by language, which its language badges link to (#15).
@@ -910,12 +910,17 @@ def load_engines() -> list[Engine]:
 
     A missing file means no table. Like the other data files (#47), one that can't be read, or that isn't what
     engine_table.parse_engines takes, stops the run: carrying on would publish the README without the table, or
-    with a claim that has no source. The run reads it first, before its searches."""
+    with a claim that has no source. The run reads it first, before its searches.
+
+    Each engine gets the id of its curated entry. The table finds the engine by that id, as the run finds a curated
+    repo (#44), so the engine keeps its row when GitHub renames its repo and the README lists it under the new name.
+    """
     if not ENGINES_PATH.exists():
         return []
     data = read_json_file(ENGINES_PATH)
+    _, _, repo_ids = load_curated_mappings()
     try:
-        return parse_engines(data)
+        return parse_engines(data, repo_ids)
     except ValueError as exc:
         stop_on_unusable_file(ENGINES_PATH, str(exc))
 

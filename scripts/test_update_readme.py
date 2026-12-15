@@ -134,7 +134,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
 46. Backtesting opens with a table that compares leading engines: how each runs a backtest, vectorized,
     event-driven or tick and order book, what its strategies are written in, and whether it trades live, each claim
     linked to its source. The claims are in data/backtesting_engines.json, which the run reads before its searches
-    and, like the other data files, stops on if it can't use it, before writing anything (#15, #47).
+    and, like the other data files, stops on if it can't use it, before writing anything (#15, #47). An engine is
+    found by its curated id, so it keeps its row when GitHub renames its repo, as its entry does (#44).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -153,7 +154,7 @@ daily job commits it.
 
 The engines table is tested on its own in test_engine_table.py: the repo's engines, what the file must hold, the
 table's rows and its place in the README (item 46). The tests here check that the run reads the file first, puts
-the table in the README, and stops on a file it can't use.
+the table in the README, keeps a renamed engine's row, and stops on a file it can't use.
 """
 
 import base64
@@ -2711,6 +2712,23 @@ class TestUnusableDataFiles(unittest.TestCase):
         self.assertIn(f"\n### Backtesting\n\n{et.INTRO}\n\n{et.HEADER}\n{et.ALIGNMENT}\n"
                       "| [owner/engine](https://github.com/owner/engine) | "
                       "[Event-driven](https://example.com/engine) | ", readme)
+
+    def test_the_run_keeps_the_row_of_an_engine_github_renamed(self):
+        """GitHub renamed the engine's repo. The run lists it under its new name, found by its curated id (#44), and
+        the engines table finds it by the same id, so it keeps its row (#15)."""
+        self.write_files()
+        self.files["CURATED_MAPPINGS_PATH"].write_text(
+            json.dumps({"owner/engine": {"category": "Backtesting", "id": 4242}}), encoding="utf-8")
+        grouped = {"Backtesting": [saved_record("new-owner/engine", id=4242)]}
+        with (
+            mock.patch.object(ur, "collect_repositories", return_value=grouped),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()) as log,
+        ):
+            ur.main()
+        readme = self.files["README_PATH"].read_text(encoding="utf-8")
+        self.assertIn(f"{et.ALIGNMENT}\n| [new-owner/engine](https://github.com/new-owner/engine) | ", readme)
+        self.assertNotIn("engines table", log.getvalue())
 
 
 class TestScholarSearch(unittest.TestCase):

@@ -1,16 +1,18 @@
 r"""
-Text helpers that update_readme.py, classify.py, papers.py and language_page.py share. clean_text() decodes HTML
-entities, puts text on one line, and escapes "|" as "\|", which Markdown shows as "|" (#65). sentence_ends() finds
-where a text's sentences end (#35), entry_description() gives the part of a description that a list entry quotes
-(#42), quoted_description() what a repo's entry shows for its description, in the README and on the language page,
-and heading_anchor() gives the anchor GitHub gives a heading (#15).
+Text helpers that update_readme.py, classify.py, papers.py, language_page.py and engine_table.py share. clean_text()
+decodes HTML entities, puts text on one line, and escapes "|" as "\|", which Markdown shows as "|" (#65).
+sentence_ends() finds where a text's sentences end (#35), entry_description() gives the part of a description that a
+list entry quotes (#42), quoted_description() what a repo's entry shows for its description, in the README and on
+the language page, license_name() how the README names a repo's license, in its entries and the engines table, and
+heading_anchor() gives the anchor GitHub gives a heading (#15).
 """
 
 from __future__ import annotations
 
 import html
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from typing import Any
 
 # A full stop after an initial ends neither an author list nor a sentence. An initial is a capital, or "Ch", "Ph",
 # "Sh" or "Th", and "-" can join initials or start one: "T. J. Barton", "U.S.", "Ph. Claudin", "J.-P. Bouchaud",
@@ -84,6 +86,23 @@ def quoted_description(description: str | None) -> str:
     entry_description() quotes of it, or "No description provided." if that leaves nothing, as it does of a
     description of only emoji."""
     return entry_description(clean_text(description)) or "No description provided."
+
+
+NO_LICENSE = "no license"
+CUSTOM_LICENSE = "custom license"
+
+
+def license_name(license_info: str | Mapping[str, Any] | None) -> str:
+    """How the README names a repo's license (#42): by its SPDX id, such as MIT, or failing that its name. A repo
+    without a license file has NO_LICENSE, since that generally means no permission to reuse its code, and one whose
+    license GitHub couldn't match to a standard license, which it gives as NOASSERTION, has CUSTOM_LICENSE."""
+    if isinstance(license_info, Mapping):
+        license_info = license_info.get("spdx_id") or license_info.get("name")
+    if not license_info:
+        return NO_LICENSE
+    if license_info == "NOASSERTION":
+        return CUSTOM_LICENSE
+    return license_info
 
 
 def heading_anchor(heading: str) -> str:

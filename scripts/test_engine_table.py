@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """
 Offline tests of the table that opens the README's Backtesting section and compares leading engines (#15):
-1. Each engine in data/backtesting_engines.json is curated, so the README always lists it, and the engines there
-   cover each of the approaches #15 names: vectorized, event-driven, and tick and order book.
+1. Each engine in data/backtesting_engines.json is curated, with its GitHub id, so the README always lists it, and
+   the engines there cover each of the approaches #15 names: vectorized, event-driven, and tick and order book.
 2. An engine's claims are its approach, one of those three, what its strategies are written in, and whether it trades
    live, which can be null. Each gives the value the table shows, the https URL of the page that says so, and that
    page's words. An entry that isn't that, a key the table doesn't use, or an engine listed twice raises an error
-   that says what's wrong and where.
+   that says what's wrong and where. Each engine gets the id of its curated entry, if that has one.
 3. The table has a row for each engine the README lists, wherever it lists it, by approach in #15's order and then
-   the most starred first, ties going by name whatever its case. A row links each claim to its source, shows a dash
-   for an engine that doesn't say it trades live, and takes the repo's name, link, stars, last push and license from
-   its record, as the README's entries do. An engine the README doesn't list is left out with a warning, and with
-   none left there's no table.
+   the most starred first, ties going by name whatever its case. An engine with a curated id is found by it, so it
+   keeps its row when GitHub renames its repo, and a repo that takes its old name doesn't get the row (#44). A row
+   links each claim to its source, shows a dash for an engine that doesn't say it trades live, and takes the repo's
+   name, link, stars, last push and license from its record, as the README's entries do. An engine the README
+   doesn't list is left out with a warning, and with none left there's no table. The intro names each approach
+   and says what the dash means.
 4. The table opens the Backtesting section, above its entries, and the README has no table without engines.
 
 test_update_readme.py checks that the run reads the file first and stops on one it can't use (item 46).
@@ -71,17 +73,20 @@ class TestTheRepoEngines(unittest.TestCase):
 
     def test_every_engine_is_curated(self):
         """A curated repo is listed whatever its stars or activity, so its row can't leave the table when a repo
-        that isn't curated would leave the list."""
+        that isn't curated would leave the list. Its id keeps the row there when GitHub renames the repo."""
         curated = {name.lower() for name in json.loads(ur.CURATED_MAPPINGS_PATH.read_text(encoding="utf-8"))}
         self.assertTrue(self.engines)
         self.assertEqual([engine.repo for engine in self.engines if engine.repo.lower() not in curated], [])
+        self.assertEqual([engine.repo for engine in self.engines if not engine.repo_id], [])
 
     def test_the_engines_cover_each_approach_15_names(self):
         self.assertEqual({engine.approach.value for engine in self.engines}, set(et.APPROACHES))
 
     def test_each_engine_gets_a_row(self):
-        lines, warnings = table(json.loads(ur.ENGINES_PATH.read_text(encoding="utf-8")),
-                                [saved_record(engine.repo) for engine in self.engines])
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            lines = et.engine_table(self.engines, [saved_record(engine.repo, id=engine.repo_id)
+                                                   for engine in self.engines])
+        warnings = log.getvalue()
         self.assertEqual(sorted(row_names(lines)), sorted(engine.repo for engine in self.engines))
         self.assertEqual(warnings, "")
         # Each row has the header's cells, so no value splits a row.
@@ -103,6 +108,11 @@ class TestParseEngines(unittest.TestCase):
             et.Claim("Python", "https://example.com/engine", (QUOTE,)), claimed))
         self.assertIsNone(engines[1].live_trading)
         self.assertEqual(engines[1].approach.value, "Vectorized")
+
+    def test_an_engine_gets_the_id_of_its_curated_entry(self):
+        engines = et.parse_engines([engine_entry("Owner/Engine"), engine_entry("owner/other")],
+                                   {"owner/engine": 123, "owner/unlisted": 456})
+        self.assertEqual([engine.repo_id for engine in engines], [123, None])
 
     def test_a_file_the_table_cant_use_raises_an_error_that_says_what_is_wrong(self):
         def without(key):
@@ -242,6 +252,28 @@ class TestEngineTable(unittest.TestCase):
         # The warning starts a line, as GitHub requires to show it on the run's page.
         self.assertEqual(warnings, "::warning::The README doesn't list dev/gone, so the backtesting engines table "
                                    "leaves it out\n")
+
+    def test_an_engine_is_found_by_its_curated_id_after_github_renames_it(self):
+        """GitHub renamed the curated repo, and the README lists it under its new name, as the run finds it by its id
+        (#44). Its row does too, and not the repo that took its old name."""
+        engines = et.parse_engines([engine_entry("dev/engine")], {"dev/engine": 7})
+        records = [saved_record("dev/engine", id=8), saved_record("new-owner/engine", id=7)]
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            lines = et.engine_table(engines, records)
+        self.assertEqual(row_names(lines), ["new-owner/engine"])
+        self.assertIn("| [new-owner/engine](https://github.com/new-owner/engine) | ", lines[4])
+        self.assertEqual(log.getvalue(), "")
+        # Without its id among the records, the repo with its old name isn't taken for it.
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertEqual(et.engine_table(engines, records[:1]), [])
+        self.assertIn("::warning::The README doesn't list dev/engine", log.getvalue())
+
+    def test_the_intro_names_each_approach_and_says_what_the_dash_means(self):
+        intro = et.INTRO.lower()
+        self.assertEqual([approach for approach in et.APPROACHES if f"*{approach.lower()}*" not in intro], [])
+        self.assertIn("| Live trading |", et.HEADER)
+        self.assertIn("a dash under live trading means the engine's pages don't say you can trade live with it",
+                      intro)
 
     def test_without_an_engine_the_readme_lists_there_is_no_table(self):
         self.assertEqual(table([], [saved_record("dev/listed")])[0], [])

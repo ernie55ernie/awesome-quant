@@ -15,8 +15,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from scripts.github_metadata import GITHUB_FULL_NAME_RE, is_github_record, license_name, star_count
-from scripts.text_utils import clean_text
+from scripts.github_metadata import GITHUB_FULL_NAME_RE, is_github_record, star_count
+from scripts.text_utils import clean_text, license_name
 
 TABLE_SECTION = "Backtesting"
 
@@ -54,13 +54,14 @@ class Claim:
 
 @dataclass(frozen=True)
 class Engine:
-    """An engine the table compares, by its repo's owner/name. Its live_trading is None if its pages don't say you can
-    trade live with it."""
+    """An engine the table compares, by its repo's owner/name and the GitHub id of its curated entry, if that has one.
+    Its live_trading is None if its pages don't say you can trade live with it."""
 
     repo: str
     approach: Claim
     strategies_in: Claim
     live_trading: Claim | None
+    repo_id: int | None = None
 
 
 def parse_claim(claim: Any, what: str) -> Claim:
@@ -78,11 +79,14 @@ def parse_claim(claim: Any, what: str) -> Claim:
     return Claim(value, source, tuple(quotes))
 
 
-def parse_engines(data: Any) -> list[Engine]:
+def parse_engines(data: Any, repo_ids: Mapping[str, int] | None = None) -> list[Engine]:
     """The engines in data/backtesting_engines.json, from its parsed JSON. Each is a repo's owner/name and its three
     claims: its approach, which is one of APPROACHES, what its strategies are written in, and whether it trades live,
     which is null if its pages don't say. It can have notes too, for reviewers. Raises ValueError, saying what's
-    wrong and where, if the data isn't a list of those, or lists an engine twice."""
+    wrong and where, if the data isn't a list of those, or lists an engine twice.
+
+    repo_ids are the curated repos' GitHub ids by lower-case owner/name, as load_curated_mappings() gives them. Each
+    engine gets its own, which the table finds it by (#44)."""
     if not isinstance(data, list):
         raise ValueError("expected a list of engines")
     engines: list[Engine] = []
@@ -113,6 +117,7 @@ def parse_engines(data: Any) -> list[Engine]:
             approach=approach,
             strategies_in=parse_claim(entry["strategies_in"], f"{repo}'s strategies_in"),
             live_trading=None if live_trading is None else parse_claim(live_trading, f"{repo}'s live_trading"),
+            repo_id=(repo_ids or {}).get(repo.lower()),
         ))
     return engines
 
@@ -125,14 +130,16 @@ def engine_table(engines: Sequence[Engine], records: Iterable[dict[str, Any]]) -
     """The lines that open the README's Backtesting section: the intro, then the table, with a row for each engine
     the README lists, by approach, in APPROACHES's order, and then the most starred first, ties going by name.
 
-    records are the README's entries. An engine without one is left out, with a warning, so the table only links
-    repos the list has; a curated engine is always listed unless GitHub can't find it. If no engine is left, there
-    are no lines."""
-    listed = {record["full_name"].lower(): record for record in records
-              if is_github_record(record) and record.get("full_name")}
+    records are the README's entries. An engine with a curated id is found by it, as the run finds a curated repo
+    (#44): when GitHub renames the repo, the README lists it under the new name, and another repo can take the old
+    one. An engine without an id is found by its name. One the README doesn't list is left out, with a warning, so
+    the table only links repos the list has. If no engine is left, there are no lines."""
+    github = [record for record in records if is_github_record(record) and record.get("full_name")]
+    by_id = {record["id"]: record for record in github if record.get("id")}
+    by_name = {record["full_name"].lower(): record for record in github}
     rows: list[tuple[Engine, dict[str, Any]]] = []
     for engine in engines:
-        record = listed.get(engine.repo.lower())
+        record = by_id.get(engine.repo_id) if engine.repo_id else by_name.get(engine.repo.lower())
         if record is None:
             print(f"::warning::The README doesn't list {engine.repo}, so the backtesting engines table leaves it out",
                   file=sys.stderr)

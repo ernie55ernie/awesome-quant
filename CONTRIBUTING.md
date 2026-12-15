@@ -53,12 +53,13 @@ repos that gave up their places, with the section each would be in.
 - **A paper that should always be listed:** add its arXiv id to [data/pinned_papers.txt](data/pinned_papers.txt), on
   a line of its own. Research Papers & Articles never cuts it.
 - **An engine in the table that opens Backtesting:** add or change its entry in
-  [data/backtesting_engines.json](data/backtesting_engines.json). The engine must be curated, in any section, so the
-  README always lists it. Its `approach` is `Vectorized`, `Event-driven` or `Tick and order book`, `strategies_in`
-  names the languages its strategies are written in, and `live_trading` says it trades live, or is `null` if its
-  pages don't say so. Each of the three gives the `value` the table shows, the `source` page that says so, which the
-  table links, and `quotes`, that page's own words, so a reviewer can find them. `notes` are for reviewers. The table
-  takes each engine's stars, last push and license from GitHub, as the entries do.
+  [data/backtesting_engines.json](data/backtesting_engines.json). The engine must be curated, with its `id`, in any
+  section: the README then always lists it, and the table finds it by that id when GitHub renames the repo. Its
+  `approach` is `Vectorized`, `Event-driven` or `Tick and order book`, `strategies_in` names the languages its
+  strategies are written in, and `live_trading` says it trades live, or is `null` if its pages don't say so. Each of
+  the three gives the `value` the table shows, the `source` page that says so, which the table links, and `quotes`,
+  that page's own words, so a reviewer can find them. `notes` are for reviewers. The table takes each engine's stars,
+  last push and license from GitHub, as the entries do.
 - **A repo that shouldn't be listed:** open an issue, or add its `owner/name`, in lower case, to `BLACKLISTED_REPOS`
   in `scripts/update_readme.py`.
 - **The code:** the tests run on every pull request. To run them yourself, from the repository's root, with Python
