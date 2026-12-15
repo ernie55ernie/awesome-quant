@@ -115,6 +115,12 @@ def is_github_record(repo: dict[str, Any]) -> bool:
     return repo.get("type", "github") == "github" and "github.com/" in (repo.get("html_url") or "")
 
 
+def star_count(repo: Mapping[str, Any]) -> int:
+    """A record's stars: its stargazers_count, or failing that its "stars", which a curated entry can give instead.
+    A record made from GitHub's answer has both."""
+    return repo.get("stargazers_count") or repo.get("stars") or 0
+
+
 def github_id_key(repo: dict[str, Any]) -> str | None:
     """Key for GitHub's numeric repository id, which survives renames and transfers."""
     repo_id = repo.get("id")

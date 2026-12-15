@@ -51,11 +51,11 @@ import requests
 from scripts.classify import classify_repo, is_domain_relevant, mentions, repo_keyword_text
 from scripts.github_metadata import (
     GITHUB_API, fetch_repo_metadata, fetch_repos_graphql, github_id_key, is_github_record, refresh_github_records,
-    request_json,
+    request_json, star_count,
 )
 from scripts.language_page import PAGE_NAME, generate_language_page, language_badges
 from scripts.papers import arxiv_description, paper_entry_text, scholar_description
-from scripts.text_utils import clean_text, entry_description, heading_anchor
+from scripts.text_utils import clean_text, heading_anchor, quoted_description
 
 README_PATH = REPO_ROOT / "README.md"
 # The page of the README's repos by language, which its language badges link to (#15).
@@ -1001,7 +1001,7 @@ def is_bad_repo(
         return True
     if repo.get("archived") or repo.get("fork"):
         return True
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     if stars < MIN_STARS:
         return True
     if repo.get("pushed_at") and days_since(repo.get("pushed_at")) > MAX_DAYS_SINCE_PUSH:
@@ -1030,7 +1030,7 @@ def repo_score(repo: dict[str, Any]) -> float:
         return 500.0 + recency_score * 100.0 + boost
 
     forks = repo.get("forks_count") or repo.get("forks") or 0
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     open_issues = repo.get("open_issues_count") or 0
     pushed_days = days_since(repo.get("pushed_at"))
     recency_score = max(0.0, 1.0 - pushed_days / MAX_DAYS_SINCE_PUSH)
@@ -1293,7 +1293,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         grouped[category][url] = repo
 
         if repo.get("type") == "github":
-            stars = repo.get("stargazers_count") or repo.get("stars") or 0
+            stars = star_count(repo)
             if stars == 0 or repo.get("stars") == 0 or repo.get("stargazers_count") is None:
                 continue
             if full_name:
@@ -1568,7 +1568,7 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
     url = repo.get("html_url", "")
     # The entry quotes a description without emoji, and only the start of a long one. The saved data keeps all of it,
     # for the classifier (#42).
-    desc = entry_description(clean_text(repo.get("description"))) or "No description provided."
+    desc = quoted_description(repo.get("description"))
     
     if repo.get("source") == "huggingface":
         likes = repo.get("stargazers_count") or 0
@@ -1589,7 +1589,7 @@ def repo_to_markdown(repo: dict[str, Any]) -> str:
 
     language = repo.get("language") or "N/A"
     forks = repo.get("forks_count") or repo.get("forks") or 0
-    stars = repo.get("stargazers_count") or repo.get("stars") or 0
+    stars = star_count(repo)
     pushed_at = repo.get("pushed_at")
     pushed_date = pushed_at[:10] if pushed_at else "N/A"
 
@@ -1721,7 +1721,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 license_id = (license_info or {}).get("spdx_id")
                 
             forks = repo.get("forks_count") or repo.get("forks") or 0
-            stars = repo.get("stargazers_count") or repo.get("stars") or 0
+            stars = star_count(repo)
 
             entry = {
                 "id": repo.get("id") if github_id_key(repo) else None,
@@ -1758,7 +1758,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
     # Save candidates to internal artifacts
     compact_candidates = []
     for repo in candidates:
-        stars = repo.get("stargazers_count") or repo.get("stars") or 0
+        stars = star_count(repo)
         forks = repo.get("forks_count") or repo.get("forks") or 0
         license_info = repo.get("license")
         if isinstance(license_info, str):

@@ -3,13 +3,14 @@
 Offline tests of the language page, LANGUAGES.md, and the README's language badges (#15):
 1. The page lists the GitHub repos of the README's sections under the main language GitHub gives each, with the
    section that lists each: the language with the most repos first, and each language's repos most starred first,
-   ties going by name. Papers, models, datasets, repos without a language and the internal triage categories' repos
-   aren't on it, and it says how many of the README's GitHub repos it lists.
+   ties going by name whatever its case. Papers, models, datasets, repos without a language, the awesome lists in
+   Source Lists and the internal triage categories' repos aren't on it, and it says how many of the README's GitHub
+   repos outside Source Lists it lists. An entry quotes a repo's description as the README does.
 2. Each language's heading gets the anchor GitHub gives it. Of headings that make the same anchor, as C++, C and C#
    do, the first on the page gets it, the next one gets it with "-1" after it, the third with "-2", and so on.
 3. The README's badges, under its description, are the languages #15 names, in its order: Python, C++, Rust, Julia
-   and Go, each only while the README lists a repo in it, with its number of repos and a link to its heading on the
-   page, and then a link to the whole page. A README with no repo in any language has no badges.
+   and Go, each only while the page lists a repo in it, with its number of repos there and a link to its heading on
+   the page, and then a link to the whole page. While the page lists no repo, the README has no badges.
 4. Every link on the page leads to a heading: its contents to the page's own, and each entry's section link to the
    README section that lists the entry. Each badge leads to its language's heading.
 5. The page says it's generated, in a comment above its title, as the README does, and each file it links exists.
@@ -66,36 +67,54 @@ def listed_under(markdown, heading):
 class TestLanguagePage(unittest.TestCase):
 
     def test_repos_are_listed_by_language_with_the_most_repos_and_stars_first(self):
-        """Python has the most repos, so it comes first, then Go and Rust, which tie at one each and go by name. The
-        Python repos go most starred first, and dev/engine and dev/Vector, which tie, by name whatever their case.
-        The paper, the model, whose card names English, and the repo GitHub gives no language aren't listed."""
+        """Python has the most repos, so it comes first, then Go, jq and Rust, which tie at one each and go by name
+        whatever its case: GitHub writes jq in lower case. The Python repos go most starred first, and dev/engine and
+        dev/Vector, which tie, by name whatever their case. The paper, the model, whose card names English, and the
+        repo GitHub gives no language aren't listed, nor is the awesome list in Source Lists, though GitHub gives it
+        Python. LISTS_SECTION is one of the README's sections, so renaming that section fails this test instead of
+        putting the lists back on the page."""
         sections = {
             "Backtesting": [repo("engine", "Python", 50), repo("rusty", "Rust", 70), repo("Vector", "Python", 50)],
-            "Utilities": [repo("tool", "Python", 90), repo("plain", None, 500), repo("feed", "Go", 5)],
+            "Utilities": [repo("tool", "Python", 90), repo("plain", None, 500), repo("feed", "Go", 5),
+                          repo("filters", "jq", 3)],
             "Research Papers & Articles": [PAPER],
             "AI Models & Datasets": [MODEL],
+            "Source Lists": [repo("awesome-trading", "Python", 900)],
         }
         by_language = lp.repos_by_language(sections)
-        self.assertEqual(list(by_language), ["Python", "Go", "Rust"])
+        self.assertEqual(list(by_language), ["Python", "Go", "jq", "Rust"])
         self.assertEqual([(listed["full_name"], section) for listed, section in by_language["Python"]],
                          [("dev/tool", "Utilities"), ("dev/engine", "Backtesting"), ("dev/Vector", "Backtesting")])
         self.assertEqual([(listed["full_name"], section) for listed, section in by_language["Rust"]],
                          [("dev/rusty", "Backtesting")])
         page = " ".join(lp.generate_language_page(sections).split())
-        self.assertIn("Of the 6 GitHub repos in the [README](README.md), the 5 that GitHub gives a main language are "
-                      "here, under that language", page)
+        self.assertIn("Of the 7 GitHub repos the [README](README.md) lists outside Source Lists, the 6 that GitHub "
+                      "gives a main language are here, under that language", page)
+        self.assertIn("The awesome lists in Source Lists aren't here: a list's main language is that of the code that "
+                      "builds it", page)
         self.assertLess(page.index("## Python"), page.index("## Go"))
-        self.assertLess(page.index("## Go"), page.index("## Rust"))
+        self.assertLess(page.index("## Go"), page.index("## jq"))
+        self.assertLess(page.index("## jq"), page.index("## Rust"))
         self.assertLess(page.index("[dev/tool]"), page.index("[dev/engine]"))
         self.assertLess(page.index("[dev/engine]"), page.index("[dev/Vector]"))
-        for absent in ("dev/plain", "A Paper on Markets", "org/model", "## en"):
+        for absent in ("dev/plain", "A Paper on Markets", "org/model", "## en", "dev/awesome-trading"):
             self.assertNotIn(absent, page)
+        self.assertIn(lp.LISTS_SECTION, [section for sections in ur.PILLARS.values() for section in sections])
 
     def test_an_entry_gives_the_description_the_readme_quotes_its_stars_and_its_section(self):
+        """The entry quotes a description as the README does, and when nothing is left to quote, of a description of
+        only emoji or of none, it says so as the README does."""
         engine = dict(repo("engine", "Rust", 1234), description="An engine 🚀 for trading | fast")
         entry = lp.page_entry(engine, "Execution and HFT")
         self.assertEqual(entry, "- [dev/engine](https://github.com/dev/engine) — An engine for trading \\| fast "
                                 "⭐ 1,234 · listed in [Execution and HFT](README.md#execution-and-hft)")
+        for description in ("🚀 :rocket:", None):
+            with self.subTest(description=description):
+                quiet = dict(repo("quiet", "Rust", 5), description=description)
+                self.assertEqual(lp.page_entry(quiet, "Utilities"),
+                                 "- [dev/quiet](https://github.com/dev/quiet) — No description provided. ⭐ 5 · "
+                                 "listed in [Utilities](README.md#utilities)")
+                self.assertIn("(https://github.com/dev/quiet) — No description provided. `", ur.repo_to_markdown(quiet))
 
     def test_headings_that_make_one_anchor_get_the_anchors_github_gives_them(self):
         """C++, C and C# each make "c". GitHub's Markdown API gave the headings "## C++", "## C" and "## C#", in that
@@ -116,9 +135,10 @@ class TestLanguagePage(unittest.TestCase):
                          {"contents": "Contents", "c": "C++", "c-1": "C", "c-2": "C#"})
 
     def test_the_badges_are_the_languages_the_issue_names_that_have_repos(self):
-        """Python, C++, Rust, Julia and Go get badges, in that order, each with its number of repos, but only while a
-        section lists a repo in it. Java has no badge, but the link to the whole page leads to it. C's heading comes
-        first on the page, so C++'s badge leads to "c-1". With no repo in any language, there are no badges."""
+        """Python, C++, Rust, Julia and Go get badges, in that order, each with its number of repos, but only while
+        the page lists a repo in it: an awesome list in Source Lists, which the page leaves out, gives its language
+        none. Java has no badge, but the link to the whole page leads to it. C's heading comes first on the page, so
+        C++'s badge leads to "c-1". With no repo in any language, there are no badges."""
         sections = {"Backtesting": [repo("a", "Go"), repo("b", "Python"), repo("c", "Python"), repo("d", "Rust"),
                                     repo("e", "Java")]}
         self.assertEqual(lp.language_badges(sections),
@@ -129,15 +149,17 @@ class TestLanguagePage(unittest.TestCase):
                          "**Repos by language:** [`Python`](LANGUAGES.md#python) 2 · [`C++`](LANGUAGES.md#c-1) 1 · "
                          "[`Rust`](LANGUAGES.md#rust) 1 · [`Julia`](LANGUAGES.md#julia) 1 · "
                          "[`Go`](LANGUAGES.md#go) 1 · [all languages](LANGUAGES.md)")
-        self.assertEqual(lp.language_badges({"Backtesting": [repo("e", "Java")]}),
+        self.assertEqual(lp.language_badges({"Backtesting": [repo("e", "Java")],
+                                             "Source Lists": [repo("awesome-go", "Go")]}),
                          "**Repos by language:** [all languages](LANGUAGES.md)")
         self.assertEqual(lp.language_badges({"Backtesting": [repo("plain")], "Research Papers & Articles": [PAPER],
                                              "AI Models & Datasets": [MODEL]}), "")
 
     def test_the_readme_shows_the_badges_under_its_description(self):
-        """The badges count the repos the README lists, not the candidates, which it doesn't (#15). A README without
-        a repo in any language has no badges."""
+        """The badges count the repos the page lists: not the candidates, which the README doesn't list (#15), nor
+        the awesome lists in Source Lists. A README without a repo in any language has no badges."""
         readme = ur.generate_readme({"Backtesting": [repo("engine", "Rust")],
+                                     "Source Lists": [repo("awesome-rust", "Rust")],
                                      "Candidates to Review": [repo("unsorted", "Python")]})
         self.assertIn("market microstructure resources.\n\n**Repos by language:** [`Rust`](LANGUAGES.md#rust) 1 · "
                       "[all languages](LANGUAGES.md)\n\nThe list is automatically refreshed", readme)

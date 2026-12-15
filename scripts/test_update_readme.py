@@ -128,9 +128,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     Academic Resources' rule has its keywords, its one entry, LLMQuant/quant-wiki, is curated there, and the README
     keeps the place that entry filled, so Academic Resources has 1 more than CATEGORY_LIMIT (#15).
 45. The README's language badges link to LANGUAGES.md, a page of the README's GitHub repos under the main language
-    GitHub gives each. The run writes the page with the README, the daily job commits every file a run writes, and
-    CONTRIBUTING.md names each as a file not to edit. Both workflows and the guide's command run every test module,
-    as the new test_language_page.py needs (#15).
+    GitHub gives each, except the awesome lists in Source Lists. The run writes the page with the README, the daily
+    job commits every file a run writes, and CONTRIBUTING.md names each as a file not to edit. Both workflows and the
+    guide's command run every test module, as the new test_language_page.py needs (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).

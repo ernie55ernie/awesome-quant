@@ -2,7 +2,8 @@ r"""
 Text helpers that update_readme.py, classify.py, papers.py and language_page.py share. clean_text() decodes HTML
 entities, puts text on one line, and escapes "|" as "\|", which Markdown shows as "|" (#65). sentence_ends() finds
 where a text's sentences end (#35), entry_description() gives the part of a description that a list entry quotes
-(#42), and heading_anchor() gives the anchor GitHub gives a heading (#15).
+(#42), quoted_description() what a repo's entry shows for its description, in the README and on the language page,
+and heading_anchor() gives the anchor GitHub gives a heading (#15).
 """
 
 from __future__ import annotations
@@ -76,6 +77,13 @@ def entry_description(text: str) -> str:
         return text
     fitting = [end for end in sentence_ends(text) if end <= DESCRIPTION_LIMIT]
     return text[:fitting[-1]] if fitting else cut_at_word(text, DESCRIPTION_LIMIT)
+
+
+def quoted_description(description: str | None) -> str:
+    """What a repo's entry shows for its description, in the README and on the language page: what
+    entry_description() quotes of it, or "No description provided." if that leaves nothing, as it does of a
+    description of only emoji."""
+    return entry_description(clean_text(description)) or "No description provided."
 
 
 def heading_anchor(heading: str) -> str:
