@@ -136,6 +136,10 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     linked to its source. The claims are in data/backtesting_engines.json, which the run reads before its searches
     and, like the other data files, stops on if it can't use it, before writing anything (#15, #47). An engine is
     found by its curated id, so it keeps its row when GitHub renames its repo, as its entry does (#44).
+47. The README lists each cornerstone repo, such as QuantConnect/Lean. The daily job runs the tests before it
+    commits, so each is found by the id of its curated entry, as the run finds it, and must be listed under the name
+    it's saved under: a rename upstream doesn't stop the update. One that isn't curated with an id, or whose id no
+    saved repo has, is missing (#44, #96).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -201,6 +205,22 @@ def local_links(markdown):
     """The targets of the markdown's links to files in the repo: not the ones to a URL or a heading."""
     return [target for target in re.findall(r"\]\(([^)\s]+)\)", markdown)
             if not re.match(r"[a-z][a-z0-9+.-]*:|#", target)]
+
+
+def missing_cornerstones(names, readme, curated_ids, records):
+    """The named cornerstones that the README doesn't list. Each is found by the id of its curated entry among the
+    saved records, and the README must link it under the name it's saved under, ignoring case. GitHub keeps a repo's
+    id when it renames or transfers the repo, and the run then lists the repo under its new name, while its curated
+    entry keeps the old one (#44). One that isn't curated with an id, or whose id no saved record has, is missing
+    (#96)."""
+    saved_names = {record["id"]: record["full_name"] for record in records if gm.github_id_key(record)}
+    readme = readme.lower()
+    missing = []
+    for name in names:
+        saved_name = saved_names.get(curated_ids.get(name.lower()))
+        if not saved_name or f"[{saved_name.lower()}]" not in readme:
+            missing.append(name)
+    return missing
 
 
 class TestUpdateReadme(unittest.TestCase):
@@ -810,9 +830,8 @@ class TestUpdateReadme(unittest.TestCase):
 
     def test_cornerstone_presence_in_readme(self):
         """Verify cornerstone repos are present in public README."""
-        # The daily job runs this before committing. GitHub names ignore case, so a rename upstream that only
-        # changes case mustn't stop the update.
-        readme_text = ur.README_PATH.read_text(encoding="utf-8").lower()
+        # The daily job runs this before committing, so each is found by its curated id, as the run finds it: a rename
+        # upstream, or one that only changes case, mustn't stop the update (#96).
         cornerstones = [
             "QuantConnect/Lean",
             "vnpy/vnpy",
@@ -829,8 +848,32 @@ class TestUpdateReadme(unittest.TestCase):
             "nkaz001/hftbacktest",
             "PyPortfolio/PyPortfolioOpt",
         ]
-        missing = [name for name in cornerstones if f"[{name.lower()}]" not in readme_text]
+        missing = missing_cornerstones(cornerstones, ur.README_PATH.read_text(encoding="utf-8"), self.curated_ids,
+                                       ur.load_saved_records(ur.DATA_PATH))
         self.assertEqual(missing, [], "cornerstone repos missing from README.md")
+
+    def test_a_cornerstone_is_found_by_the_id_of_its_curated_entry(self):
+        """GitHub renamed the cornerstone dev/engine, keeping its id, and the run saved and listed it under the new
+        name (#44): it isn't missing, whether the new name is another owner's or only changes case (#96). It's missing
+        when the README doesn't list it, and when no saved repo has its id, even with another repo listed under its
+        old name. It's missing when it isn't curated with an id, even listed under its curated name. A paper among the
+        records has no id, and doesn't count."""
+        paper = {"type": "paper", "source": "arxiv", "full_name": "Paper 2601.00001",
+                 "html_url": "https://arxiv.org/abs/2601.00001"}
+        cases = [
+            ("moved to another owner", {"dev/engine": 7}, saved_record("new-owner/engine", id=7), "new-owner/engine",
+             []),
+            ("renamed in case only", {"dev/engine": 7}, saved_record("Dev/ENGINE", id=7), "Dev/ENGINE", []),
+            ("not in the README", {"dev/engine": 7}, saved_record("new-owner/engine", id=7), "other/repo",
+             ["Dev/Engine"]),
+            ("gone, another repo has its name", {"dev/engine": 7}, saved_record("dev/engine", id=8), "dev/engine",
+             ["Dev/Engine"]),
+            ("not curated with an id", {}, saved_record("dev/engine", id=7), "dev/engine", ["Dev/Engine"]),
+        ]
+        for case, curated_ids, record, listed, missing in cases:
+            readme = f"- [{listed}](https://github.com/{listed}) `Python`\n"
+            with self.subTest(case=case):
+                self.assertEqual(missing_cornerstones(["Dev/Engine"], readme, curated_ids, [paper, record]), missing)
 
     def test_candidates_license_parity(self):
         """Verify that Candidates to Review preserves license information for metadata parity."""
