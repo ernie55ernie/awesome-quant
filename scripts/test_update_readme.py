@@ -140,6 +140,9 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     commits, so each is found by the id of its curated entry, as the run finds it, and must be listed under the name
     it's saved under: a rename upstream doesn't stop the update. One that isn't curated with an id, or whose id no
     saved repo has, is missing (#44, #96).
+48. Two repos that every other filter lets through are blacklisted: this list itself, which the rules file under
+    Source Lists, and stephengineer/Trade-Study-Execution-and-Analysis, a website for engineering trade studies
+    that "Execution" in its name files under Execution and HFT.
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -389,6 +392,30 @@ class TestUpdateReadme(unittest.TestCase):
                            "futures", "futures-trading", "kucoin", "option", "quant", "stock", "trading",
                            "trading-algorithm", "trading-algorithms-bot", "trading-strategy"]}
         self.assertTrue(ur.is_bad_repo(repo))
+
+    def test_this_list_and_a_trade_study_website_are_blacklisted(self):
+        """Every other filter lets these two through, so the README listed them: this list itself, which the rules
+        file under Source Lists, and a website for engineering trade studies, which "Execution" in its name files
+        under Execution and HFT. Only the blacklist keeps them out."""
+        now = dt.datetime.now(dt.timezone.utc)
+        found = [
+            ("ernie55ernie/awesome-quant",
+             "Awesome list of quantitative research, systematic trading, market microstructure, and ML-for-trading "
+             "resources.", 50, 1),
+            ("stephengineer/Trade-Study-Execution-and-Analysis",
+             ":moneybag: Designed a website to conduct and store trade studies using Vue.js, HTML, CSS, and "
+             "JavaScript. Created algorithms with Analytical Hierarchy Process and analyzed subsequently data to "
+             "identify trends using Java and MatLab.", 39, 7 * 365),
+        ]
+        for full_name, description, stars, days_since_push in found:
+            pushed_at = (now - dt.timedelta(days=days_since_push)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": [],
+                    "pushed_at": pushed_at}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
+                without_it = ur.BLACKLISTED_REPOS - {full_name.lower()}
+                with mock.patch.object(ur, "BLACKLISTED_REPOS", without_it):
+                    self.assertFalse(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
 
     def test_domain_relevance_and_false_positives(self):
         """Verify domain validation rejects HR dashboards and non-financial developer projects."""

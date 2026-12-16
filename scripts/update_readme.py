@@ -974,6 +974,10 @@ BLACKLISTED_REPOS = {
     "webtoknow/fx-trading-app",
     # A Keyword-Stuffed Bot With a Telegram Link, Found by the Crypto Quant Search (#69)
     "yeahrb/cex-option-futures-crypto-quant-algorithm-trading-bot",
+    # This List Itself, Which the Rules File Under Source Lists
+    "ernie55ernie/awesome-quant",
+    # A Website for Engineering Trade Studies, Filed Under Execution and HFT by "Execution" in Its Name
+    "stephengineer/trade-study-execution-and-analysis",
 }
 
 
