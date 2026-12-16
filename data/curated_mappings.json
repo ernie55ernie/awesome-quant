@@ -553,5 +553,10 @@
     "category": "Brokerage & Exchange APIs (Execution Frameworks)",
     "id": 1055609635,
     "notes": "Python wrapper of xtquant, the API of the QMT trading terminal that Chinese brokers offer: free with miniQMT, and with the full QMT client through a bridge kept for its paid community; curated as the QMT gateway #15 asks for, since no search or seed list finds it and no section rule files it (#15)"
+  },
+  "tomyin1314/aiquantnav-guides": {
+    "category": "Source Lists",
+    "id": 1498972168,
+    "notes": "Bilingual (EN/ZH) guide and daily-tracked directory (aiquantnav.com) covering 700+ open-source quant trading, backtesting, market data API, and financial AI repos."
   }
 }
