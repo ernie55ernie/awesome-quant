@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19532,
-    "stargazers_count": 19532,
-    "forks": 1744,
-    "forks_count": 1744,
-    "pushed_at": "2026-12-15T12:22:21Z",
+    "stars": 19546,
+    "stargazers_count": 19546,
+    "forks": 1748,
+    "forks_count": 1748,
+    "pushed_at": "2026-12-16T13:25:35Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -32,10 +32,10 @@
       "quantitative-finance"
     ],
     "language": "Cython",
-    "stars": 12531,
-    "stargazers_count": 12531,
-    "forks": 2026,
-    "forks_count": 2026,
+    "stars": 12533,
+    "stargazers_count": 12533,
+    "forks": 2025,
+    "forks_count": 2025,
     "pushed_at": "2026-12-05T00:08:20Z",
     "license": "BSD-2-Clause",
     "seed_sources": [
@@ -72,11 +72,11 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 10995,
-    "stargazers_count": 10995,
+    "stars": 11009,
+    "stargazers_count": 11009,
     "forks": 1606,
     "forks_count": 1606,
-    "pushed_at": "2026-12-15T19:19:27Z",
+    "pushed_at": "2026-12-16T03:49:05Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -101,10 +101,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9291,
-    "stargazers_count": 9291,
-    "forks": 1801,
-    "forks_count": 1801,
+    "stars": 9308,
+    "stargazers_count": 9308,
+    "forks": 1803,
+    "forks_count": 1803,
     "pushed_at": "2026-12-08T06:36:47Z",
     "license": null,
     "seed_sources": [
@@ -139,11 +139,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9867,
-    "stargazers_count": 9867,
-    "forks": 1470,
-    "forks_count": 1470,
-    "pushed_at": "2026-12-15T20:01:30Z",
+    "stars": 9868,
+    "stargazers_count": 9868,
+    "forks": 1471,
+    "forks_count": 1471,
+    "pushed_at": "2026-12-16T07:23:32Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -167,8 +167,8 @@
     "language": "C",
     "stars": 8501,
     "stargazers_count": 8501,
-    "forks": 1915,
-    "forks_count": 1915,
+    "forks": 1914,
+    "forks_count": 1914,
     "pushed_at": "2026-02-28T05:15:31Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -188,11 +188,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 9993,
-    "stargazers_count": 9993,
-    "forks": 894,
-    "forks_count": 894,
-    "pushed_at": "2026-12-15T21:12:24Z",
+    "stars": 9998,
+    "stargazers_count": 9998,
+    "forks": 896,
+    "forks_count": 896,
+    "pushed_at": "2026-12-16T02:41:39Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -309,11 +309,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2929,
-    "stargazers_count": 2929,
+    "stars": 2930,
+    "stargazers_count": 2930,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-15T18:38:30Z",
+    "pushed_at": "2026-12-16T13:25:57Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -357,10 +357,10 @@
       "fund"
     ],
     "language": "Go",
-    "stars": 2304,
-    "stargazers_count": 2304,
-    "forks": 465,
-    "forks_count": 465,
+    "stars": 2305,
+    "stargazers_count": 2305,
+    "forks": 466,
+    "forks_count": 466,
     "pushed_at": "2025-06-07T10:41:01Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -382,8 +382,8 @@
       "volatility-trading"
     ],
     "language": "Python",
-    "stars": 1978,
-    "stargazers_count": 1978,
+    "stars": 1979,
+    "stargazers_count": 1979,
     "forks": 417,
     "forks_count": 417,
     "pushed_at": "2024-10-21T17:00:05Z",
@@ -826,10 +826,10 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 651,
-    "stargazers_count": 651,
-    "forks": 174,
-    "forks_count": 174,
+    "stars": 652,
+    "stargazers_count": 652,
+    "forks": 173,
+    "forks_count": 173,
     "pushed_at": "2025-09-02T12:11:48Z",
     "license": "NOASSERTION",
     "seed_sources": [
@@ -942,7 +942,7 @@
     "stargazers_count": 329,
     "forks": 84,
     "forks_count": 84,
-    "pushed_at": "2026-12-15T04:50:22Z",
+    "pushed_at": "2026-12-16T08:09:47Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1164,7 +1164,7 @@
     "stargazers_count": 247,
     "forks": 30,
     "forks_count": 30,
-    "pushed_at": "2026-12-15T08:48:59Z",
+    "pushed_at": "2026-12-16T04:23:21Z",
     "license": "Apache-2.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1373,7 +1373,7 @@
     "stargazers_count": 140,
     "forks": 36,
     "forks_count": 36,
-    "pushed_at": "2026-12-13T12:20:45Z",
+    "pushed_at": "2026-12-16T12:27:07Z",
     "license": "LGPL-3.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1428,8 +1428,8 @@
       "order-matching-engine"
     ],
     "language": "C++",
-    "stars": 171,
-    "stargazers_count": 171,
+    "stars": 172,
+    "stargazers_count": 172,
     "forks": 25,
     "forks_count": 25,
     "pushed_at": "2026-09-08T09:01:59Z",
@@ -1472,31 +1472,6 @@
     ]
   },
   {
-    "id": 330242836,
-    "full_name": "wilsonfreitas/python-bcb",
-    "type": "github",
-    "html_url": "https://github.com/wilsonfreitas/python-bcb",
-    "description": "Python interface to Brazilian Central Bank web services",
-    "topics": [
-      "python",
-      "financial-data",
-      "central-bank",
-      "currency",
-      "finance",
-      "time-series"
-    ],
-    "language": "Jupyter Notebook",
-    "stars": 131,
-    "stargazers_count": 131,
-    "forks": 26,
-    "forks_count": 26,
-    "pushed_at": "2026-11-28T14:35:14Z",
-    "license": "MIT",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
     "id": 85846145,
     "full_name": "janushendersonassetallocation/loman",
     "type": "github",
@@ -1512,6 +1487,31 @@
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
+    ]
+  },
+  {
+    "id": 330242836,
+    "full_name": "wilsonfreitas/python-bcb",
+    "type": "github",
+    "html_url": "https://github.com/wilsonfreitas/python-bcb",
+    "description": "Python interface to Brazilian Central Bank web services",
+    "topics": [
+      "python",
+      "financial-data",
+      "central-bank",
+      "currency",
+      "finance",
+      "time-series"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 130,
+    "stargazers_count": 130,
+    "forks": 26,
+    "forks_count": 26,
+    "pushed_at": "2026-11-28T14:35:14Z",
+    "license": "MIT",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -1733,8 +1733,8 @@
       "chart"
     ],
     "language": "TypeScript",
-    "stars": 105,
-    "stargazers_count": 105,
+    "stars": 106,
+    "stargazers_count": 106,
     "forks": 18,
     "forks_count": 18,
     "pushed_at": "2026-12-11T10:45:55Z",
@@ -2005,24 +2005,6 @@
     ]
   },
   {
-    "id": 674276729,
-    "full_name": "akashaero/Intrinsic-Value-Calculator",
-    "type": "github",
-    "html_url": "https://github.com/akashaero/Intrinsic-Value-Calculator",
-    "description": "This open-source, and convenient python tool is designed to calculate fair value of a stock for given revenue growth and free cash flow margin assumptions of a company. Users can run the tool in batch mode for multiple stock valuations in one go. Download the packaged application in the latest release!",
-    "topics": [],
-    "language": "Python",
-    "stars": 97,
-    "stargazers_count": 97,
-    "forks": 22,
-    "forks_count": 22,
-    "pushed_at": "2025-07-02T23:01:13Z",
-    "license": "LGPL-2.1",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
     "id": 1473178181,
     "full_name": "Hithink-Tech-Org/ThsFund-Skill",
     "type": "github",
@@ -2041,14 +2023,32 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 62,
-    "stargazers_count": 62,
+    "stars": 64,
+    "stargazers_count": 64,
     "forks": 3,
     "forks_count": 3,
-    "pushed_at": "2026-12-13T04:40:00Z",
+    "pushed_at": "2026-12-16T03:12:49Z",
     "license": "MIT",
     "seed_sources": [
       "thuquant/awesome-quant"
+    ]
+  },
+  {
+    "id": 674276729,
+    "full_name": "akashaero/Intrinsic-Value-Calculator",
+    "type": "github",
+    "html_url": "https://github.com/akashaero/Intrinsic-Value-Calculator",
+    "description": "This open-source, and convenient python tool is designed to calculate fair value of a stock for given revenue growth and free cash flow margin assumptions of a company. Users can run the tool in batch mode for multiple stock valuations in one go. Download the packaged application in the latest release!",
+    "topics": [],
+    "language": "Python",
+    "stars": 97,
+    "stargazers_count": 97,
+    "forks": 22,
+    "forks_count": 22,
+    "pushed_at": "2025-07-02T23:01:13Z",
+    "license": "LGPL-2.1",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -2092,7 +2092,7 @@
     "stargazers_count": 36,
     "forks": 8,
     "forks_count": 8,
-    "pushed_at": "2026-12-15T08:38:36Z",
+    "pushed_at": "2026-12-16T04:01:49Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2150,7 +2150,7 @@
     "stargazers_count": 33,
     "forks": 8,
     "forks_count": 8,
-    "pushed_at": "2026-12-15T08:52:29Z",
+    "pushed_at": "2026-12-16T08:53:42Z",
     "license": "CC0-1.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2846,6 +2846,22 @@
     ]
   },
   {
+    "id": 230536668,
+    "full_name": "im1235/ISAC",
+    "type": "github",
+    "html_url": "https://github.com/im1235/ISAC",
+    "description": "Optimal control of risk aversion in Avellaneda Stoikov high frequency market making model with Soft Actor Critic reinforcement learning",
+    "topics": [],
+    "language": "Python",
+    "stars": 153,
+    "stargazers_count": 153,
+    "forks": 61,
+    "forks_count": 61,
+    "pushed_at": "2019-12-28T01:34:27Z",
+    "license": null,
+    "seed_sources": []
+  },
+  {
     "id": 345816491,
     "full_name": "Elenchev/order-book-heatmap",
     "type": "github",
@@ -3032,8 +3048,8 @@
     "description": "Trading Gym is an open source project for the development of reinforcement learning algorithms in the context of trading.",
     "topics": [],
     "language": "Python",
-    "stars": 568,
-    "stargazers_count": 568,
+    "stars": 569,
+    "stargazers_count": 569,
     "forks": 150,
     "forks_count": 150,
     "pushed_at": "2021-01-02T22:23:17Z",
