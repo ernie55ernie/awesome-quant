@@ -7,43 +7,14 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19546,
-    "stargazers_count": 19546,
-    "forks": 1748,
-    "forks_count": 1748,
-    "pushed_at": "2026-12-16T13:25:35Z",
+    "stars": 19560,
+    "stargazers_count": 19560,
+    "forks": 1757,
+    "forks_count": 1757,
+    "pushed_at": "2026-12-17T07:36:26Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
-    ]
-  },
-  {
-    "id": 3810626,
-    "full_name": "TA-Lib/ta-lib-python",
-    "type": "github",
-    "html_url": "https://github.com/TA-Lib/ta-lib-python",
-    "description": "Python wrapper for TA-Lib (http://ta-lib.org/).",
-    "topics": [
-      "ta-lib",
-      "pattern-recognition",
-      "python",
-      "technical-analysis",
-      "finance",
-      "quantitative-finance"
-    ],
-    "language": "Cython",
-    "stars": 12533,
-    "stargazers_count": 12533,
-    "forks": 2025,
-    "forks_count": 2025,
-    "pushed_at": "2026-12-05T00:08:20Z",
-    "license": "BSD-2-Clause",
-    "seed_sources": [
-      "0voice/awesome-quantdev-learn",
-      "paperswithbacktest/awesome-systematic-trading",
-      "thuquant/awesome-quant",
-      "wangzhe3224/awesome-systematic-trading",
-      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -54,8 +25,8 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10292,
-    "stargazers_count": 10292,
+    "stars": 10293,
+    "stargazers_count": 10293,
     "forks": 3073,
     "forks_count": 3073,
     "pushed_at": "2026-10-16T13:58:19Z",
@@ -72,11 +43,11 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 11009,
-    "stargazers_count": 11009,
-    "forks": 1606,
-    "forks_count": 1606,
-    "pushed_at": "2026-12-16T03:49:05Z",
+    "stars": 11028,
+    "stargazers_count": 11028,
+    "forks": 1611,
+    "forks_count": 1611,
+    "pushed_at": "2026-12-17T08:24:24Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -101,8 +72,8 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9308,
-    "stargazers_count": 9308,
+    "stars": 9314,
+    "stargazers_count": 9314,
     "forks": 1803,
     "forks_count": 1803,
     "pushed_at": "2026-12-08T06:36:47Z",
@@ -139,11 +110,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9868,
-    "stargazers_count": 9868,
-    "forks": 1471,
-    "forks_count": 1471,
-    "pushed_at": "2026-12-16T07:23:32Z",
+    "stars": 9872,
+    "stargazers_count": 9872,
+    "forks": 1473,
+    "forks_count": 1473,
+    "pushed_at": "2026-12-17T07:29:32Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -167,8 +138,8 @@
     "language": "C",
     "stars": 8501,
     "stargazers_count": 8501,
-    "forks": 1914,
-    "forks_count": 1914,
+    "forks": 1913,
+    "forks_count": 1913,
     "pushed_at": "2026-02-28T05:15:31Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -188,11 +159,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 9998,
-    "stargazers_count": 9998,
-    "forks": 896,
-    "forks_count": 896,
-    "pushed_at": "2026-12-16T02:41:39Z",
+    "stars": 10003,
+    "stargazers_count": 10003,
+    "forks": 897,
+    "forks_count": 897,
+    "pushed_at": "2026-12-16T21:33:51Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -206,8 +177,8 @@
     "description": "quantitative trading with Javascript, Python, C++, PineScript, Blockly, MyLanguage(麦语言)",
     "topics": [],
     "language": null,
-    "stars": 6090,
-    "stargazers_count": 6090,
+    "stars": 6091,
+    "stargazers_count": 6091,
     "forks": 1908,
     "forks_count": 1908,
     "pushed_at": "2025-04-30T04:08:14Z",
@@ -247,7 +218,7 @@
     "stargazers_count": 2997,
     "forks": 363,
     "forks_count": 363,
-    "pushed_at": "2026-12-15T16:24:04Z",
+    "pushed_at": "2026-12-16T20:21:44Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -282,8 +253,8 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1702,
-    "stargazers_count": 1702,
+    "stars": 1703,
+    "stargazers_count": 1703,
     "forks": 854,
     "forks_count": 854,
     "pushed_at": "2026-11-30T06:37:35Z",
@@ -309,11 +280,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2930,
-    "stargazers_count": 2930,
+    "stars": 2935,
+    "stargazers_count": 2935,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-16T13:25:57Z",
+    "pushed_at": "2026-12-17T07:40:11Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -475,8 +446,8 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 1250,
-    "stargazers_count": 1250,
+    "stars": 1251,
+    "stargazers_count": 1251,
     "forks": 362,
     "forks_count": 362,
     "pushed_at": "2025-02-05T08:11:17Z",
@@ -518,12 +489,12 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 1273,
-    "stargazers_count": 1273,
-    "forks": 233,
-    "forks_count": 233,
-    "pushed_at": "2026-12-15T01:29:46Z",
-    "license": "NOASSERTION",
+    "stars": 1276,
+    "stargazers_count": 1276,
+    "forks": 234,
+    "forks_count": 234,
+    "pushed_at": "2026-12-17T08:07:44Z",
+    "license": "GPL-3.0",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
     ]
@@ -598,9 +569,9 @@
     "language": "Python",
     "stars": 1023,
     "stargazers_count": 1023,
-    "forks": 229,
-    "forks_count": 229,
-    "pushed_at": "2026-12-15T16:13:39Z",
+    "forks": 231,
+    "forks_count": 231,
+    "pushed_at": "2026-12-16T20:11:04Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -652,8 +623,8 @@
     "language": "Python",
     "stars": 1051,
     "stargazers_count": 1051,
-    "forks": 142,
-    "forks_count": 142,
+    "forks": 141,
+    "forks_count": 141,
     "pushed_at": "2023-06-05T12:27:02Z",
     "license": "MIT",
     "seed_sources": [
@@ -751,8 +722,8 @@
     "description": "基金投资策略分析，基金回测工具",
     "topics": [],
     "language": "TypeScript",
-    "stars": 941,
-    "stargazers_count": 941,
+    "stars": 942,
+    "stargazers_count": 942,
     "forks": 177,
     "forks_count": 177,
     "pushed_at": "2023-01-26T23:43:12Z",
@@ -826,8 +797,8 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 652,
-    "stargazers_count": 652,
+    "stars": 654,
+    "stargazers_count": 654,
     "forks": 173,
     "forks_count": 173,
     "pushed_at": "2025-09-02T12:11:48Z",
@@ -857,8 +828,8 @@
     "language": "TypeScript",
     "stars": 444,
     "stargazers_count": 444,
-    "forks": 62,
-    "forks_count": 62,
+    "forks": 63,
+    "forks_count": 63,
     "pushed_at": "2026-12-09T22:45:50Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -942,7 +913,7 @@
     "stargazers_count": 329,
     "forks": 84,
     "forks_count": 84,
-    "pushed_at": "2026-12-16T08:09:47Z",
+    "pushed_at": "2026-12-16T17:11:01Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1117,8 +1088,8 @@
       "edgar-api"
     ],
     "language": "Python",
-    "stars": 302,
-    "stargazers_count": 302,
+    "stars": 301,
+    "stargazers_count": 301,
     "forks": 89,
     "forks_count": 89,
     "pushed_at": "2026-11-16T16:43:40Z",
@@ -1164,7 +1135,7 @@
     "stargazers_count": 247,
     "forks": 30,
     "forks_count": 30,
-    "pushed_at": "2026-12-16T04:23:21Z",
+    "pushed_at": "2026-12-17T07:39:40Z",
     "license": "Apache-2.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1188,8 +1159,8 @@
       "python-trading"
     ],
     "language": "Python",
-    "stars": 240,
-    "stargazers_count": 240,
+    "stars": 241,
+    "stargazers_count": 241,
     "forks": 32,
     "forks_count": 32,
     "pushed_at": "2026-11-12T17:17:47Z",
@@ -1373,7 +1344,7 @@
     "stargazers_count": 140,
     "forks": 36,
     "forks_count": 36,
-    "pushed_at": "2026-12-16T12:27:07Z",
+    "pushed_at": "2026-12-16T13:57:41Z",
     "license": "LGPL-3.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1461,14 +1432,46 @@
       "rithmic"
     ],
     "language": "Python",
-    "stars": 139,
-    "stargazers_count": 139,
+    "stars": 140,
+    "stargazers_count": 140,
     "forks": 29,
     "forks_count": 29,
     "pushed_at": "2026-12-14T21:54:33Z",
     "license": "MIT",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
+    ]
+  },
+  {
+    "id": 781408516,
+    "full_name": "auto-differentiation/xad-py",
+    "type": "github",
+    "html_url": "https://github.com/auto-differentiation/xad-py",
+    "description": "High-Performance Automatic Differentiation for Python",
+    "topics": [
+      "computer-graphics",
+      "machine-learning",
+      "robotics",
+      "automatic-differentiation",
+      "biotechnology",
+      "derivatives",
+      "meteorology",
+      "numerical-analysis",
+      "optimisation",
+      "quant-finance",
+      "risk-management",
+      "scientific-computing"
+    ],
+    "language": "C++",
+    "stars": 22,
+    "stargazers_count": 22,
+    "forks": 4,
+    "forks_count": 4,
+    "pushed_at": "2026-12-16T16:22:10Z",
+    "license": "AGPL-3.0",
+    "seed_sources": [
+      "thuquant/awesome-quant",
+      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -1538,38 +1541,6 @@
     "pushed_at": "2026-11-15T20:09:00Z",
     "license": "AGPL-3.0",
     "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 781408516,
-    "full_name": "auto-differentiation/xad-py",
-    "type": "github",
-    "html_url": "https://github.com/auto-differentiation/xad-py",
-    "description": "High-Performance Automatic Differentiation for Python",
-    "topics": [
-      "computer-graphics",
-      "machine-learning",
-      "robotics",
-      "automatic-differentiation",
-      "biotechnology",
-      "derivatives",
-      "meteorology",
-      "numerical-analysis",
-      "optimisation",
-      "quant-finance",
-      "risk-management",
-      "scientific-computing"
-    ],
-    "language": "C++",
-    "stars": 22,
-    "stargazers_count": 22,
-    "forks": 4,
-    "forks_count": 4,
-    "pushed_at": "2026-11-25T21:16:36Z",
-    "license": "AGPL-3.0",
-    "seed_sources": [
-      "thuquant/awesome-quant",
       "wilsonfreitas/awesome-quant"
     ]
   },
@@ -1762,6 +1733,32 @@
     ]
   },
   {
+    "id": 888020822,
+    "full_name": "CFA-Institute-RPC/The-Automation-Ahead",
+    "type": "github",
+    "html_url": "https://github.com/CFA-Institute-RPC/The-Automation-Ahead",
+    "description": "Code repository for The Automation Ahead series, showcasing practical examples for GenAI-driven automation in investments. Each installment dives into specific tools, techniques, and use cases to help professionals assess and apply GenAI effectively.",
+    "topics": [
+      "data-science",
+      "deep-learning",
+      "finance",
+      "financial-data",
+      "jupyter-notebook",
+      "natural-language-processing",
+      "quantitative-finance"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 74,
+    "stargazers_count": 74,
+    "forks": 24,
+    "forks_count": 24,
+    "pushed_at": "2026-09-27T12:57:05Z",
+    "license": "MIT",
+    "seed_sources": [
+      "georgezouq/awesome-ai-in-finance"
+    ]
+  },
+  {
     "id": 135882077,
     "full_name": "6-Billionaires/trading-gym",
     "type": "github",
@@ -1829,32 +1826,6 @@
     ]
   },
   {
-    "id": 888020822,
-    "full_name": "CFA-Institute-RPC/The-Automation-Ahead",
-    "type": "github",
-    "html_url": "https://github.com/CFA-Institute-RPC/The-Automation-Ahead",
-    "description": "Code repository for The Automation Ahead series, showcasing practical examples for GenAI-driven automation in investments. Each installment dives into specific tools, techniques, and use cases to help professionals assess and apply GenAI effectively.",
-    "topics": [
-      "data-science",
-      "deep-learning",
-      "finance",
-      "financial-data",
-      "jupyter-notebook",
-      "natural-language-processing",
-      "quantitative-finance"
-    ],
-    "language": "Jupyter Notebook",
-    "stars": 74,
-    "stargazers_count": 74,
-    "forks": 23,
-    "forks_count": 23,
-    "pushed_at": "2026-09-27T12:57:05Z",
-    "license": "MIT",
-    "seed_sources": [
-      "georgezouq/awesome-ai-in-finance"
-    ]
-  },
-  {
     "id": 1360933463,
     "full_name": "zc6503204-collab/stock-strategy-dashboard",
     "type": "github",
@@ -1871,8 +1842,8 @@
       "us-stocks"
     ],
     "language": "Python",
-    "stars": 109,
-    "stargazers_count": 109,
+    "stars": 108,
+    "stargazers_count": 108,
     "forks": 0,
     "forks_count": 0,
     "pushed_at": "2026-11-04T06:30:06Z",
@@ -1927,29 +1898,6 @@
     "forks": 72,
     "forks_count": 72,
     "pushed_at": "2018-04-14T19:44:54Z",
-    "license": "NOASSERTION",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 174617931,
-    "full_name": "JuliaComputing/Miletus.jl",
-    "type": "github",
-    "html_url": "https://github.com/JuliaComputing/Miletus.jl",
-    "description": "Writing financial contracts in Julia",
-    "topics": [
-      "julia",
-      "finance",
-      "options-trading",
-      "options-pricing"
-    ],
-    "language": "Julia",
-    "stars": 93,
-    "stargazers_count": 93,
-    "forks": 24,
-    "forks_count": 24,
-    "pushed_at": "2025-12-09T00:20:22Z",
     "license": "NOASSERTION",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2023,8 +1971,8 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 64,
-    "stargazers_count": 64,
+    "stars": 66,
+    "stargazers_count": 66,
     "forks": 3,
     "forks_count": 3,
     "pushed_at": "2026-12-16T03:12:49Z",
@@ -2203,7 +2151,7 @@
     "stargazers_count": 30,
     "forks": 6,
     "forks_count": 6,
-    "pushed_at": "2026-12-15T13:18:37Z",
+    "pushed_at": "2026-12-16T18:15:38Z",
     "license": "NOASSERTION",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2271,6 +2219,28 @@
     ]
   },
   {
+    "id": 781489225,
+    "full_name": "auto-differentiation/QuantLibAAD-Py",
+    "type": "github",
+    "html_url": "https://github.com/auto-differentiation/QuantLibAAD-Py",
+    "description": "Fast Risks with QuantLib in Python",
+    "topics": [
+      "automatic-differentiation",
+      "quantitative-finance",
+      "risk-analysis"
+    ],
+    "language": "Python",
+    "stars": 24,
+    "stargazers_count": 24,
+    "forks": 5,
+    "forks_count": 5,
+    "pushed_at": "2026-12-16T18:52:16Z",
+    "license": "NOASSERTION",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
     "id": 479978318,
     "full_name": "ymyke/tessa",
     "type": "github",
@@ -2297,28 +2267,6 @@
     "forks_count": 6,
     "pushed_at": "2026-04-09T15:02:57Z",
     "license": "MIT",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 781489225,
-    "full_name": "auto-differentiation/QuantLibAAD-Py",
-    "type": "github",
-    "html_url": "https://github.com/auto-differentiation/QuantLibAAD-Py",
-    "description": "Fast Risks with QuantLib in Python",
-    "topics": [
-      "automatic-differentiation",
-      "quantitative-finance",
-      "risk-analysis"
-    ],
-    "language": "Python",
-    "stars": 24,
-    "stargazers_count": 24,
-    "forks": 5,
-    "forks_count": 5,
-    "pushed_at": "2026-12-09T18:52:18Z",
-    "license": "NOASSERTION",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
@@ -2532,8 +2480,8 @@
     "description": "QuantComponents - Free Java components for Quantitative Finance and Algorithmic Trading",
     "topics": [],
     "language": "Java",
-    "stars": 169,
-    "stargazers_count": 169,
+    "stars": 168,
+    "stargazers_count": 168,
     "forks": 71,
     "forks_count": 71,
     "pushed_at": "2018-07-28T10:35:05Z",
@@ -2918,6 +2866,34 @@
     "license": "MIT",
     "seed_sources": [
       "grananqvist/awesome-quant-machine-learning-trading"
+    ]
+  },
+  {
+    "id": 196379842,
+    "full_name": "firmai/machine-learning-asset-management",
+    "type": "github",
+    "html_url": "https://github.com/firmai/machine-learning-asset-management",
+    "description": "Machine Learning in Asset Management (by @firmai)",
+    "topics": [
+      "machine-learning",
+      "trading-strategies",
+      "assets-management",
+      "algorithmic-trading",
+      "portfolio-optimization",
+      "jupyter-notebook",
+      "google-colab",
+      "quantitative-finance",
+      "quant"
+    ],
+    "language": "Jupyter Notebook",
+    "stars": 1755,
+    "stargazers_count": 1755,
+    "forks": 461,
+    "forks_count": 461,
+    "pushed_at": "2021-12-17T07:17:49Z",
+    "license": null,
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
     ]
   },
   {
