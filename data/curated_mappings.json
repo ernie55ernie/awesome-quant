@@ -562,6 +562,6 @@
   "JuliaComputing/Miletus.jl": {
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
-    "notes": "Financial contract modelling language in Julia, based on papers by Peyton Jones and Eber: it prices European and American options with geometric Brownian motion and binomial models; curated because the README listed no Julia repo, so #15's Julia badge didn't show, and no section rule files it, as its description names no section and only one of its topics, options-pricing, names one (#15)"
+    "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
   }
 }
