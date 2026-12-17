@@ -974,6 +974,16 @@ BLACKLISTED_REPOS = {
     "webtoknow/fx-trading-app",
     # A Keyword-Stuffed Bot With a Telegram Link, Found by the Crypto Quant Search (#69)
     "yeahrb/cex-option-futures-crypto-quant-algorithm-trading-bot",
+    # This List Itself, Which the Rules File Under Source Lists. Its Id Is in BLACKLISTED_REPO_IDS Too
+    "ernie55ernie/awesome-quant",
+    # A Website for Engineering Trade Studies, Filed Under Execution and HFT by "Execution" in Its Name
+    "stephengineer/trade-study-execution-and-analysis",
+}
+
+# GitHub ids of repos to leave out under any name. When GitHub renames or transfers a repo, a search finds it under its
+# new name, which BLACKLISTED_REPOS doesn't hold, but its id stays the same (#44).
+BLACKLISTED_REPO_IDS = {
+    1249219853,  # this list itself, ernie55ernie/awesome-quant
 }
 
 
@@ -993,6 +1003,9 @@ def is_bad_repo(
 
     # Tier 1: Explicit blacklist, mostly of general-purpose programming / ML libraries
     if full_name in BLACKLISTED_REPOS:
+        return True
+    # ...and the GitHub repos it holds by id, which keeps them out after a rename or a transfer
+    if github_id_key(repo) and repo["id"] in BLACKLISTED_REPO_IDS:
         return True
 
     # Papers are exempt from GitHub-specific repo thresholds
