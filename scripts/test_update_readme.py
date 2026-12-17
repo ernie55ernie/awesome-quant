@@ -142,7 +142,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     saved repo has, is missing (#44, #96).
 48. Two repos that every other filter lets through are blacklisted: this list itself, which the rules file under
     Source Lists, and stephengineer/Trade-Study-Execution-and-Analysis, a website for engineering trade studies
-    that "Execution" in its name files under Execution and HFT.
+    that "Execution" in its name files under Execution and HFT. The list is blacklisted by its GitHub id too, so a
+    rename or a transfer doesn't bring it back.
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -415,6 +416,20 @@ class TestUpdateReadme(unittest.TestCase):
                 self.assertTrue(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
                 without_it = ur.BLACKLISTED_REPOS - {full_name.lower()}
                 with mock.patch.object(ur, "BLACKLISTED_REPOS", without_it):
+                    self.assertFalse(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
+
+    def test_this_list_is_blacklisted_by_its_id_under_any_name(self):
+        """A rename or a transfer changes this list's name but not its GitHub id, and a search that finds it then
+        finds it under the new name, which the blacklist of names doesn't hold. Its id keeps it out."""
+        pushed_at = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for full_name in ("ernie55ernie/awesome-quant-research", "another-owner/awesome-quant"):
+            repo = {"id": 1249219853, "full_name": full_name, "html_url": f"https://github.com/{full_name}",
+                    "description": "Awesome list of quantitative research, systematic trading, market "
+                                   "microstructure, and ML-for-trading resources.",
+                    "stargazers_count": 50, "topics": [], "pushed_at": pushed_at}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
+                with mock.patch.object(ur, "BLACKLISTED_REPO_IDS", set()):
                     self.assertFalse(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
 
     def test_domain_relevance_and_false_positives(self):
