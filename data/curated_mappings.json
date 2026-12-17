@@ -558,5 +558,10 @@
     "category": "Utilities",
     "id": 3810626,
     "notes": "Python wrapper of TA-Lib, the C library listed as TA-Lib/ta-lib, built with Cython and NumPy: 200+ technical indicators plus candlestick pattern recognition; curated because no section rule files it, as its description names no section and only one of its topics, technical-analysis, names one (#76)"
+  },
+  "JuliaComputing/Miletus.jl": {
+    "category": "Derivatives & Options Pricing",
+    "id": 174617931,
+    "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
   }
 }
