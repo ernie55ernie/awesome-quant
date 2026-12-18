@@ -563,5 +563,10 @@
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
     "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
+  },
+  "valuedge-app/valuedge-mcp": {
+    "category": "Data and Feeds",
+    "id": 1426611141,
+    "notes": "Hosted MCP for quantitative equity research: company fundamentals, intrinsic-value estimates and bounded stock screening. The repository documents use in compatible AI clients, supported access and OAuth limits. No order execution."
   }
 }
