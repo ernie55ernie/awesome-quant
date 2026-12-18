@@ -563,5 +563,15 @@
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
     "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
+  },
+  "jasonstrimpel/volatility-trading": {
+    "category": "Derivatives & Options Pricing",
+    "id": 20841908,
+    "notes": "Python volatility estimators from Euan Sinclair's Volatility Trading, such as Garman-Klass, Parkinson and Yang-Zhang, for options trading; curated as historically important rather than actively maintained (last pushed 2024-10-21), as two seed lists link it; its estimators still run, but its README's plots need pandas below 3 and matplotlib below 3.2; neither its description nor any topic pairs an options word with volatility, so no rule files it (#15)"
+  },
+  "highfestiva/finplot": {
+    "category": "Financial Visualization & Dashboards",
+    "id": 145775657,
+    "notes": "Python library for fast financial charts in backtesting, built on pyqtgraph: candlesticks, volume profiles, heatmaps and real-time order books; curated as actively maintained (last pushed 2026-09-24) and linked by awesome-quant and its Chinese edition, since its description, finance plotting for Python, names no section and it has no topics (#15)"
   }
 }
