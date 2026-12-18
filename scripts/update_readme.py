@@ -996,6 +996,24 @@ def has_taken_curated_name(repo: dict[str, Any], curated_ids: Mapping[str, int] 
     return curated_id is not None and github_id_key(repo) is not None and repo["id"] != curated_id
 
 
+def curate_by_id(repo: dict[str, Any], curated: dict[str, str], curated_names: Mapping[int, str]) -> None:
+    """Curate a GitHub repo under its current name when it has a curated id, so a run that finds it under a name its
+    entry doesn't use still treats it as curated (#44).
+
+    data/curated_mappings.json keeps a renamed or transferred repo's old name. The run's other ways to tie the new name
+    to the entry are lookups: of the old name, in the refresh and in the curated pass, and of the curated id, when
+    another repo has taken the name. On a run where those lookups fail, the repo's id still says it's the curated
+    repo: the id saved with its new name, or the one a search or a seed list finds under that name. Without this, that
+    run would treat the repo as uncurated: the checks the curated treatment skips could drop it, the classifier could
+    file it in another section or in Candidates to Review, and a full section could cut it. `curated_names` maps each
+    curated id to its entry's lower-case name. A name with an entry of its own keeps that entry.
+    """
+    name = (repo.get("full_name") or "").strip().lower()
+    curated_name = curated_names.get(repo["id"]) if github_id_key(repo) else None
+    if name and curated_name in curated:
+        curated.setdefault(name, curated[curated_name])
+
+
 def is_bad_repo(
     repo: dict[str, Any], curated: dict[str, str] | None = None, curated_ids: Mapping[str, int] | None = None
 ) -> bool:
@@ -1270,6 +1288,7 @@ def finalize_categories(
 def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, Any]]]:
     headers = github_headers()
     curated_map, curated_seeds, curated_ids = load_curated_mappings()
+    curated_names = {repo_id: name for name, repo_id in curated_ids.items()}
     pinned_papers = load_pinned_papers()
     # Seed lists always belong in Source Lists, even when seed discovery can't run,
     # so they are never classified into a second category by keyword.
@@ -1317,6 +1336,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         refresh_huggingface_records(saved_records)
 
     for repo in saved_records:
+        curate_by_id(repo, curated_map, curated_names)
         if is_bad_repo(repo, curated_map, curated_ids) or is_expired_scholar_result(repo):
             continue
         url = repo.get("html_url")
@@ -1356,6 +1376,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 for repo in repos:
                     full_name = repo.get("full_name")
                     html_url = repo.get("html_url")
+                    curate_by_id(repo, curated_map, curated_names)
                     if not full_name or not html_url or is_bad_repo(repo, curated_map, curated_ids):
                         continue
                     norm_name = full_name.strip().lower()
@@ -1452,6 +1473,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
 
                 if link_type == "github":
                     meta = linked_repos.get(link_id.lower())
+                    if meta:
+                        curate_by_id(meta, curated_map, curated_names)
                     if not meta or is_bad_repo(meta, curated_map, curated_ids):
                         continue
                     meta["type"] = "github"
@@ -1571,7 +1594,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy. Then one
     # Hugging Face model (or dataset) is kept of those uploaded under the same name by different owners.
     grouped = drop_huggingface_copies(dedupe_repositories(grouped))
-    # By now curated_map also holds the seed lists and the new names of renamed curated repos.
+    # By now curated_map also holds the seed lists and the new names of renamed curated repos, found by their old
+    # names or by their curated ids.
     final = finalize_categories(grouped, curated_map, pinned_papers)
     # Each pinned paper that isn't listed is reported, whatever ran (#61). After --skip-search, one saved as a Scholar
     # result is listed until the result expires, so a missing one is one that isn't saved as an arXiv paper.
