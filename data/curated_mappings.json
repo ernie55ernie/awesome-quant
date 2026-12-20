@@ -563,5 +563,10 @@
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
     "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
+  },
+  "neuportalai-ui/experiment-proofs": {
+    "category": "Data and Feeds",
+    "id": 1293688369,
+    "notes": "Open archive of probability forecasts on prediction-market questions: the JSON file of each call, its OpenTimestamps proof and the market price at the time, for calibration research; submitted by its maintainers"
   }
 }
