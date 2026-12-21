@@ -563,5 +563,10 @@
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
     "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
+  },
+  "lijiumixin/unhidea-research-mcp": {
+    "category": "Data and Feeds",
+    "id": 1467821346,
+    "notes": "Hosted strictly read-only Streamable HTTP & OAuth 2.0 MCP server for institutional financial research commentary, multi-bank briefings, live market intelligence, Congress trades, and SPX options stress indicators. No trade execution."
   }
 }
