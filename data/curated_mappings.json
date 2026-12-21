@@ -563,5 +563,15 @@
     "category": "Derivatives & Options Pricing",
     "id": 174617931,
     "notes": "Julia Computing's financial contract modelling language in Julia, based on Peyton Jones and Eber's papers, that prices European and American options; curated as historically important rather than actively maintained (last pushed 2025-12-09), since no section rule files it; it also gives the README the Julia badge #15 asks for (#15)"
+  },
+  "jasonstrimpel/volatility-trading": {
+    "category": "Derivatives & Options Pricing",
+    "id": 20841908,
+    "notes": "Python volatility estimators from Euan Sinclair's Volatility Trading, such as Garman-Klass, Parkinson and Yang-Zhang, for options trading; curated as historically important rather than actively maintained (last pushed 2024-10-21), as two seed lists link it; those three estimators run on pandas 3, but its README's example fails in its constructor with yfinance 0.2 or later, which adds a Capital Gains column to SPY's prices; with current matplotlib, only its two benchmark plots draw on pandas 3, and all but the histogram on pandas 2, so its term sheet fails on both; drawing them all needs pandas below 2, numpy below 1.24 and matplotlib below 3.2 (Python 3.8), and 3.1.2 rather than 3.1.3 for yfinance's time-zone-aware dates; its description has no options word, and no topic, let alone the two that topics alone need, pairs an options word with volatility, so no rule files it (#15)"
+  },
+  "highfestiva/finplot": {
+    "category": "Financial Visualization & Dashboards",
+    "id": 145775657,
+    "notes": "Python library for fast financial charts in backtesting, built on pyqtgraph: candlesticks, volume profiles, heatmaps and real-time order books; curated as actively maintained (last pushed 2026-09-24, though its last release, 1.9.7, is from 2025-05-01) and linked by awesome-quant and its Chinese edition; on pandas 3, its volume profiles, and in 1.9.7 its heatmaps, raise on in-place writes to arrays that pandas makes read-only; its description, finance plotting for Python, names no section and it has no topics, so no rule files it (#15)"
   }
 }
