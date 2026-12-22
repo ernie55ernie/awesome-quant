@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19626,
-    "stargazers_count": 19626,
-    "forks": 1779,
-    "forks_count": 1779,
-    "pushed_at": "2026-12-21T08:25:40Z",
+    "stars": 19657,
+    "stargazers_count": 19657,
+    "forks": 1723,
+    "forks_count": 1723,
+    "pushed_at": "2026-12-22T07:35:34Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -25,10 +25,10 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10297,
-    "stargazers_count": 10297,
-    "forks": 3072,
-    "forks_count": 3072,
+    "stars": 10294,
+    "stargazers_count": 10294,
+    "forks": 3070,
+    "forks_count": 3070,
     "pushed_at": "2026-10-16T13:58:19Z",
     "license": null,
     "seed_sources": [
@@ -43,11 +43,11 @@
     "description": "Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development.",
     "topics": [],
     "language": "Python",
-    "stars": 11142,
-    "stargazers_count": 11142,
-    "forks": 1631,
-    "forks_count": 1631,
-    "pushed_at": "2026-12-21T05:12:15Z",
+    "stars": 11167,
+    "stargazers_count": 11167,
+    "forks": 1564,
+    "forks_count": 1564,
+    "pushed_at": "2026-12-22T06:32:09Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -72,10 +72,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9375,
-    "stargazers_count": 9375,
-    "forks": 1807,
-    "forks_count": 1807,
+    "stars": 9416,
+    "stargazers_count": 9416,
+    "forks": 1816,
+    "forks_count": 1816,
     "pushed_at": "2026-12-21T08:09:45Z",
     "license": null,
     "seed_sources": [
@@ -110,11 +110,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9888,
-    "stargazers_count": 9888,
-    "forks": 1475,
-    "forks_count": 1475,
-    "pushed_at": "2026-12-20T16:39:03Z",
+    "stars": 9890,
+    "stargazers_count": 9890,
+    "forks": 1478,
+    "forks_count": 1478,
+    "pushed_at": "2026-12-21T19:57:10Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -138,8 +138,8 @@
     "language": "C",
     "stars": 8507,
     "stargazers_count": 8507,
-    "forks": 1914,
-    "forks_count": 1914,
+    "forks": 1913,
+    "forks_count": 1913,
     "pushed_at": "2026-02-28T05:15:31Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -159,11 +159,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 10040,
-    "stargazers_count": 10040,
-    "forks": 906,
-    "forks_count": 906,
-    "pushed_at": "2026-12-20T23:18:15Z",
+    "stars": 10048,
+    "stargazers_count": 10048,
+    "forks": 909,
+    "forks_count": 909,
+    "pushed_at": "2026-12-22T02:23:24Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -218,7 +218,7 @@
     "stargazers_count": 3001,
     "forks": 362,
     "forks_count": 362,
-    "pushed_at": "2026-12-20T15:09:31Z",
+    "pushed_at": "2026-12-21T14:44:10Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -253,8 +253,8 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1708,
-    "stargazers_count": 1708,
+    "stars": 1709,
+    "stargazers_count": 1709,
     "forks": 856,
     "forks_count": 856,
     "pushed_at": "2026-11-30T06:37:35Z",
@@ -280,11 +280,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2947,
-    "stargazers_count": 2947,
+    "stars": 2951,
+    "stargazers_count": 2951,
     "forks": 226,
     "forks_count": 226,
-    "pushed_at": "2026-12-21T08:26:13Z",
+    "pushed_at": "2026-12-22T08:43:10Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -328,8 +328,8 @@
       "fund"
     ],
     "language": "Go",
-    "stars": 2308,
-    "stargazers_count": 2308,
+    "stars": 2310,
+    "stargazers_count": 2310,
     "forks": 465,
     "forks_count": 465,
     "pushed_at": "2025-06-07T10:41:01Z",
@@ -444,8 +444,8 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 1278,
-    "stargazers_count": 1278,
+    "stars": 1282,
+    "stargazers_count": 1282,
     "forks": 234,
     "forks_count": 234,
     "pushed_at": "2026-12-21T01:15:18Z",
@@ -526,7 +526,7 @@
     "stargazers_count": 1025,
     "forks": 231,
     "forks_count": 231,
-    "pushed_at": "2026-12-20T19:42:31Z",
+    "pushed_at": "2026-12-21T11:14:59Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -781,8 +781,8 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 662,
-    "stargazers_count": 662,
+    "stars": 663,
+    "stargazers_count": 663,
     "forks": 173,
     "forks_count": 173,
     "pushed_at": "2025-09-02T12:11:48Z",
@@ -812,8 +812,8 @@
     "language": "TypeScript",
     "stars": 444,
     "stargazers_count": 444,
-    "forks": 64,
-    "forks_count": 64,
+    "forks": 65,
+    "forks_count": 65,
     "pushed_at": "2026-12-19T16:35:05Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -893,11 +893,11 @@
       "reproducible-research"
     ],
     "language": "TypeScript",
-    "stars": 329,
-    "stargazers_count": 329,
-    "forks": 63,
-    "forks_count": 63,
-    "pushed_at": "2026-12-20T13:41:28Z",
+    "stars": 330,
+    "stargazers_count": 330,
+    "forks": 57,
+    "forks_count": 57,
+    "pushed_at": "2026-12-21T16:13:18Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -967,8 +967,8 @@
       "graph-coloring"
     ],
     "language": "Jupyter Notebook",
-    "stars": 441,
-    "stargazers_count": 441,
+    "stars": 440,
+    "stargazers_count": 440,
     "forks": 97,
     "forks_count": 97,
     "pushed_at": "2022-04-29T20:05:46Z",
@@ -1082,7 +1082,7 @@
     "stargazers_count": 247,
     "forks": 30,
     "forks_count": 30,
-    "pushed_at": "2026-12-21T08:20:16Z",
+    "pushed_at": "2026-12-22T04:22:27Z",
     "license": "Apache-2.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1398,7 +1398,7 @@
     "stargazers_count": 124,
     "forks": 28,
     "forks_count": 28,
-    "pushed_at": "2026-12-20T11:56:18Z",
+    "pushed_at": "2026-12-22T05:09:42Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -1864,8 +1864,8 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 70,
-    "stargazers_count": 70,
+    "stars": 71,
+    "stargazers_count": 71,
     "forks": 4,
     "forks_count": 4,
     "pushed_at": "2026-12-16T03:12:49Z",
@@ -1896,6 +1896,37 @@
     "forks_count": 54,
     "pushed_at": "2021-04-30T16:04:03Z",
     "license": null,
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
+    "id": 479978318,
+    "full_name": "ymyke/tessa",
+    "type": "github",
+    "html_url": "https://github.com/ymyke/tessa",
+    "description": "tessa – simple, hassle-free access to price information of financial assets",
+    "topics": [
+      "coingecko",
+      "financial-data",
+      "investing",
+      "python",
+      "pycoingecko",
+      "finance",
+      "financial-analysis",
+      "investment-analysis",
+      "yahoo",
+      "yfinance",
+      "yfinance-api",
+      "yfinance-library"
+    ],
+    "language": "Python",
+    "stars": 56,
+    "stargazers_count": 56,
+    "forks": 6,
+    "forks_count": 6,
+    "pushed_at": "2026-12-22T07:39:48Z",
+    "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
@@ -1966,6 +1997,33 @@
     ]
   },
   {
+    "id": 819082505,
+    "full_name": "usdaud/algotradinglib.github.io",
+    "type": "github",
+    "html_url": "https://github.com/usdaud/algotradinglib.github.io",
+    "description": "This repository contains the source code and content for the website algotradinglib.com, focused on algorithmic trading and financial market analysis.",
+    "topics": [
+      "algorithmic-trading",
+      "cryptocurrency",
+      "forex",
+      "trading",
+      "trading-algorithms",
+      "trading-software",
+      "trading-strategies",
+      "tradingbot"
+    ],
+    "language": "JavaScript",
+    "stars": 34,
+    "stargazers_count": 34,
+    "forks": 8,
+    "forks_count": 8,
+    "pushed_at": "2026-12-22T08:48:07Z",
+    "license": "CC0-1.0",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
     "id": 55919005,
     "full_name": "enricoschumann/NMOF",
     "type": "github",
@@ -1992,33 +2050,6 @@
     "forks_count": 9,
     "pushed_at": "2026-10-25T09:27:21Z",
     "license": "NOASSERTION",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 819082505,
-    "full_name": "usdaud/algotradinglib.github.io",
-    "type": "github",
-    "html_url": "https://github.com/usdaud/algotradinglib.github.io",
-    "description": "This repository contains the source code and content for the website algotradinglib.com, focused on algorithmic trading and financial market analysis.",
-    "topics": [
-      "algorithmic-trading",
-      "cryptocurrency",
-      "forex",
-      "trading",
-      "trading-algorithms",
-      "trading-software",
-      "trading-strategies",
-      "tradingbot"
-    ],
-    "language": "JavaScript",
-    "stars": 33,
-    "stargazers_count": 33,
-    "forks": 8,
-    "forks_count": 8,
-    "pushed_at": "2026-12-21T08:47:02Z",
-    "license": "CC0-1.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
@@ -2079,8 +2110,8 @@
     "language": "Python",
     "stars": 27,
     "stargazers_count": 27,
-    "forks": 9,
-    "forks_count": 9,
+    "forks": 10,
+    "forks_count": 10,
     "pushed_at": "2026-11-27T14:18:28Z",
     "license": "MIT",
     "seed_sources": [
@@ -2160,37 +2191,6 @@
     ]
   },
   {
-    "id": 479978318,
-    "full_name": "ymyke/tessa",
-    "type": "github",
-    "html_url": "https://github.com/ymyke/tessa",
-    "description": "tessa – simple, hassle-free access to price information of financial assets",
-    "topics": [
-      "coingecko",
-      "financial-data",
-      "investing",
-      "python",
-      "pycoingecko",
-      "finance",
-      "financial-analysis",
-      "investment-analysis",
-      "yahoo",
-      "yfinance",
-      "yfinance-api",
-      "yfinance-library"
-    ],
-    "language": "Python",
-    "stars": 56,
-    "stargazers_count": 56,
-    "forks": 6,
-    "forks_count": 6,
-    "pushed_at": "2026-04-09T15:02:57Z",
-    "license": "MIT",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
     "id": 1497796256,
     "full_name": "cp3hxc/daily-100-fund",
     "type": "github",
@@ -2207,11 +2207,11 @@
       "zero-dependency"
     ],
     "language": "Python",
-    "stars": 25,
-    "stargazers_count": 25,
+    "stars": 26,
+    "stargazers_count": 26,
     "forks": 0,
     "forks_count": 0,
-    "pushed_at": "2026-12-21T05:58:01Z",
+    "pushed_at": "2026-12-22T05:51:35Z",
     "license": "MIT",
     "seed_sources": [
       "thuquant/awesome-quant"
@@ -2358,6 +2358,36 @@
     ]
   },
   {
+    "id": 1132381141,
+    "full_name": "ThewindMom/151-trading-strategies",
+    "type": "github",
+    "html_url": "https://github.com/ThewindMom/151-trading-strategies",
+    "description": "FastAPI implementation of 68 non-options trading strategies from \"151 Trading Strategies\" by Kakushadze & Serur. Comprehensive API covering stocks, ETFs, fixed income, indices, volatility, forex, commodities, futures, structured products, convertibles, crypto, and macro strategies.",
+    "topics": [
+      "algorithmic-trading",
+      "api",
+      "arbitrage",
+      "fastapi",
+      "financial-engineering",
+      "machine-learning",
+      "momentum-trading",
+      "portfolio-management",
+      "python",
+      "quantitative-finance",
+      "rest-api",
+      "statistical-arbitrage",
+      "trading-strategies"
+    ],
+    "language": "Python",
+    "stars": 48,
+    "stargazers_count": 48,
+    "forks": 8,
+    "forks_count": 8,
+    "pushed_at": "2026-10-24T10:23:57Z",
+    "license": null,
+    "seed_sources": []
+  },
+  {
     "id": 365808326,
     "full_name": "xcycharles/stock",
     "type": "github",
@@ -2417,36 +2447,6 @@
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
-  },
-  {
-    "id": 1132381141,
-    "full_name": "ThewindMom/151-trading-strategies",
-    "type": "github",
-    "html_url": "https://github.com/ThewindMom/151-trading-strategies",
-    "description": "FastAPI implementation of 68 non-options trading strategies from \"151 Trading Strategies\" by Kakushadze & Serur. Comprehensive API covering stocks, ETFs, fixed income, indices, volatility, forex, commodities, futures, structured products, convertibles, crypto, and macro strategies.",
-    "topics": [
-      "algorithmic-trading",
-      "api",
-      "arbitrage",
-      "fastapi",
-      "financial-engineering",
-      "machine-learning",
-      "momentum-trading",
-      "portfolio-management",
-      "python",
-      "quantitative-finance",
-      "rest-api",
-      "statistical-arbitrage",
-      "trading-strategies"
-    ],
-    "language": "Python",
-    "stars": 38,
-    "stargazers_count": 38,
-    "forks": 5,
-    "forks_count": 5,
-    "pushed_at": "2026-10-24T10:23:57Z",
-    "license": null,
-    "seed_sources": []
   },
   {
     "id": 7871198,
