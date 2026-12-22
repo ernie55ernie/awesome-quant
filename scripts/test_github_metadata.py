@@ -6,8 +6,8 @@ Tests for github_metadata.py, the GitHub lookups that update_readme.py makes (#4
    refresh where every lookup fails, or too many repos come back not found, stops the run (#24).
 2. Topics are asked for with the rest of a repo's metadata, and replace the saved ones (#51).
 3. A saved repo whose name GitHub now gives to another repo is looked up by its saved id: it's refreshed under its
-   new name, dropped if no repo has that id any more, and kept as saved if the lookup by id fails. A repo looked
-   up by id gets the fields of one looked up by name (#44).
+   new name, dropped if no repo has that id any more, and kept as saved if the lookup by id fails, marked as a
+   record whose name is another repo's now. A repo looked up by id gets the fields of one looked up by name (#44).
 4. A curated id is checked on every run, as a saved id is, and wins over a saved id for the same name. The run
    warns when it follows one to a repo under another name (#44).
 5. GitHub REST requests wait out a rate limit and retry a bounded number of times, and fail at once on any other
@@ -328,7 +328,8 @@ class TestMetadataRefresh(unittest.TestCase):
         self.assertIn("  not found: foo/bar\n", log)
 
     def test_refresh_keeps_saved_data_when_the_lookup_by_id_fails(self):
-        """If the saved repo can't be looked up by id, the record is kept as saved, as for any failed lookup (#44)."""
+        """If the saved repo can't be looked up by id, the record is kept as saved, as for any failed lookup, and
+        marked: its name is another repo's now (#44)."""
         for failure in (500, gm.requests.ConnectionError("connection reset")):
             with self.subTest(failure=failure):
                 records = [saved_record("foo/bar", id=1, _cached=True), saved_record("owner/same", id=3)]
@@ -341,6 +342,7 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertEqual((renamed, ids), ({}, [1]))
                 self.assertEqual((kept[0]["full_name"], kept[0]["id"]), ("foo/bar", 1))
                 self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
+                self.assertEqual([r.get("_name_reused") for r in kept], [True, None])
                 self.assertIn("lookup by id failed for foo/bar (id 1)", log)
                 self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log)
 
