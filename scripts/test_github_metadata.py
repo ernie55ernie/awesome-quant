@@ -134,7 +134,8 @@ class FakeRestById:
     """Stands in for requests.get against GitHub's REST lookup by id, GET /repositories/{id} (#44).
 
     `answers` maps a repo id to a repository (see rest_repo), an HTTP status to answer with, or an
-    exception to raise. `ids` lists the ids asked for, in order. A GET of any other URL fails the test.
+    exception to raise, or to a tuple of those, one per lookup of the id (the last one repeats). `ids`
+    lists the ids asked for, in order. A GET of any other URL fails the test.
     """
 
     PREFIX = "https://api.github.com/repositories/"
@@ -148,6 +149,8 @@ class FakeRestById:
         repo_id = int(url[len(self.PREFIX):])
         self.ids.append(repo_id)
         answer = self.answers[repo_id]
+        if isinstance(answer, tuple):
+            answer = answer[min(self.ids.count(repo_id), len(answer)) - 1]
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, int):
