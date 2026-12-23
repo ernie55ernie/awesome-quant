@@ -2529,6 +2529,43 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                       "repo, and the lookup of the curated repo by its id, 1, failed, so it isn't listed. If it was "
                       "renamed, update the entry for a/old in data/curated_mappings.json.", log.getvalue())
 
+    def test_a_held_back_record_doesnt_keep_out_a_curated_repo_renamed_to_its_name(self):
+        """A held-back curated repo's lookup by id can fail again while the curated pass is still to look up another
+        curated repo, one that renamed itself to the name the record was saved under. The record isn't listed: that
+        name is the other repo's, which the curated pass lists there, whether it or the refresh follows the rename. It
+        isn't listed either when the curated pass's lookup of the other repo fails (#44)."""
+        curated = {"b/old": {"category": "Execution and HFT", "id": 2},
+                   "a/old": {"category": "Risk Modeling", "id": 1}}
+        # Repo 2 was a/mid. Repo 1 renamed itself to a/mid, and repo 7 took b/old.
+        data = {"Execution and HFT": [saved_record("a/mid", id=2, description="Order execution and HFT engine")],
+                "Backtesting": [saved_record("owner/engine", id=5)]}
+        renamed = gql_node(1, "a/mid", description=self.ARB_DESC)
+        taker = rest_repo(7, "b/old", description="Another repo, created under the old name")
+        engine = [("Backtesting", "owner/engine", 5)]
+        for case, old_node, rest, listed in (
+            # The rename loop curates a/mid, which the curated pass then looks up.
+            ("the refresh follows the rename", renamed, {"b/old": taker, "a/mid": rest_repo(1, "a/mid")},
+             engine + [("Risk Modeling", "a/mid", 1)]),
+            # The curated pass's lookup of a/old finds the repo under a/mid, after b/old's.
+            ("the curated pass follows it", "ERROR", {"b/old": taker, "a/old": rest_repo(1, "a/mid")},
+             engine + [("Risk Modeling", "a/mid", 1)]),
+            ("the curated pass's lookup of a/mid fails", renamed, {"b/old": taker, "a/mid": None}, engine),
+        ):
+            table = {"a/old": old_node, "a/mid": renamed, "b/old": gql_node(7, "b/old"),
+                     "owner/engine": gql_node(5, "owner/engine")}
+            by_id = FakeRestById({2: 500})
+            with self.subTest(case):
+                with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
+                    final, _ = self.run_collect(data, curated, [], self.TOKEN_HEADERS, table, rest=rest)
+                self.assertEqual(sorted((cat, r["full_name"], r["id"]) for cat, repos in final.items() for r in repos),
+                                 listed)
+                self.assertEqual(by_id.ids, [2, 2, 2])  # the refresh's, for b/old and for a/mid, and the curated pass's
+                warnings = [line for line in log.getvalue().splitlines() if line.startswith("::warning::Curated name")]
+                self.assertEqual(warnings, [
+                    "::warning::Curated name b/old now belongs to repo id 7, and the lookup of the curated repo by its "
+                    "id, 2, failed, so it isn't listed. If it was renamed, update the entry for b/old in "
+                    "data/curated_mappings.json."])
+
     def test_a_curated_repo_under_a_name_another_record_claimed_keeps_its_place_in_a_full_section(self):
         """A seed list's link can find a curated repo under a new name that another repo's saved record claims, on a run
         that can't look that repo up, so the run can't curate the name for the curated repo. The curated repo is filed
