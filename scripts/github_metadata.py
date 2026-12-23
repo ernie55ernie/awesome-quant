@@ -255,7 +255,7 @@ def fetch_repo_by_id(repo_id: int, headers: dict[str, str]) -> dict[str, Any] | 
 def follow_saved_ids(
     saved_ids: Mapping[str, int], fresh: dict[str, dict[str, Any] | None], headers: dict[str, str],
     curated_ids: Mapping[str, int] | None = None,
-) -> set[str]:
+) -> dict[str, Any]:
     """Answer a reused name with the repo saved or curated under it, looked up by id, not the repo now under it (#44).
 
     `saved_ids` maps lower-case names to the repo id saved for them, and `curated_ids` to the one curated for
@@ -266,16 +266,16 @@ def follow_saved_ids(
     `fresh` for the name: the repo under its current name, or None (not found) if GitHub has no repo with
     that id any more, as for a repo deleted and then created again under its name. If the lookup by id
     fails, the name's answer is removed, so a record keeps its saved data, as for any failed lookup.
-    Returns the names whose answers were removed so: names another repo has now, whose saved or curated
-    repo wasn't found under its current name. Records saved without an id can't be checked; the refresh
-    gives them one.
+    Returns the names whose answers were removed so, each with the id of the repo that has it now: names
+    whose saved or curated repo wasn't found under its current name. Records saved without an id can't be
+    checked; the refresh gives them one.
 
     A curated name answered this way by a repo gets a warning, on every run until its entry is updated: the
     curated repo may have been renamed after another repo took its name, or the curated id may be mistyped,
     and only a person can tell which. A saved name needs none, since its record moves to the new name.
     """
     curated_ids = curated_ids or {}
-    unfollowed: set[str] = set()
+    unfollowed: dict[str, Any] = {}
     for name, repo_id in {**saved_ids, **curated_ids}.items():
         found = fresh.get(name)
         if not found or found.get("id") == repo_id:
@@ -288,7 +288,7 @@ def follow_saved_ids(
         except Exception as exc:
             print(f"  lookup by id failed for {name} (id {repo_id}): {exc}", file=sys.stderr)
             del fresh[name]
-            unfollowed.add(name)
+            unfollowed[name] = found.get("id")
             continue
         followed = fresh[name]
         if kind == "curated" and followed:
@@ -309,7 +309,8 @@ def refresh_github_records(
     saved data, and a saved description is kept when GitHub has none. A record whose name GitHub
     now gives to another repo is looked up by its saved id instead (see follow_saved_ids). If that
     lookup fails, the record keeps its saved data and is marked "_name_reused": its name is another
-    repo's now, so update_readme.py doesn't curate the name by the record's id (#44).
+    repo's now, so update_readme.py doesn't curate the name by the record's id (#44). A record of the
+    repo that has the name, saved under it too, isn't marked.
     Raises RuntimeError, so the run fails and nothing is committed, when the answers point to a
     token or API problem: every lookup failed, or more repos came back not found than real
     deletions explain (GitHub also answers NOT_FOUND for repos the token can't see, and dropping
@@ -363,7 +364,7 @@ def refresh_github_records(
     for repo in records:
         name = (repo.get("full_name") or "").strip().lower()
         if not is_github_record(repo) or name not in fresh:
-            if is_github_record(repo) and name in unfollowed:
+            if is_github_record(repo) and name in unfollowed and repo.get("id") != unfollowed[name]:
                 repo["_name_reused"] = True
             kept.append(repo)  # not a GitHub repo, or the lookup failed: keep the saved data
             continue
