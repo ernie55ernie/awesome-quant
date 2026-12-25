@@ -4,63 +4,63 @@ This artifact tracks newly discovered repositories that passed domain validation
 
 **Total candidates pending review:** 121
 
-- [we-promise/sure](https://github.com/we-promise/sure) — The personal finance app for everyone (by everyone) `Ruby` · ⭐ 19,703 · updated 2026-12-24
-- [shidenggui/easytrader](https://github.com/shidenggui/easytrader) — 提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合 `Python` · ⭐ 10,295 · updated 2026-10-16
-- [tradermonty/claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) — Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development. `Python` · ⭐ 11,229 · updated 2026-12-24
-- [sngyai/Sequoia-X](https://github.com/sngyai/Sequoia-X) — A股自动选股系统 — 多种技术形态自动扫描，收盘后自动运行并推送飞书 `Python` · ⭐ 9,513 · updated 2026-12-21
-- [ghostfolio/ghostfolio](https://github.com/ghostfolio/ghostfolio) — Open Source Wealth Management Software. Angular + NestJS + Prisma + Nx + TypeScript 🤍 `TypeScript` · ⭐ 9,896 · updated 2026-12-23
-- [timercrack/trader](https://github.com/timercrack/trader) — 期货自动交易 `C` · ⭐ 8,509 · updated 2026-02-28
-- [wealthfolio/wealthfolio](https://github.com/wealthfolio/wealthfolio) — A beautiful, private, local-first personal finance tracker. Investments, net worth, spending, and simulations. `Rust` · ⭐ 10,058 · updated 2026-12-23
-- [fmzquant/strategies](https://github.com/fmzquant/strategies) — quantitative trading with Javascript, Python, C++, PineScript, Blockly, MyLanguage(麦语言) `N/A` · ⭐ 6,091 · updated 2025-04-30
-- [hosseinmoein/DataFrame](https://github.com/hosseinmoein/DataFrame) — C++ DataFrame for statistical, financial, and ML analysis in modern C++ `C++` · ⭐ 3,002 · updated 2026-12-23
-- [gloom-sh/gloomberb](https://github.com/gloom-sh/gloomberb) — Open-source market research, in your terminal. `TypeScript` · ⭐ 2,958 · updated 2026-12-24
+- [we-promise/sure](https://github.com/we-promise/sure) — The personal finance app for everyone (by everyone) `Ruby` · ⭐ 19,719 · updated 2026-12-25
+- [shidenggui/easytrader](https://github.com/shidenggui/easytrader) — 提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合 `Python` · ⭐ 10,296 · updated 2026-10-16
+- [tradermonty/claude-trading-skills](https://github.com/tradermonty/claude-trading-skills) — Claude Code skills for equity investors and traders — market analysis, technical charting, economic calendars, screeners, and trading strategy development. `Python` · ⭐ 11,253 · updated 2026-12-25
+- [sngyai/Sequoia-X](https://github.com/sngyai/Sequoia-X) — A股自动选股系统 — 多种技术形态自动扫描，收盘后自动运行并推送飞书 `Python` · ⭐ 9,553 · updated 2026-12-21
+- [ghostfolio/ghostfolio](https://github.com/ghostfolio/ghostfolio) — Open Source Wealth Management Software. Angular + NestJS + Prisma + Nx + TypeScript 🤍 `TypeScript` · ⭐ 9,897 · updated 2026-12-24
+- [timercrack/trader](https://github.com/timercrack/trader) — 期货自动交易 `C` · ⭐ 8,511 · updated 2026-02-28
+- [wealthfolio/wealthfolio](https://github.com/wealthfolio/wealthfolio) — A beautiful, private, local-first personal finance tracker. Investments, net worth, spending, and simulations. `Rust` · ⭐ 10,068 · updated 2026-12-24
+- [fmzquant/strategies](https://github.com/fmzquant/strategies) — quantitative trading with Javascript, Python, C++, PineScript, Blockly, MyLanguage(麦语言) `N/A` · ⭐ 6,092 · updated 2025-04-30
+- [hosseinmoein/DataFrame](https://github.com/hosseinmoein/DataFrame) — C++ DataFrame for statistical, financial, and ML analysis in modern C++ `C++` · ⭐ 3,002 · updated 2026-12-24
+- [gloom-sh/gloomberb](https://github.com/gloom-sh/gloomberb) — Open-source market research, in your terminal. `TypeScript` · ⭐ 2,962 · updated 2026-12-25
 - [koreainvestment/open-trading-api](https://github.com/koreainvestment/open-trading-api) — Korea Investment & Securities Open API Github `Python` · ⭐ 1,709 · updated 2026-11-30
 - [ranaroussi/qtpylib](https://github.com/ranaroussi/qtpylib) — QTPyLib, Pythonic Algorithmic Trading  `Python` · ⭐ 2,269 · updated 2026-12-03
-- [axiaoxin-com/investool](https://github.com/axiaoxin-com/investool) — Golang实现财报分析、个股基本面检测、基本面选股、4433法则基金筛选与检测、基金持仓相似度、股票选基、基金经理筛选 `Go` · ⭐ 2,310 · updated 2025-06-07
+- [axiaoxin-com/investool](https://github.com/axiaoxin-com/investool) — Golang实现财报分析、个股基本面检测、基本面选股、4433法则基金筛选与检测、基金持仓相似度、股票选基、基金经理筛选 `Go` · ⭐ 2,311 · updated 2025-06-07
 - [QuantFans/quantdigger](https://github.com/QuantFans/quantdigger) — 基于python的量化交易平台 `Python` · ⭐ 1,842 · updated 2020-05-02
-- [pegasusTrader/PandoraTrader](https://github.com/pegasusTrader/PandoraTrader) — 高频量化交易平台 C++ Trade Platform for quant developer 【浮生着甚苦奔忙，量化之路阻且长。 行行代码凝心血，十年辛苦不寻常】 `C++` · ⭐ 1,497 · updated 2025-10-18
+- [pegasusTrader/PandoraTrader](https://github.com/pegasusTrader/PandoraTrader) — 高频量化交易平台 C++ Trade Platform for quant developer 【浮生着甚苦奔忙，量化之路阻且长。 行行代码凝心血，十年辛苦不寻常】 `C++` · ⭐ 1,498 · updated 2025-10-18
 - [mcdallas/wallstreet](https://github.com/mcdallas/wallstreet) — Real time stock and option data. `Python` · ⭐ 1,733 · updated 2024-07-06
 - [sinall/StrategyEase-Python-SDK](https://github.com/sinall/StrategyEase-Python-SDK) — 策略易（StrategyEase）Python SDK，策略自动化交易 API 及量化平台。 `Python` · ⭐ 1,250 · updated 2025-02-05
-- [FinHackCN/finhack](https://github.com/FinHackCN/finhack) — FinHack®，一个易于拓展的量化金融框架，它在当前版本中集成了数据采集、因子计算、因子挖掘、因子分析、机器学习、策略编写、量化回测、实盘接入等全流程的量化投研工作。 `Python` · ⭐ 1,283 · updated 2026-12-23
+- [FinHackCN/finhack](https://github.com/FinHackCN/finhack) — FinHack®，一个易于拓展的量化金融框架，它在当前版本中集成了数据采集、因子计算、因子挖掘、因子分析、机器学习、策略编写、量化回测、实盘接入等全流程的量化投研工作。 `Python` · ⭐ 1,284 · updated 2026-12-24
 - [udacity/artificial-intelligence-for-trading](https://github.com/udacity/artificial-intelligence-for-trading) — Content for Udacity's AI in Trading NanoDegree. `Jupyter Notebook` · ⭐ 778 · updated 2023-04-09
 - [vsjha18/nsetools](https://github.com/vsjha18/nsetools) — Realtime Data From National Stock Exchange (India) `Python` · ⭐ 915 · updated 2025-03-18
 - [Yam-cn/pyalgotrade-cn](https://github.com/Yam-cn/pyalgotrade-cn) — pyalgotrade tailored for Chinese stock market `Python` · ⭐ 915 · updated 2020-10-01
 - [rsheftel/pandas_market_calendars](https://github.com/rsheftel/pandas_market_calendars) — Exchange calendars to use with pandas for trading applications `Python` · ⭐ 1,026 · updated 2026-12-24
 - [yhilpisch/dx](https://github.com/yhilpisch/dx) — DX Analytics | Financial and Derivatives Analytics with Python `Jupyter Notebook` · ⭐ 770 · updated 2025-04-05
 - [Marigold/universal-portfolios](https://github.com/Marigold/universal-portfolios) — Collection of algorithms for online portfolio selection `Jupyter Notebook` · ⭐ 869 · updated 2026-12-10
-- [vollib/vollib](https://github.com/vollib/vollib) — Fundamentally a swig/python wrapper around Peter Jaeckel's lets_be_rational.  lets_be_rational focuses exclusively on Black76, while Vollib extends this to add support for Black-Scholes and Black-Scholes-Merton. `Python` · ⭐ 1,052 · updated 2023-06-05
+- [vollib/vollib](https://github.com/vollib/vollib) — Fundamentally a swig/python wrapper around Peter Jaeckel's lets_be_rational.  lets_be_rational focuses exclusively on Black76, while Vollib extends this to add support for Black-Scholes and Black-Scholes-Merton. `Python` · ⭐ 1,053 · updated 2023-06-05
 - [sreenivasdoosa/sdoosa-algo-trade-python](https://github.com/sreenivasdoosa/sdoosa-algo-trade-python) — Algo trade project in python `Python` · ⭐ 655 · updated 2023-09-19
 - [business-science/tidyquant](https://github.com/business-science/tidyquant) — Bringing financial analysis to the tidyverse `R` · ⭐ 920 · updated 2026-12-01
 - [myquant/strategy](https://github.com/myquant/strategy) — 掘金策略集锦 `Python` · ⭐ 959 · updated 2017-07-11
 - [alpha-miner/Finance-Python](https://github.com/alpha-miner/Finance-Python) — Deprecated. Use calc-flow-python for new projects. `Python` · ⭐ 928 · updated 2026-12-19
 - [SunshowerC/fund-strategy](https://github.com/SunshowerC/fund-strategy) — 基金投资策略分析，基金回测工具 `TypeScript` · ⭐ 941 · updated 2023-01-26
 - [Finance-Hub/FinanceHub](https://github.com/Finance-Hub/FinanceHub) — Resources for Quantitative Finance `Python` · ⭐ 805 · updated 2024-05-28
-- [CharmersTraining/QuantFinance](https://github.com/CharmersTraining/QuantFinance) — Top training materials in quantitative finance `Jupyter Notebook` · ⭐ 664 · updated 2025-09-02
+- [CharmersTraining/QuantFinance](https://github.com/CharmersTraining/QuantFinance) — Top training materials in quantitative finance `Jupyter Notebook` · ⭐ 666 · updated 2025-09-02
 - [alexanderwanyoike/the0](https://github.com/alexanderwanyoike/the0) — Open Source Algorithmic Trading Engine `TypeScript` · ⭐ 444 · updated 2026-12-19
 - [jamesmawm/mastering-python-for-finance-second-edition](https://github.com/jamesmawm/mastering-python-for-finance-second-edition) — Sources codes for: Mastering Python for Finance, Second Edition `Jupyter Notebook` · ⭐ 472 · updated 2026-02-03
-- [stefanoamorelli/sec-edgar-mcp](https://github.com/stefanoamorelli/sec-edgar-mcp) — A SEC EDGAR MCP (Model Context Protocol) Server `Python` · ⭐ 397 · updated 2026-11-01
+- [stefanoamorelli/sec-edgar-mcp](https://github.com/stefanoamorelli/sec-edgar-mcp) — A SEC EDGAR MCP (Model Context Protocol) Server `Python` · ⭐ 398 · updated 2026-11-01
 - [zillionare/zillionare](https://github.com/zillionare/zillionare) — 量化资源和教程请访问 ke.quantide.cn 和公众号🫶Quantide `Python` · ⭐ 332 · updated 2026-12-02
 - [je-suis-tm/graph-theory](https://github.com/je-suis-tm/graph-theory) — Julia and Python complex system applications in ecology, epidemiology, sociology, economics & finance; network science models including Bianconi-Barabási, Barabási-Albert, Watts-Strogatz, Waxman Model & Erdős-Rényi; graph theory algorithms involving Gillespie, Bron Kerbosch, Ramsey, Bellman Ford, A*, Kruskal, Borůvka, Prim, Dijkstra, DSatur, Randomized Distributed, Vizing, Topological Sort, DFS, BFS `Jupyter Notebook` · ⭐ 440 · updated 2022-04-29
 - [AlphaSmartDog/DeepLearningNotes](https://github.com/AlphaSmartDog/DeepLearningNotes) — 机器学习和量化分析学习进行中 `Jupyter Notebook` · ⭐ 380 · updated 2018-02-03
 - [miroblog/deep_rl_trader](https://github.com/miroblog/deep_rl_trader) — Trading Environment(OpenAI Gym) + DDQN (Keras-RL) `Python` · ⭐ 414 · updated 2022-12-08
+- [DresdenGman/EPSILON-trading-simulator](https://github.com/DresdenGman/EPSILON-trading-simulator) — Open-source quantitative decision lab: test market assumptions, preserve negative results, and reproduce evidence. `TypeScript` · ⭐ 294 · updated 2026-12-25
 - [chrism2671/PyTrendFollow](https://github.com/chrism2671/PyTrendFollow) — PyTrendFollow - systematic futures trading using trend following `Python` · ⭐ 475 · updated 2018-04-25
-- [DresdenGman/EPSILON-trading-simulator](https://github.com/DresdenGman/EPSILON-trading-simulator) — Open-source quantitative decision lab: test market assumptions, preserve negative results, and reproduce evidence. `TypeScript` · ⭐ 295 · updated 2026-12-23
 - [NeuZhou/stratevo](https://github.com/NeuZhou/stratevo) — AI-Powered Quantitative Trading Engine — Evolve strategies with genetic algorithms `N/A` · ⭐ 36 · updated 2026-04-18
-- [quantbelt/jupyter-quant](https://github.com/quantbelt/jupyter-quant) — A dockerized Jupyter quant research environment. `Shell` · ⭐ 247 · updated 2026-12-23
+- [quantbelt/jupyter-quant](https://github.com/quantbelt/jupyter-quant) — A dockerized Jupyter quant research environment. `Shell` · ⭐ 247 · updated 2026-12-25
 - [wshobson/financial-chat](https://github.com/wshobson/financial-chat) — A financial chat application powered by LangChain, OpenBB, and Claude 3 Opus. `Python` · ⭐ 236 · updated 2025-08-10
-- [FelixZhang028/Prismind](https://github.com/FelixZhang028/Prismind) — 镜思 Prismind：A 股数据研究工作台（数据、回测、因子研究、事件研究与 AI 辅助解读，只描述数据，不构成投资建议） `Python` · ⭐ 234 · updated 2026-12-07
+- [FelixZhang028/Prismind](https://github.com/FelixZhang028/Prismind) — 镜思 Prismind：A 股数据研究工作台（数据、回测、因子研究、事件研究与 AI 辅助解读，只描述数据，不构成投资建议） `Python` · ⭐ 234 · updated 2026-12-25
 - [lingyixu/Quant-Finance-With-Python-Code](https://github.com/lingyixu/Quant-Finance-With-Python-Code) — Repo for code examples in Quantitative Finance with Python (1st edition) by Chris Kelliher `Jupyter Notebook` · ⭐ 185 · updated 2026-01-15
 - [federicomariamassari/financial-engineering](https://github.com/federicomariamassari/financial-engineering) — Applications of Monte Carlo methods to financial engineering projects, in Python. `Python` · ⭐ 560 · updated 2017-11-20
 - [byrnexu/betterquant](https://github.com/byrnexu/betterquant) — 📈 Better Quant `C++` · ⭐ 229 · updated 2024-06-06
 - [auto-differentiation/QuantLibAAD](https://github.com/auto-differentiation/QuantLibAAD) — QuantLib with AAD `C++` · ⭐ 44 · updated 2026-11-28
-- [PIYUSH-KUMAR1809/order-matching-engine](https://github.com/PIYUSH-KUMAR1809/order-matching-engine) — High performance order matching engine `C++` · ⭐ 172 · updated 2026-12-24
+- [PIYUSH-KUMAR1809/order-matching-engine](https://github.com/PIYUSH-KUMAR1809/order-matching-engine) — High performance order matching engine `C++` · ⭐ 171 · updated 2026-12-24
 - [stefanoamorelli/fred-mcp-server](https://github.com/stefanoamorelli/fred-mcp-server) — Open-source FRED MCP Server (Federal Reserve Economic Data) `TypeScript` · ⭐ 136 · updated 2026-08-22
 - [fumitoh/modelx](https://github.com/fumitoh/modelx) — Use Python like a spreadsheet! `Python` · ⭐ 140 · updated 2026-12-19
 - [rundef/async_rithmic](https://github.com/rundef/async_rithmic) — Python async framework for Rithmic Protocol Buffer API `Python` · ⭐ 140 · updated 2026-12-14
 - [wilsonfreitas/python-bcb](https://github.com/wilsonfreitas/python-bcb) — Python interface to Brazilian Central Bank web services `Jupyter Notebook` · ⭐ 130 · updated 2026-12-17
-- [janushendersonassetallocation/loman](https://github.com/janushendersonassetallocation/loman) — Control complex calculation flow for quantitative research and trading `Python` · ⭐ 124 · updated 2026-12-23
+- [janushendersonassetallocation/loman](https://github.com/janushendersonassetallocation/loman) — Control complex calculation flow for quantitative research and trading `Python` · ⭐ 125 · updated 2026-12-24
 - [auto-differentiation/xad-py](https://github.com/auto-differentiation/xad-py) — High-Performance Automatic Differentiation for Python `C++` · ⭐ 22 · updated 2026-12-23
-- [MathisWellmann/trade_aggregation-rs](https://github.com/MathisWellmann/trade_aggregation-rs) — Aggregate trade data into user-defined candles using information driven rules `Rust` · ⭐ 122 · updated 2026-11-15
+- [MathisWellmann/trade_aggregation-rs](https://github.com/MathisWellmann/trade_aggregation-rs) — Aggregate trade data into user-defined candles using information driven rules `Rust` · ⭐ 123 · updated 2026-11-15
 - [arshka/pykalshi](https://github.com/arshka/pykalshi) — Unofficial Python client for Kalshi's prediction markets API `Python` · ⭐ 137 · updated 2026-07-29
 - [miroblog/tf_deep_rl_trader](https://github.com/miroblog/tf_deep_rl_trader) — Trading Environment(OpenAI Gym) + PPO(TensorForce) `Python` · ⭐ 252 · updated 2022-12-08
 - [alpacahq/pipeline-live](https://github.com/alpacahq/pipeline-live) — Pipeline Extension for Live Trading `Python` · ⭐ 207 · updated 2023-07-25
@@ -81,23 +81,23 @@ This artifact tracks newly discovered repositories that passed domain validation
 - [ymyke/tessa](https://github.com/ymyke/tessa) — tessa – simple, hassle-free access to price information of financial assets `Python` · ⭐ 56 · updated 2026-12-22
 - [akashaero/Intrinsic-Value-Calculator](https://github.com/akashaero/Intrinsic-Value-Calculator) — This open-source, and convenient python tool is designed to calculate fair value of a stock for given revenue growth and free cash flow margin assumptions of a company. Users can run the tool in batch mode for multiple stock valuations in one go. Download the packaged application in the latest release! `Python` · ⭐ 97 · updated 2025-07-02
 - [jgatheral/RoughVolatilityWorkshop](https://github.com/jgatheral/RoughVolatilityWorkshop) — QuantMinds Rough Volatility Workshop lectures `Jupyter Notebook` · ⭐ 78 · updated 2025-09-06
-- [ArturSepp/TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems) — Closed-form trend-following analytics, reference system implementations, and reproducible futures evidence in Python for quantitative researchers and practitioners `Python` · ⭐ 36 · updated 2026-12-23
-- [usdaud/algotradinglib.github.io](https://github.com/usdaud/algotradinglib.github.io) — This repository contains the source code and content for the website algotradinglib.com, focused on algorithmic trading and financial market analysis. `JavaScript` · ⭐ 34 · updated 2026-12-24
+- [ArturSepp/TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems) — Closed-form trend-following analytics, reference system implementations, and reproducible futures evidence in Python for quantitative researchers and practitioners `Python` · ⭐ 37 · updated 2026-12-23
+- [usdaud/algotradinglib.github.io](https://github.com/usdaud/algotradinglib.github.io) — This repository contains the source code and content for the website algotradinglib.com, focused on algorithmic trading and financial market analysis. `JavaScript` · ⭐ 34 · updated 2026-12-25
 - [enricoschumann/NMOF](https://github.com/enricoschumann/NMOF) — Functions, examples and data from the first and the second edition of "Numerical Methods and Optimization in Finance" by M. Gilli, D. Maringer and E. Schumann   (2019, ISBN:978-0128150658). This repository mirrors https://gitlab.com/NMOF/NMOF . `R` · ⭐ 39 · updated 2026-10-25
-- [quantium-ai/research](https://github.com/quantium-ai/research) — Research experiments exploring uncommon quant techniques. `Jupyter Notebook` · ⭐ 67 · updated 2025-12-19
+- [quantium-ai/research](https://github.com/quantium-ai/research) — Research experiments exploring uncommon quant techniques. `Jupyter Notebook` · ⭐ 68 · updated 2025-12-19
 - [yeh2017/QFO-Quant-Platform](https://github.com/yeh2017/QFO-Quant-Platform) — QFO量化回测平台：面向 A 股的本地化量化回测与数据分析平台，支持数据同步、智能选股、因子研究、策略回测、组合优化、风险分析和新闻情绪跟踪。 `Python` · ⭐ 27 · updated 2026-11-27
 - [tidy-finance/r-tidyfinance](https://github.com/tidy-finance/r-tidyfinance) — R package with helper functions for developers and researchers familiar with Tidy Finance `R` · ⭐ 30 · updated 2026-12-23
 - [oliviermilla/Lucky.jl](https://github.com/oliviermilla/Lucky.jl) — Lucky is a reactive and async trading framework in Julia designed to rapidly design, deploy, and monitor trading strategies and portfolios. `Julia` · ⭐ 31 · updated 2026-11-20
 - [auto-differentiation/QuantLibAAD-Py](https://github.com/auto-differentiation/QuantLibAAD-Py) — Fast Risks with QuantLib in Python `Python` · ⭐ 24 · updated 2026-12-16
-- [cp3hxc/daily-100-fund](https://github.com/cp3hxc/daily-100-fund) — 每天两点半，让 AI 帮我花 100 块买基金｜零依赖、规则透明、带公开实盘看板的定投 Agent & Skill (Zero-Dep Python) `Python` · ⭐ 26 · updated 2026-12-24
+- [cp3hxc/daily-100-fund](https://github.com/cp3hxc/daily-100-fund) — 每天两点半，让 AI 帮我花 100 块买基金｜零依赖、规则透明、带公开实盘看板的定投 Agent & Skill (Zero-Dep Python) `Python` · ⭐ 26 · updated 2026-12-25
 - [kah-ve/MarketGAN](https://github.com/kah-ve/MarketGAN) — Implementing a Generative Adversarial Network on the Stock Market `Jupyter Notebook` · ⭐ 122 · updated 2022-02-24
 - [deltaray-io/kelly-criterion](https://github.com/deltaray-io/kelly-criterion) — Kelly Criterion calculation `Python` · ⭐ 117 · updated 2022-12-08
 - [jimgoo/zipline-tensorboard](https://github.com/jimgoo/zipline-tensorboard) — TensorBoard as a Zipline dashboard `Python` · ⭐ 106 · updated 2022-10-26
+- [ThewindMom/151-trading-strategies](https://github.com/ThewindMom/151-trading-strategies) — FastAPI implementation of 68 non-options trading strategies from "151 Trading Strategies" by Kakushadze & Serur. Comprehensive API covering stocks, ETFs, fixed income, indices, volatility, forex, commodities, futures, structured products, convertibles, crypto, and macro strategies. `Python` · ⭐ 79 · updated 2026-10-24
 - [hugo2046/GetAstockFactors](https://github.com/hugo2046/GetAstockFactors) — 获取经典的量化多因子模型数据 `Python` · ⭐ 102 · updated 2021-10-13
 - [JoaoJungblut/QuantFinanceTraining](https://github.com/JoaoJungblut/QuantFinanceTraining) — This repository contains codes that were executed during my training in the CQF (Certificate in Quantitative Finance). The codes are organized by class, facilitating navigation and reference. `Jupyter Notebook` · ⭐ 44 · updated 2024-02-20
 - [wangzhe3224/systematic-trading-knowledge-collection](https://github.com/wangzhe3224/systematic-trading-knowledge-collection) — Collect knowledge around systematic trading, including software design, trading strategies, statistical skill. 量化交易/系统化交易知识集 `Python` · ⭐ 60 · updated 2023-10-19
 - [dppalomar/sparseIndexTracking](https://github.com/dppalomar/sparseIndexTracking) — Design of Portfolio of Stocks to Track an Index `HTML` · ⭐ 59 · updated 2023-05-28
-- [ThewindMom/151-trading-strategies](https://github.com/ThewindMom/151-trading-strategies) — FastAPI implementation of 68 non-options trading strategies from "151 Trading Strategies" by Kakushadze & Serur. Comprehensive API covering stocks, ETFs, fixed income, indices, volatility, forex, commodities, futures, structured products, convertibles, crypto, and macro strategies. `Python` · ⭐ 48 · updated 2026-10-24
 - [xcycharles/stock](https://github.com/xcycharles/stock) — stock `Jupyter Notebook` · ⭐ 100 · updated 2021-08-04
 - [euclidjda/value-investing-studies](https://github.com/euclidjda/value-investing-studies) — Data Analysis Studies on Value Investing `R` · ⭐ 99 · updated 2021-10-26
 - [cttn/Stockex](https://github.com/cttn/Stockex) — Python wrapper for Yahoo! Finance API. `Python` · ⭐ 33 · updated 2023-05-22
@@ -122,10 +122,10 @@ Each of these would be listed in the section it names, but nobody has pushed to 
 - [im1235/ISAC](https://github.com/im1235/ISAC) — Optimal control of risk aversion in Avellaneda Stoikov high frequency market making model with Soft Actor Critic reinforcement learning `Python` · ⭐ 153 · updated 2019-12-28 · would be in Market Making & Liquidity Provision
 - [Elenchev/order-book-heatmap](https://github.com/Elenchev/order-book-heatmap) — OrderBook Heatmap visualizes the limit order book, compares resting limit orders and shows a time & sales log with live market data streamed directly from the Binance WS API. This was a short exploratory project. Keep in mind that a lot of work is needed for this to work in all market conditions. `JavaScript` · ⭐ 531 · updated 2021-03-09 · would be in Market Microstructure
 - [VivekPa/AIAlpha](https://github.com/VivekPa/AIAlpha) — Use unsupervised and supervised learning to predict stocks `Python` · ⭐ 1,980 · updated 2020-06-18 · would be in Machine Learning for Trading
-- [firmai/machine-learning-asset-management](https://github.com/firmai/machine-learning-asset-management) — Machine Learning in Asset Management (by @firmai) `Jupyter Notebook` · ⭐ 1,754 · updated 2021-12-17 · would be in Machine Learning for Trading
+- [firmai/machine-learning-asset-management](https://github.com/firmai/machine-learning-asset-management) — Machine Learning in Asset Management (by @firmai) `Jupyter Notebook` · ⭐ 1,755 · updated 2021-12-17 · would be in Machine Learning for Trading
 - [VivekPa/IntroNeuralNetworks](https://github.com/VivekPa/IntroNeuralNetworks) — Introducing neural networks to predict stock prices `Python` · ⭐ 778 · updated 2019-08-03 · would be in Machine Learning for Trading
 - [Rachnog/Advanced-Deep-Trading](https://github.com/Rachnog/Advanced-Deep-Trading) — Mostly experiments based on "Advances in financial machine learning" book `Jupyter Notebook` · ⭐ 572 · updated 2020-11-29 · would be in Machine Learning for Trading
-- [deependersingla/deep_trader](https://github.com/deependersingla/deep_trader) — This project uses reinforcement learning on stock market and agent tries to learn trading. The goal is to check if the agent can learn to read tape. The project is dedicated to hero in life great Jesse Livermore.  `Python` · ⭐ 1,505 · updated 2018-01-22 · would be in Reinforcement Learning for Trading
+- [deependersingla/deep_trader](https://github.com/deependersingla/deep_trader) — This project uses reinforcement learning on stock market and agent tries to learn trading. The goal is to check if the agent can learn to read tape. The project is dedicated to hero in life great Jesse Livermore.  `Python` · ⭐ 1,506 · updated 2018-01-22 · would be in Reinforcement Learning for Trading
 - [Ceruleanacg/Personae](https://github.com/Ceruleanacg/Personae) — 📈 Personae is a repo of implements and environment of Deep Reinforcement Learning & Supervised Learning for Quantitative Trading. `Python` · ⭐ 1,410 · updated 2018-11-29 · would be in Reinforcement Learning for Trading
 - [hackthemarket/gym-trading](https://github.com/hackthemarket/gym-trading) — Environment for reinforcement-learning algorithmic trading models `Jupyter Notebook` · ⭐ 714 · updated 2018-02-26 · would be in Reinforcement Learning for Trading
 - [thedimlebowski/Trading-Gym](https://github.com/thedimlebowski/Trading-Gym) — Trading Gym is an open source project for the development of reinforcement learning algorithms in the context of trading. `Python` · ⭐ 569 · updated 2021-01-02 · would be in Reinforcement Learning for Trading
