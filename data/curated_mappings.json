@@ -573,5 +573,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 145775657,
     "notes": "Python library for fast financial charts in backtesting, built on pyqtgraph: candlesticks, volume profiles, heatmaps and real-time order books; curated as actively maintained (last pushed 2026-09-24, though its last release, 1.9.7, is from 2025-05-01) and linked by awesome-quant and its Chinese edition; on pandas 3, its volume profiles, and in 1.9.7 its heatmaps, raise on in-place writes to arrays that pandas makes read-only; its description, finance plotting for Python, names no section and it has no topics, so no rule files it (#15)"
+  },
+  "farapril/-us-stock-rs-vcp-radar-": {
+    "category": "Utilities",
+    "id": 1505384150,
+    "notes": "Open-source Python US equity screener implementing Mark Minervini's 8-point Trend Template, relative strength ranking and a QQQ/SPY 200-SMA regime filter, paired with a live daily RS/VCP radar; MIT licensed"
   }
 }
