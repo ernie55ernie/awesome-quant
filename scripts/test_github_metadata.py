@@ -6,8 +6,8 @@ Tests for github_metadata.py, the GitHub lookups that update_readme.py makes (#4
    refresh where every lookup fails, or too many repos come back not found, stops the run (#24).
 2. Topics are asked for with the rest of a repo's metadata, and replace the saved ones (#51).
 3. A saved repo whose name GitHub now gives to another repo is looked up by its saved id: it's refreshed under its
-   new name, dropped if no repo has that id any more, and kept as saved if the lookup by id fails. A repo looked
-   up by id gets the fields of one looked up by name (#44).
+   new name, dropped if no repo has that id any more, and kept as saved if the lookup by id fails, marked as a
+   record whose name is another repo's now. A repo looked up by id gets the fields of one looked up by name (#44).
 4. A curated id is checked on every run, as a saved id is, and wins over a saved id for the same name. The run
    warns when it follows one to a repo under another name (#44).
 5. GitHub REST requests wait out a rate limit and retry a bounded number of times, and fail at once on any other
@@ -16,6 +16,7 @@ Tests for github_metadata.py, the GitHub lookups that update_readme.py makes (#4
 test_update_readme.py uses the fakes of GitHub's API defined here.
 """
 
+import collections
 import contextlib
 import io
 import json
@@ -69,9 +70,10 @@ class FakeGraphQL:
     """Stands in for requests.post against the GitHub GraphQL API.
 
     `table` maps lower-case "owner/name" to a node (found), None (NOT_FOUND) or "ERROR"
-    (another error type). Names not in the table are reported as NOT_FOUND. `status` is the
-    HTTP status of every call, or a list with one status per call (the last one repeats).
-    `queries` lists the names each call looked up, lower-case and sorted.
+    (another error type), or to a tuple of those, one per lookup of the name (the last one
+    repeats). Names not in the table are reported as NOT_FOUND. `status` is the HTTP status of
+    every call, or a list with one status per call (the last one repeats). `queries` lists the
+    names each call looked up, lower-case and sorted.
     """
 
     QUERY_FIELD_RE = re.compile(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)')
@@ -81,6 +83,7 @@ class FakeGraphQL:
         self.statuses = status if isinstance(status, list) else [status]
         self.calls = 0
         self.queries = []
+        self.lookups = collections.Counter()
 
     def __call__(self, url, json=None, headers=None, timeout=None):
         response = mock.Mock()
@@ -92,7 +95,11 @@ class FakeGraphQL:
         self.queries.append(sorted(f"{owner}/{name}".lower() for _, owner, name in fields))
         data, errors = {}, []
         for alias, owner, name in fields:
-            node = self.table.get(f"{owner}/{name}".lower())
+            key = f"{owner}/{name}".lower()
+            node = self.table.get(key)
+            if isinstance(node, tuple):
+                node = node[min(self.lookups[key], len(node) - 1)]
+            self.lookups[key] += 1
             data[alias] = node if isinstance(node, dict) else None
             if not isinstance(node, dict):
                 error_type = "FORBIDDEN" if node == "ERROR" else "NOT_FOUND"
@@ -127,7 +134,8 @@ class FakeRestById:
     """Stands in for requests.get against GitHub's REST lookup by id, GET /repositories/{id} (#44).
 
     `answers` maps a repo id to a repository (see rest_repo), an HTTP status to answer with, or an
-    exception to raise. `ids` lists the ids asked for, in order. A GET of any other URL fails the test.
+    exception to raise, or to a tuple of those, one per lookup of the id (the last one repeats). `ids`
+    lists the ids asked for, in order. A GET of any other URL fails the test.
     """
 
     PREFIX = "https://api.github.com/repositories/"
@@ -141,6 +149,8 @@ class FakeRestById:
         repo_id = int(url[len(self.PREFIX):])
         self.ids.append(repo_id)
         answer = self.answers[repo_id]
+        if isinstance(answer, tuple):
+            answer = answer[min(self.ids.count(repo_id), len(answer)) - 1]
         if isinstance(answer, Exception):
             raise answer
         if isinstance(answer, int):
@@ -328,7 +338,8 @@ class TestMetadataRefresh(unittest.TestCase):
         self.assertIn("  not found: foo/bar\n", log)
 
     def test_refresh_keeps_saved_data_when_the_lookup_by_id_fails(self):
-        """If the saved repo can't be looked up by id, the record is kept as saved, as for any failed lookup (#44)."""
+        """If the saved repo can't be looked up by id, the record is kept as saved, as for any failed lookup, and
+        marked: its name is another repo's now (#44)."""
         for failure in (500, gm.requests.ConnectionError("connection reset")):
             with self.subTest(failure=failure):
                 records = [saved_record("foo/bar", id=1, _cached=True), saved_record("owner/same", id=3)]
@@ -341,8 +352,22 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertEqual((renamed, ids), ({}, [1]))
                 self.assertEqual((kept[0]["full_name"], kept[0]["id"]), ("foo/bar", 1))
                 self.assertTrue(kept[0]["_cached"], "a failed lookup must keep the saved record unchanged")
+                self.assertEqual([r.get("_name_reused") for r in kept], [True, None])
                 self.assertIn("lookup by id failed for foo/bar (id 1)", log)
                 self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log)
+
+    def test_two_records_under_a_name_the_refresh_cant_follow_keep_their_data_and_only_one_is_marked(self):
+        """The saved data can hold two records under one name: the repo that has the name now, and another repo that
+        had it, saved last. If the refresh can't look that other repo up by its id, both records keep their saved
+        data, and only the other repo's is marked: the name is its repo's, for the record of the repo that has it
+        now (#44)."""
+        records = [saved_record("a/new", id=1, _cached=True), saved_record("a/new", id=9, _cached=True),
+                   saved_record("owner/same", id=3)]
+        table = {"a/new": gql_node(1, "a/new"), "owner/same": gql_node(3, "owner/same")}
+        kept, renamed, ids, _ = self.refresh_with_ids(records, table, {9: 500})
+        self.assertEqual((renamed, ids), ({}, [9]))
+        self.assertEqual([(r["full_name"], r["id"], r.get("_cached"), r.get("_name_reused")) for r in kept],
+                         [("a/new", 1, True, None), ("a/new", 9, True, True), ("owner/same", 3, None, None)])
 
     def test_refresh_follows_a_curated_id_when_another_repo_has_the_curated_name(self):
         """A curated name is checked against the id curated for it on every run, so its repo is found when no saved
