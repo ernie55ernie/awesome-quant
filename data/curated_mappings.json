@@ -573,5 +573,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 145775657,
     "notes": "Python library for fast financial charts in backtesting, built on pyqtgraph: candlesticks, volume profiles, heatmaps and real-time order books; curated as actively maintained (last pushed 2026-09-24, though its last release, 1.9.7, is from 2025-05-01) and linked by awesome-quant and its Chinese edition; on pandas 3, its volume profiles, and in 1.9.7 its heatmaps, raise on in-place writes to arrays that pandas makes read-only; its description, finance plotting for Python, names no section and it has no topics, so no rule files it (#15)"
+  },
+  "xozxro/pine-strategies-backtested": {
+    "category": "Alpha Research",
+    "id": 1507837459,
+    "notes": "Pine Script v6 strategies and indicators with source, each strategy measured on 10 years of SPY daily bars with costs"
   }
 }
