@@ -573,5 +573,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 145775657,
     "notes": "Python library for fast financial charts in backtesting, built on pyqtgraph: candlesticks, volume profiles, heatmaps and real-time order books; curated as actively maintained (last pushed 2026-09-24, though its last release, 1.9.7, is from 2025-05-01) and linked by awesome-quant and its Chinese edition; on pandas 3, its volume profiles, and in 1.9.7 its heatmaps, raise on in-place writes to arrays that pandas makes read-only; its description, finance plotting for Python, names no section and it has no topics, so no rule files it (#15)"
+  },
+  "na77tech-creator/aikstockdata": {
+    "category": "Data and Feeds",
+    "id": 1317956265,
+    "notes": "Free, keyless Korean stock data API and remote MCP server: T+1 settled closes, market caps, DART filing receipt times and post-filing price paths, and quarterly and provisional earnings for KOSPI, KOSDAQ and KONEX stocks"
   }
 }
