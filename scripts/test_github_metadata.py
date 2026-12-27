@@ -19,6 +19,7 @@ test_update_readme.py uses the fakes of GitHub's API defined here.
 import collections
 import contextlib
 import io
+import itertools
 import json
 import re
 import sys
@@ -108,6 +109,11 @@ class FakeGraphQL:
         return response
 
 
+class UnexpectedCall(BaseException):
+    """A request no test expects. It isn't an Exception, so the code's `except Exception` can't take it for a failed
+    lookup and let the test pass."""
+
+
 def rest_repo(repo_id, name, stars=100, forks=10, description="Event-driven backtesting engine for trading", topics=()):
     """A repository as GitHub's REST API returns it, as from GET /repositories/{id}, with a few of its other fields."""
     return {
@@ -135,7 +141,7 @@ class FakeRestById:
 
     `answers` maps a repo id to a repository (see rest_repo), an HTTP status to answer with, or an
     exception to raise, or to a tuple of those, one per lookup of the id (the last one repeats). `ids`
-    lists the ids asked for, in order. A GET of any other URL fails the test.
+    lists the ids asked for, in order. A lookup of any other id, or a GET of any other URL, fails the test.
     """
 
     PREFIX = "https://api.github.com/repositories/"
@@ -145,9 +151,11 @@ class FakeRestById:
 
     def __call__(self, url, headers=None, timeout=None):
         if not url.startswith(self.PREFIX):
-            raise AssertionError(f"unexpected HTTP GET: {url}")
+            raise UnexpectedCall(f"unexpected HTTP GET: {url}")
         repo_id = int(url[len(self.PREFIX):])
         self.ids.append(repo_id)
+        if repo_id not in self.answers:
+            raise UnexpectedCall(f"unexpected lookup of repo id {repo_id}")
         answer = self.answers[repo_id]
         if isinstance(answer, tuple):
             answer = answer[min(self.ids.count(repo_id), len(answer)) - 1]
@@ -184,8 +192,8 @@ class TestMetadataRefresh(unittest.TestCase):
         for patcher in (
             mock.patch.object(gm.time, "sleep", lambda *_: None),
             # Any real network call is a test failure.
-            mock.patch.object(gm.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
-            mock.patch.object(gm.requests, "post", side_effect=AssertionError("unexpected HTTP POST")),
+            mock.patch.object(gm.requests, "get", side_effect=UnexpectedCall("unexpected HTTP GET")),
+            mock.patch.object(gm.requests, "post", side_effect=UnexpectedCall("unexpected HTTP POST")),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -356,18 +364,40 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertIn("lookup by id failed for foo/bar (id 1)", log)
                 self.assertIn("::warning::Metadata refresh failed for 1 of 2 repos", log)
 
-    def test_two_records_under_a_name_the_refresh_cant_follow_keep_their_data_and_only_one_is_marked(self):
+    def test_each_of_two_records_under_a_name_gets_its_own_repos_answer(self):
         """The saved data can hold two records under one name: the repo that has the name now, and another repo that
-        had it, saved last. If the refresh can't look that other repo up by its id, both records keep their saved
-        data, and only the other repo's is marked: the name is its repo's, for the record of the repo that has it
-        now (#44)."""
-        records = [saved_record("a/new", id=1, _cached=True), saved_record("a/new", id=9, _cached=True),
-                   saved_record("owner/same", id=3)]
-        table = {"a/new": gql_node(1, "a/new"), "owner/same": gql_node(3, "owner/same")}
-        kept, renamed, ids, _ = self.refresh_with_ids(records, table, {9: 500})
-        self.assertEqual((renamed, ids), ({}, [9]))
-        self.assertEqual([(r["full_name"], r["id"], r.get("_cached"), r.get("_name_reused")) for r in kept],
-                         [("a/new", 1, True, None), ("a/new", 9, True, True), ("owner/same", 3, None, None)])
+        had it, which update_readme.py keeps for a later lookup. Whichever is saved first, and whichever id is smaller,
+        the name's answer updates the record of the repo found under it, and the other repo is looked up by its id for
+        its own record, so neither record takes the other's data. That isn't a rename of the name, which is still the
+        first repo's. If GitHub has no repo with that id, its record is dropped; if the lookup fails, its record keeps
+        its saved data and is marked, as its name is another repo's now. The log counts that lookup (#44)."""
+        for (found, other), first, (case, answer, rows, line, counts) in itertools.product(
+            ((1, 9), (9, 1)), ("found", "other"),
+            (("is found", "moved", [("a/new", "found", None, None, 300), ("x/moved", "other", None, None, 400)],
+              "reused name: a/new is now repo id {found}, not the saved id {other}; looking the saved repo up by id",
+              "Refreshed 3 repos: 0 renamed, 0 not found, 0 lookups failed"),
+             ("is gone", 404, [("a/new", "found", None, None, 300)], "  not found: repo id {other}, saved as a/new\n",
+              "Refreshed 2 repos: 0 renamed, 1 not found, 0 lookups failed"),
+             ("fails", 500, [("a/new", "found", None, None, 300), ("a/new", "other", True, True, 50)],
+              "lookup by id failed for a/new (id {other})", "Refreshed 2 repos: 0 renamed, 0 not found, 1 lookups "
+              "failed (saved data kept).\n::warning::Metadata refresh failed for 1 of 3 repos")),
+        ):
+            ids_of = {"found": found, "other": other}
+            with self.subTest(found_id=found, saved_first=first, lookup_by_id=case):
+                table = {"a/new": gql_node(found, "a/new", stars=300), "owner/same": gql_node(3, "owner/same")}
+                records = [saved_record("a/new", id=ids_of[first], _cached=True),
+                           saved_record("a/new", id=ids_of["other" if first == "found" else "found"], _cached=True),
+                           saved_record("owner/same", id=3)]
+                answer = rest_repo(other, "x/moved", stars=400) if answer == "moved" else answer
+                kept, renamed, ids, log = self.refresh_with_ids(records, table, {other: answer})
+                self.assertEqual((renamed, ids), ({}, [other]))
+                self.assertEqual(sorted((r["full_name"], r["id"], r.get("_cached"), r.get("_name_reused"), r["stars"])
+                                        for r in kept),
+                                 sorted([(name, ids_of[which], *rest) for name, which, *rest in rows]
+                                        + [("owner/same", 3, None, None, 100)]))
+                self.assertIn(line.format(found=found, other=other), log)
+                self.assertIn(counts, log)
+                self.assertNotIn("  not found: a/new", log)
 
     def test_refresh_follows_a_curated_id_when_another_repo_has_the_curated_name(self):
         """A curated name is checked against the id curated for it on every run, so its repo is found when no saved
@@ -392,16 +422,72 @@ class TestMetadataRefresh(unittest.TestCase):
 
     def test_a_curated_id_wins_over_a_saved_one_for_the_same_name(self):
         """A record saved under a curated name with another repo's id, as one saved before the id was curated could
-        be, gives way to the curated repo, found by its id: the curated id says which repo the name means (#44)."""
+        be, gives way to the curated repo, found by its id: the curated id says which repo the name means. The curated
+        repo is looked up once, also when its own record is saved under the name beside that one (#44)."""
         other_desc = "Another repo, created under the old name"
-        records = [saved_record("foo/bar", id=2, description=other_desc)]
         table = {"foo/bar": gql_node(2, "foo/bar", description=other_desc)}
         moved = rest_repo(1, "foo/bar-legacy", description="The curated repo, renamed")
-        kept, renamed, ids, _ = self.refresh_with_ids(records, table, {1: moved}, extra_names=["foo/bar"],
-                                                      curated_ids={"foo/bar": 1})
-        self.assertEqual((ids, renamed), ([1], {"foo/bar": "foo/bar-legacy"}))
-        self.assertEqual([(r["full_name"], r["id"], r["description"]) for r in kept],
-                         [("foo/bar-legacy", 1, "The curated repo, renamed")])
+        for case, records in (
+            ("another repo's record", [saved_record("foo/bar", id=2, description=other_desc)]),
+            ("and the curated repo's record", [saved_record("foo/bar", id=2, description=other_desc),
+                                               saved_record("foo/bar", id=1, description="The curated repo")]),
+        ):
+            with self.subTest(saved_under_the_name=case):
+                kept, renamed, ids, _ = self.refresh_with_ids(records, table, {1: moved}, extra_names=["foo/bar"],
+                                                              curated_ids={"foo/bar": 1})
+                self.assertEqual((ids, renamed), ([1], {"foo/bar": "foo/bar-legacy"}))
+                self.assertEqual({(r["full_name"], r["id"], r["description"]) for r in kept},
+                                 {("foo/bar-legacy", 1, "The curated repo, renamed")})
+
+    def test_a_curated_repo_the_refresh_finds_is_kept_when_no_record_of_it_is_saved(self):
+        """A curated repo the refresh finds, under its curated name or by its curated id when another repo has the name
+        now, is kept as a record of its own if no record of it is saved, under the name or another: the run can list
+        it without looking it up again. Another repo's record under the name gets its own repo's answer. Each record of
+        the curated repo, saved under any name, takes the answer, also when its own lookup fails (#44)."""
+        mid = {"x/mid": gql_node(8, "x/mid", description="Another repo"), "c/gone": "ERROR"}
+        taken = dict(mid, **{"c/old": gql_node(7, "c/old", description="A to-do list app"), "c/new": "ERROR"})
+        mine = rest_repo(1, "c/new", stars=15)
+        other = {9: rest_repo(9, "x/moved", stars=400)}
+        for how, table, by_id, fails, failed_ids in (
+            # The record's lookup by id comes first, and fails; the refresh's own lookup of the curated id works.
+            ("by its curated id", taken, {1: mine}, {1: (500, mine)}, [1, 1]),
+            ("under its curated name", dict(mid, **{"c/old": gql_node(1, "c/new", stars=15), "c/new": "ERROR"}), {},
+             {1: 500}, [1]),
+        ):
+            for case, records, answers, expected, looked_up in (
+                ("nothing is saved", [], by_id, [("c/new", 1, False)], sorted(by_id)),
+                ("another repo's record is saved under the name", [saved_record("c/old", id=9, _cached=True)],
+                 {**by_id, **other}, [("c/new", 1, False), ("x/moved", 9, False)], sorted({**by_id, **other})),
+                ("the curated repo's record is saved under its new name", [saved_record("c/new", id=1, _cached=True)],
+                 by_id, [("c/new", 1, False)], sorted(by_id)),
+                ("the curated repo's record is saved under a name another repo has now, and its lookup by id fails",
+                 [saved_record("x/mid", id=1, _cached=True, description="Saved description")], fails,
+                 [("c/new", 1, False)], failed_ids),
+                ("records of the curated repo are saved under its new name, and under a name whose lookup fails",
+                 [saved_record("c/new", id=1, _cached=True), saved_record("c/gone", id=1, _cached=True)], by_id,
+                 [("c/new", 1, False), ("c/new", 1, False)], sorted(by_id)),
+            ):
+                with self.subTest(how, saved=case):
+                    kept, renamed, ids, _ = self.refresh_with_ids(records, table, answers, extra_names=["c/old"],
+                                                                  curated_ids={"c/old": 1})
+                    self.assertEqual(renamed, {"c/old": "c/new"})
+                    self.assertEqual(sorted(ids), looked_up)
+                    self.assertEqual(sorted((r["full_name"], r["id"], bool(r.get("_cached"))) for r in kept), expected)
+                    self.assertEqual([r.get("type") for r in kept if not r.get("_cached")],
+                                     ["github"] * sum(not cached for _, _, cached in expected))
+                    self.assertEqual({r.get("_name_reused") for r in kept if r["id"] == 1}, {None})
+
+    def test_a_stale_copy_of_a_curated_repos_record_takes_the_answer_for_its_curated_name(self):
+        """A curated repo can have more than one saved record: one the refresh updates, and a copy under a name whose
+        lookup fails. The copy takes the answer for the curated name too, so it doesn't keep stale data (#44)."""
+        records = [saved_record("c/new", id=1, _cached=True),
+                   saved_record("c/gone", id=1, _cached=True, description="Saved description")]
+        table = {"c/old": gql_node(1, "c/new", stars=300), "c/new": gql_node(1, "c/new", stars=300), "c/gone": "ERROR"}
+        kept, renamed, ids, _ = self.refresh_with_ids(records, table, {}, extra_names=["c/old"],
+                                                      curated_ids={"c/old": 1})
+        self.assertEqual((renamed, ids), ({"c/old": "c/new"}, []))
+        self.assertEqual([(r["full_name"], r["id"], bool(r.get("_cached")), r["stars"]) for r in kept],
+                         [("c/new", 1, False, 300), ("c/new", 1, False, 300)])
 
     def test_the_run_warns_when_it_follows_a_curated_id(self):
         """The run can't tell a curated repo renamed after another repo took its name from a mistyped curated id that
@@ -474,7 +560,7 @@ class TestRequestJson(unittest.TestCase):
         for patcher in (
             mock.patch.object(gm.time, "sleep", self.sleeps.append),
             # Any real network call is a test failure.
-            mock.patch.object(gm.requests, "get", side_effect=AssertionError("unexpected HTTP GET")),
+            mock.patch.object(gm.requests, "get", side_effect=UnexpectedCall("unexpected HTTP GET")),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)

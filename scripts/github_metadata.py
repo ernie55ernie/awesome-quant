@@ -258,7 +258,7 @@ def follow_saved_ids(
 ) -> dict[str, Any]:
     """Answer a reused name with the repo saved or curated under it, looked up by id, not the repo now under it (#44).
 
-    `saved_ids` maps lower-case names to the repo id saved for them, and `curated_ids` to the one curated for
+    `saved_ids` maps lower-case names to the id of a repo saved under them, and `curated_ids` to the one curated for
     them. A curated id wins over a saved one for the same name: it says which repo the curated name means. GitHub
     redirects a renamed or transferred repo's old name to it until a repo is created under that name; from
     then on, a lookup by name finds the new repo, which has another id. So when the id found under a name
@@ -309,8 +309,11 @@ def refresh_github_records(
     saved data, and a saved description is kept when GitHub has none. A record whose name GitHub
     now gives to another repo is looked up by its saved id instead (see follow_saved_ids). If that
     lookup fails, the record keeps its saved data and is marked "_name_reused": its name is another
-    repo's now, so update_readme.py doesn't curate the name by the record's id (#44). A record of the
-    repo that has the name, saved under it too, isn't marked.
+    repo's now, so update_readme.py doesn't curate the name by the record's id (#44). Two records can
+    share a name: the repo that has it now, and another repo saved under it before it left the name,
+    which update_readme.py keeps for a later lookup. Each gets the answer for its own repo: the name's
+    answer goes to the record of the repo found under it, and the other repo is looked up by its id,
+    which isn't a rename of the name. Only the other record is marked if that lookup fails.
     Raises RuntimeError, so the run fails and nothing is committed, when the answers point to a
     token or API problem: every lookup failed, or more repos came back not found than real
     deletions explain (GitHub also answers NOT_FOUND for repos the token can't see, and dropping
@@ -318,9 +321,11 @@ def refresh_github_records(
     curated under an old name is matched on every run, not only on the run that first sees the
     rename. `curated_ids` maps some of them to the id curated for them, which is checked as a saved
     id is, on every run. It wins over a record's id for the same name: it says which repo the curated
-    name means. When the run follows one to a repo under another name, it warns. Returns the records
-    to keep and a {old_name: new_name} map (lower-case) of every looked-up repository that was renamed
-    or transferred.
+    name means. When the run follows one to a repo under another name, it warns. A curated repo found
+    under its curated name or by its curated id gets that answer in each of its records, also those
+    that couldn't be looked up, or it's kept as a record of its own if none is saved. Returns the
+    records to keep and a {old_name: new_name} map (lower-case) of every looked-up repository that
+    was renamed or transferred.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
     all_names = record_names | {name.strip().lower() for name in extra_names}
@@ -333,8 +338,15 @@ def refresh_github_records(
 
     print(f"Refreshing metadata for {len(names)} GitHub repos (saved entries and curated names)...", file=sys.stderr)
     fresh = fetch_repos_graphql(names, headers)
-    saved_ids = {(r.get("full_name") or "").strip().lower(): r["id"] for r in records if github_id_key(r)}
-    unfollowed = follow_saved_ids(saved_ids, fresh, headers, curated_ids)
+    saved_ids: dict[str, set[int]] = {}  # the ids saved under each name
+    for r in records:
+        if github_id_key(r):
+            saved_ids.setdefault((r.get("full_name") or "").strip().lower(), set()).add(r["id"])
+    found_ids = {name: meta.get("id") for name, meta in fresh.items() if meta}  # the id found under each name
+    # A name's answer is checked against the id of the repo found under it, if a record of that repo is saved under the
+    # name, and otherwise against the id saved under it (the smallest, if there are more).
+    name_ids = {name: found_ids[name] if found_ids.get(name) in ids else min(ids) for name, ids in saved_ids.items()}
+    unfollowed = follow_saved_ids(name_ids, fresh, headers, curated_ids)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
     # GitHub answers NOT_FOUND for repos the token can't see, too, and only a few listed repos are deleted
     # on any one day, so NOT_FOUND for more than a tenth of the answered lookups means a token or API problem.
@@ -360,7 +372,21 @@ def refresh_github_records(
         if meta and meta.get("full_name") and meta["full_name"].lower() != name
     }
 
+    # The ids whose records get a name's answer: the one it was checked against, a curated one first, and the one found
+    # under the name, whose record gives way to the curated repo when they differ (follow_saved_ids()).
+    checked_ids = {**name_ids, **(curated_ids or {})}
+    by_id: dict[int, Any] = {}  # the answer for each other record's repo: a record, None (no such repo) or the error
     kept: list[dict[str, Any]] = []
+
+    def take(repo: dict[str, Any], meta: dict[str, Any]) -> None:
+        """Update `repo`, a record, with `meta`, the answer for its repo."""
+        saved_description = repo.get("description")
+        repo.update(meta)
+        if not repo.get("description") and saved_description:
+            repo["description"] = saved_description  # GitHub has none; keep the saved (maybe hand-written) one
+        repo["type"] = "github"
+        repo.pop("_cached", None)
+
     for repo in records:
         name = (repo.get("full_name") or "").strip().lower()
         if not is_github_record(repo) or name not in fresh:
@@ -369,26 +395,59 @@ def refresh_github_records(
             kept.append(repo)  # not a GitHub repo, or the lookup failed: keep the saved data
             continue
         meta = fresh[name]
+        if github_id_key(repo) and name in found_ids and repo["id"] not in (found_ids[name], checked_ids.get(name)):
+            # Another repo's record under the name: it gets its own repo's answer, not the other record's.
+            repo_id = repo["id"]
+            if repo_id not in by_id:
+                print(f"  reused name: {name} is now repo id {found_ids[name]}, not the saved id {repo_id}; looking "
+                      "the saved repo up by id", file=sys.stderr)
+                try:
+                    by_id[repo_id] = fetch_repo_by_id(repo_id, headers)
+                except Exception as exc:
+                    print(f"  lookup by id failed for {name} (id {repo_id}): {exc}", file=sys.stderr)
+                    by_id[repo_id] = exc
+                if by_id[repo_id] is None:
+                    print(f"  not found: repo id {repo_id}, saved as {name}", file=sys.stderr)
+            meta = by_id[repo_id]
+            if isinstance(meta, Exception):
+                repo["_name_reused"] = True
+                kept.append(repo)  # keep the saved data, as for any failed lookup
+                continue
         if meta is None:
             continue  # deleted, made private, or renamed without a redirect
-        saved_description = repo.get("description")
-        repo.update(meta)
-        if not repo.get("description") and saved_description:
-            repo["description"] = saved_description  # GitHub has none; keep the saved (maybe hand-written) one
-        repo["type"] = "github"
-        repo.pop("_cached", None)
+        take(repo, meta)
         kept.append(repo)
 
-    failed = len(names) - len(fresh)
+    # A curated repo the refresh found, under its curated name or by its curated id: each record of it takes the answer,
+    # also one whose own lookup failed, or the answer is kept as a record of its own if none is saved. So the run lists
+    # the repo though its other lookups fail: update_readme.py doesn't look a name up again once the refresh has
+    # followed it, and holds a curated repo's stale record back (#44).
+    for name, repo_id in sorted((curated_ids or {}).items()):
+        meta = fresh.get(name)
+        if not meta or meta.get("id") != repo_id:
+            continue
+        mine = [repo for repo in kept if github_id_key(repo) and repo["id"] == repo_id]
+        for repo in mine:
+            repo.pop("_name_reused", None)  # it has its repo's name now
+            take(repo, meta)
+        if not mine:
+            record: dict[str, Any] = {}
+            take(record, meta)
+            kept.append(record)
+
+    # The other records' repos, looked up by id, count as repos looked up too.
+    found_by_id = sum(isinstance(answer, dict) for answer in by_id.values())
+    gone_by_id = sum(answer is None for answer in by_id.values())
+    failed = len(names) - len(fresh) + len(by_id) - found_by_id - gone_by_id
     print(
-        f"Refreshed {len(fresh) - len(missing)} repos: {len(renamed)} renamed, "
-        f"{len(missing)} not found, {failed} lookups failed (saved data kept).",
+        f"Refreshed {len(fresh) - len(missing) + found_by_id} repos: {len(renamed)} renamed, "
+        f"{len(missing) + gone_by_id} not found, {failed} lookups failed (saved data kept).",
         file=sys.stderr,
     )
     if failed:
         # GitHub Actions annotation, so partial failures show on the run's summary page.
-        print(f"::warning::Metadata refresh failed for {failed} of {len(names)} repos; their saved data was kept.",
-              file=sys.stderr)
+        print(f"::warning::Metadata refresh failed for {failed} of {len(names) + len(by_id)} repos; their saved data "
+              "was kept.", file=sys.stderr)
     for old_name, new_name in sorted(renamed.items()):
         print(f"  renamed: {old_name} -> {new_name}", file=sys.stderr)
     for name in missing:

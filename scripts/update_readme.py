@@ -1172,7 +1172,9 @@ def update_seed_sources(
     `seed_lists` are the lists in data/seed_sources.txt, and `read_lists` those whose README this run read. A list
     the run didn't read, because its README couldn't be fetched or the seed pass didn't run, keeps the links the last
     run saved (`saved`, by resource_key()), so a failed request doesn't cost a repo its place for a day. A list that
-    isn't in data/seed_sources.txt any more counts for nothing.
+    isn't in data/seed_sources.txt any more counts for nothing. A record kept under another repo's name for another
+    lookup ("saved_under_taken_name") counts only those saved lists: its name and link are the other repo's, so the
+    lists that link them link that repo (#44).
     """
     unread = seed_lists - read_lists
     old_names: dict[str, set[str]] = {}
@@ -1185,8 +1187,9 @@ def update_seed_sources(
                 name = (repo.get("full_name") or "").strip().lower()
                 keys |= {seed_link_key("github", each) for each in old_names.get(name, set()) | {name}}
             sources = {seed_list for seed_list in saved.get(resource_key(repo), ()) if seed_list in unread}
-            for key in keys:
-                sources |= links.get(key, set())
+            if not repo.get("saved_under_taken_name"):
+                for key in keys:
+                    sources |= links.get(key, set())
             repo["seed_sources"] = sorted(sources)
 
 
@@ -1380,7 +1383,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     def release_stale_claim(meta: dict[str, Any] | None, *names: str) -> None:
         """Release a name a record the refresh couldn't update has curated by its id, when `meta`, an answer this run,
         shows another repo under it: under its own name, or under one of `names`, the lower-case names it was looked
-        up by. That record and its copies aren't listed: they're stale, and their link opens the other repo (#44)."""
+        up by. That record and its copies aren't listed: they're stale, and their link opens the other repo. The record
+        is held back instead, so its curated repo is looked up by its id if nothing lists it (follow_held_back()) (#44).
+        """
         if not meta or not github_id_key(meta):
             return
         for name in {(meta.get("full_name") or "").strip().lower(), *names}:
@@ -1399,6 +1404,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     del repos[url]
             seen.discard(name)
             seen.discard(url)
+            held_back.setdefault(stale["id"], stale)
 
     def list_by_its_own_merits(repo: dict[str, Any]) -> None:
         """List a repo an answer of this run found, as a search result is: in its entry's section if its id is curated
@@ -1419,22 +1425,51 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     # listed: its link opens the curated repo. The refresh couldn't update it, so its own repo may have moved since,
     # and only listed records are saved. So if it passes the checks on its own, it's kept in Candidates to Review,
     # where it's saved, and the next run looks it up again, by its id when another repo has the name. Not a record
-    # under an entry's own name: that's a repo that took the name from the curated repo (#44).
+    # under an entry's own name: that's a repo that took the name from the curated repo. Unless the refresh found
+    # another repo under the name ("_name_reused"), as after an entry is renamed to a name the record's repo left (#44).
     entry_names = set(curated_names.values())
     kept_for_lookup: dict[str, dict[str, Any]] = {}  # html_url -> a copy of the record, marked for the candidates log
 
-    def keep_for_lookup(repo: dict[str, Any]) -> None:
+    def keep_for_lookup(repo: dict[str, Any], displaced: bool = False) -> None:
+        """Keep a saved record that isn't listed in Candidates to Review, as above, for the next run's lookup. A record
+        `displaced` from its place by an answer of this run that shows another repo under its name (list_in_section()),
+        or by the record the refresh updated under its URL, is kept whether or not the run curates the name: the answer
+        shows it's stale."""
         name = (repo.get("full_name") or "").strip().lower()
         if (repo.get("_cached") and github_id_key(repo) and repo["id"] not in curated_names and repo.get("html_url")
-                and name not in entry_names and has_taken_curated_name(repo, curated_ids) and not is_bad_repo(repo)):
-            kept_for_lookup[repo["html_url"]] = dict(repo, saved_under_curated_name=True)
+                and (displaced or ((name not in entry_names or repo.get("_name_reused"))
+                                   and has_taken_curated_name(repo, curated_ids)))
+                and not is_bad_repo(repo)):
+            kept_for_lookup[repo["html_url"]] = dict(repo, saved_under_taken_name=True)
 
     # A curated repo's saved record under a name another repo has now, which the refresh couldn't look the repo up by
-    # its id for, isn't listed while the run may find the repo under its new name. If nothing has listed it by the end
-    # of the curated pass, the repo is looked up by its id once more (follow_held_back()) (#44).
+    # its id for, isn't listed while the run may find the repo under its new name. Nor is one whose name an answer of
+    # the run shows to be another repo's (release_stale_claim()). If nothing has listed the repo by the end of the
+    # curated pass, it's looked up by its id once more (follow_held_back()) (#44).
     held_back: dict[int, dict[str, Any]] = {}  # curated id -> the record
     followed_again: set[int] = set()
     lookup_failed: dict[int, tuple[str, str, str]] = {}  # curated id -> the warning's subject, the holder, the section
+    taken_by_curated: set[int] = set()  # the curated repos found under a name curated for another repo
+
+    def warn_name_curated_for_another(repo_id: int, full_name: str) -> None:
+        """Warn, once, that GitHub's answer shows a curated repo under a name curated for another repo, so it isn't
+        listed: the README would pin it in the other entry's place (#44)."""
+        if repo_id not in taken_by_curated:
+            taken_by_curated.add(repo_id)
+            print(f"::warning::The curated repo for {curated_names[repo_id]}, repo {repo_id}, is now named "
+                  f"{full_name}, a name curated for another repo, so it isn't listed. Update the entries in "
+                  "data/curated_mappings.json.", file=sys.stderr)
+
+    def list_in_section(section: str, url: str, record: dict[str, Any]) -> None:
+        """List `record`, an answer of this run, in `section` under `url`. A saved record of another repo listed there
+        is stale, as it's under the name the answer's repo has now: it's kept for the next run's lookup
+        (keep_for_lookup()), so it isn't lost from the saved data (#44)."""
+        repos = grouped.setdefault(section, {})
+        displaced = repos.get(url)
+        if (displaced is not None and displaced.get("_cached") and github_id_key(displaced) and github_id_key(record)
+                and displaced["id"] != record["id"]):
+            keep_for_lookup(displaced, displaced=True)
+        repos[url] = record
 
     def is_listed(repo_id: int) -> bool:
         return any(github_id_key(repo) is not None and repo["id"] == repo_id
@@ -1453,7 +1488,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         section = curated_map.get(entry)
         if section is None:
             return
-        subject = (f"Curated name {name}" if name in curated_map
+        # Curated for this repo. Not a name the run curates for another repo, or another repo's entry.
+        curated_here = curated_ids.get(name) == repo_id
+        subject = (f"Curated name {name}" if curated_here
                    else f"{name}, the name the curated repo for {entry} was saved under,")
         try:
             found = fetch_repo_by_id(repo_id, headers)
@@ -1467,6 +1504,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                   f"{repo_id} any more, so the curated repo isn't listed. Update or remove the entry for {entry} in "
                   "data/curated_mappings.json.", file=sys.stderr)
             return
+        # An answer of this run: it releases another record's claim on the name the repo has now.
+        release_stale_claim(found)
         new_name = (found.get("full_name") or "").strip().lower()
         url = found.get("html_url")
         if new_name:
@@ -1481,15 +1520,19 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         record["type"] = "github"
         record.pop("_cached", None)
         record.pop("_name_reused", None)
+        if new_name == name and is_bad_repo(record, curated_map, curated_ids):
+            # It still has the name its record was saved under, which is curated for another repo.
+            warn_name_curated_for_another(repo_id, found.get("full_name"))
+            return
         if not new_name or not url or is_bad_repo(record, curated_map, curated_ids):
             # Its new name is curated for another repo.
             print(f"::warning::{subject} now belongs to {holder}, and the curated repo for {entry}, repo {repo_id}, "
                   f"now named {found.get('full_name')}, isn't listed: that name is curated for another repo. Update "
                   "the entries in data/curated_mappings.json.", file=sys.stderr)
             return
-        grouped.setdefault(section, {})[url] = record
+        list_in_section(section, url, record)
         seen.update({new_name, url})
-        if name in curated_map:
+        if curated_here:
             # As the refresh warns when it follows a curated id.
             print(f"::warning::{subject} now belongs to {holder}, not its curated id {repo_id}, so the entry for "
                   f"{entry} follows repo {repo_id}, now named {found.get('full_name')}. If that's the curated repo, "
@@ -1504,9 +1547,18 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
         """List in its entry's section the saved record of each curated repo whose lookup by id failed again, as before
         the refresh could tell, with a warning that its link opens another repo: so a cornerstone renamed upstream
         doesn't go missing and stop the day's update (#44). Not under a name or URL another record has, or a name the
-        run curates for another repo: that's the repo that has the name now. This runs once the curated pass is over,
-        as the record's name in `seen` would keep that pass from looking the other repo up."""
+        run curates for another repo: that's the repo that has the name now. Nor if the curated pass has listed the repo
+        since, under its new name. This runs once the curated pass is over, as the record's name in `seen` would keep
+        that pass from looking the other repo up."""
         for repo_id, (subject, holder, section) in lookup_failed.items():
+            names = sorted(repo.get("full_name") or "" for category, repos in grouped.items()
+                           if category not in INTERNAL_CATEGORIES for repo in repos.values()
+                           if github_id_key(repo) is not None and repo["id"] == repo_id)
+            if names:
+                print(f"::warning::{subject} now belongs to {holder}, and the curated repo for "
+                      f"{curated_names[repo_id]}, repo {repo_id}, is listed as {', '.join(names)}. If that's its new "
+                      "name, update the entry in data/curated_mappings.json.", file=sys.stderr)
+                continue
             record = held_back[repo_id]
             saved_name = (record.get("full_name") or "").strip().lower()
             url = record.get("html_url")
@@ -1534,6 +1586,16 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             continue
         if repo.get("_cached") and curate_by_id(repo, curated_map, curated_names, curated_ids, seen):
             provisional[full_name] = repo
+        if repo_id in curated_names and has_taken_curated_name(repo, curated_ids):
+            if repo.get("_cached"):
+                # A curated repo's stale record under a name the run curates for another repo, as the rename loop does
+                # for a curated repo's new name: it's held back too, so the repo is looked up by its id if nothing
+                # lists it (#44).
+                held_back.setdefault(repo_id, repo)
+            else:
+                # An answer of this run: the curated repo has the name now, curated for another repo.
+                warn_name_curated_for_another(repo_id, repo.get("full_name"))
+            continue
         if is_bad_repo(repo, curated_map, curated_ids) or is_expired_scholar_result(repo):
             keep_for_lookup(repo)
             continue
@@ -1545,9 +1607,17 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             grouped[category] = {}
         if repo.get("_cached") and id(grouped[category].get(url)) in refreshed:
             # A record the refresh couldn't update doesn't replace one it did under the same URL: that one has the name
-            # now, and this one may be another repo's, saved before that repo left the name.
+            # now, and this one may be another repo's, saved before that repo left the name. Then it's kept for the
+            # next run's lookup, as when the record the refresh updated comes second (list_in_section()), so its repo
+            # isn't lost from the saved data (#44).
+            listed = grouped[category][url]
+            if github_id_key(listed) and github_id_key(repo) and listed["id"] != repo["id"]:
+                keep_for_lookup(repo, displaced=True)
             continue
-        grouped[category][url] = repo
+        if id(repo) in refreshed:
+            list_in_section(category, url, repo)
+        else:
+            grouped[category][url] = repo
 
         if repo.get("type") == "github":
             stars = star_count(repo)
@@ -1679,9 +1749,7 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                     category = (curated_map.get(curated_names.get(meta["id"])) if github_id_key(meta) else None
                                 ) or classify_repo(meta, curated_map)
                     html_url = meta.get("html_url")
-                    if category not in grouped:
-                        grouped[category] = {}
-                    grouped[category][html_url] = meta
+                    list_in_section(category, html_url, meta)
                     seen.add(link_id.lower())
                     # Its current name too, which a link to an old name doesn't give, so the curated pass doesn't look
                     # a repo this pass curated under that name up again.
@@ -1799,25 +1867,24 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 continue
             meta["type"] = "github"
             html_url = meta.get("html_url") or f"https://github.com/{owner}/{repo_name}"
-            if target_cat not in grouped:
-                grouped[target_cat] = {}
-            grouped[target_cat][html_url] = meta
+            list_in_section(target_cat, html_url, meta)
             seen.add(norm_name)
             seen.add(html_url)
             if new_name:
                 seen.add(new_name)
 
     # A curated repo whose saved record is held back, and that nothing has listed, is looked up by its id now, as when
-    # the curated pass's lookup of its name failed too, or its record has another name (#44).
-    for repo_id, record in held_back.items():
-        if repo_id not in followed_again and not is_listed(repo_id):
-            follow_held_back(repo_id, (record.get("full_name") or "").strip().lower())
+    # the curated pass's lookup of its name failed too, or its record has another name. Such a lookup can hold another
+    # curated repo's record back, as an answer of the run, and that repo is looked up in turn (#44).
+    followed = True
+    while followed:
+        followed = False
+        for repo_id, record in list(held_back.items()):
+            if repo_id not in followed_again and not is_listed(repo_id):
+                follow_held_back(repo_id, (record.get("full_name") or "").strip().lower())
+                followed = True
     list_held_back_records()
 
-    # Every record is checked against the lists' links, however it was found: a saved repo, or one the searches
-    # found first, counts the lists that link it too (#42).
-    update_seed_sources(grouped, {key: item["lists"] for key, item in discovered.items()}, seed_lists, read_lists,
-                        saved_seed_sources, renamed)
     # A record listed before its name was curated with an id, later in the run, is another repo's if its id isn't that
     # one: it isn't listed, or pinned, in the curated repo's place. It may be kept in Candidates to Review, as a saved
     # record left out for that earlier is (keep_for_lookup()) (#44).
@@ -1828,6 +1895,10 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 keep_for_lookup(repo)
     for url, repo in kept_for_lookup.items():
         grouped.setdefault("Candidates to Review", {}).setdefault(url, repo)
+    # Every record is checked against the lists' links, however it was found: a saved repo, or one the searches
+    # found first, counts the lists that link it too, and so does a record kept for another lookup (#42).
+    update_seed_sources(grouped, {key: item["lists"] for key, item in discovered.items()}, seed_lists, read_lists,
+                        saved_seed_sources, renamed)
     # The one place duplicates are resolved: one entry per repo id (or URL) across all categories.
     # A copy fetched in this run (search, seeds, curated pass) beats a stale saved copy. Then one
     # Hugging Face model (or dataset) is kept of those uploaded under the same name by different owners.
@@ -2105,7 +2176,7 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
                 f"updated {(c.get('pushed_at') or 'N/A')[:10]}")
         if repo.get("stale_section"):
             stale.append(f"{line} · would be in {repo['stale_section']}")
-        elif repo.get("saved_under_curated_name"):
+        elif repo.get("saved_under_taken_name"):
             kept.append(line)
         else:
             unsorted.append(line)
@@ -2115,11 +2186,12 @@ def save_data(grouped: dict[str, list[dict[str, Any]]]) -> None:
         cand_md_lines.extend(unsorted + [""])
     if kept:
         cand_md_lines.extend([
-            "## Saved under a curated repo's name",
+            "## Saved under another repo's name",
             "",
-            "Each of these was saved under a name that this run curates for another repo, by that repo's id, and "
-            "couldn't be looked up, so it isn't listed: its link may open the curated repo. It's kept here so the next "
-            "run looks it up again, and lists it under its new name if it has moved (#44).",
+            "Each of these was saved under a name that this run curates for another repo, by that repo's id, or that "
+            "this run found another repo under, and couldn't be looked up, so it isn't listed: its link may open the "
+            "other repo. It's kept here so the next run looks it up again, and lists it under its new name if it has "
+            "moved (#44).",
             "",
             *kept,
             "",
