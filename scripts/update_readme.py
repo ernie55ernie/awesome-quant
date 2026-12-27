@@ -1864,6 +1864,9 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
                 if curated_id is not None:
                     curated_ids.setdefault(new_name, curated_id)
             if is_bad_repo(meta, curated_map, curated_ids):
+                if curated_id is not None and has_taken_curated_name(meta, curated_ids):
+                    # The curated repo, renamed to a name curated for another repo.
+                    warn_name_curated_for_another(curated_id, meta.get("full_name"))
                 continue
             meta["type"] = "github"
             html_url = meta.get("html_url") or f"https://github.com/{owner}/{repo_name}"

@@ -2181,9 +2181,10 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
     def test_a_curated_repo_found_under_another_entrys_name_isnt_listed_and_the_run_warns(self):
         """GitHub can show a curated repo under a name curated for another repo: here repo 1 took b/old after repo 2,
         curated as b/old, left it for b/new. Repo 1 isn't listed under that name, as the README would pin it in the
-        other entry's place: the run warns, once, that the entries need updating, whether the refresh finds it there
-        or its lookup by id does, once the refresh couldn't look its record up. An answer of the refresh isn't looked
-        up again by id. The other curated repo is listed under its new name when the refresh finds it (#44)."""
+        other entry's place: the run warns, once, that the entries need updating, whether the refresh finds it there,
+        its lookup by id does, once the refresh couldn't look its record up, or the curated pass's lookup of its
+        curated name does. An answer of the refresh isn't looked up again by id. The other curated repo is listed under
+        its new name when the refresh finds it (#44)."""
         curated = {"a/old": {"category": "Risk Modeling", "id": 1}, "b/old": {"category": "Backtesting", "id": 2}}
         mine = gql_node(1, "b/old", description=self.ARB_DESC)
         engine = [("Backtesting", "owner/engine", 5)]
@@ -2196,9 +2197,13 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
             ("its lookup by id finds it", {"a/old": "ERROR", "b/old": "ERROR"}, "b/old",
              {1: rest_repo(1, "b/old", description=self.ARB_DESC)},
              {"a/old": None, "b/old": rest_repo(1, "b/old", description=self.ARB_DESC)}, engine, []),
+            ("the curated pass finds it, with no record of it saved", {"a/old": "ERROR", "b/old": "ERROR"}, None, {},
+             {"a/old": rest_repo(1, "b/old", description=self.ARB_DESC),
+              "b/old": rest_repo(1, "b/old", description=self.ARB_DESC)}, engine, []),
         ):
-            data = {"Risk Modeling": [saved_record(saved_name, id=1, description=self.ARB_DESC)],
-                    "Backtesting": [saved_record("owner/engine", id=5)]}
+            data = {"Backtesting": [saved_record("owner/engine", id=5)]}
+            if saved_name:
+                data["Risk Modeling"] = [saved_record(saved_name, id=1, description=self.ARB_DESC)]
             by_id = FakeRestById(answers)
             with self.subTest(case):
                 with mock.patch.object(ur.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
