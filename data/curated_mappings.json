@@ -578,5 +578,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "movomarket/sec-true-fcf-auditor": {
+    "category": "Data and Feeds",
+    "id": 1514895379,
+    "notes": "Zero-dependency SEC EDGAR XBRL CLI for SBC-adjusted True Free Cash Flow (ex-SBC) and 10-year Reverse DCF implied growth"
   }
 }
