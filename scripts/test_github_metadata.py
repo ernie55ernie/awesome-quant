@@ -444,12 +444,72 @@ class TestMetadataRefresh(unittest.TestCase):
                                         for r in kept if r["id"] != 3), rows)
                 self.assertIn("not found: a/new, where repo id 9 was kept for another lookup; looking it up by id", log)
 
+    def test_a_kept_record_whose_names_lookup_fails_is_looked_up_by_its_id(self):
+        """The lookup of a kept record's name can fail, or the run can have no token, which GitHub's lookups by name
+        need, not its lookups by id. The record's repo is looked up by its id then, and found under its new name, or
+        under the very name the record has. An ordinary record beside it isn't looked up by its id (#44)."""
+        for run, (case, answer, rows) in itertools.product(("the lookup of a/new fails", "no token"), (
+            ("is found under a new name", rest_repo(9, "x/moved", stars=400), [("x/moved", 9, 400, None)]),
+            ("has the name itself", rest_repo(9, "a/new", stars=400), [("a/new", 9, 400, None)]),
+            ("is gone", 404, []),
+            ("fails", 500, [("a/new", 9, 50, True)]),
+        )):
+            with self.subTest(run=run, lookup_by_id=case):
+                records = [saved_record("a/new", id=9, _cached=True, saved_under_taken_name=True),
+                           saved_record("a/new", id=1, _cached=True), saved_record("o/same", id=3, _cached=True)]
+                by_id = FakeRestById({9: answer})
+                with mock.patch.object(gm.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()) as log:
+                    kept, renamed, _ = self.refresh(
+                        records, {"a/new": "ERROR", "o/same": gql_node(3, "o/same")},
+                        headers={} if run == "no token" else None)
+                self.assertEqual((renamed, by_id.ids), ({}, [9]))
+                self.assertEqual([(r["full_name"], r["id"], r["stars"], r.get("saved_under_taken_name"))
+                                  for r in kept if r["id"] == 9], rows)
+                self.assertTrue(all(r.get("_cached") is None for r in kept if r["id"] == 9 and rows[0][3] is None))
+                self.assertEqual([(r["full_name"], r["id"], r["_cached"]) for r in kept if r["id"] == 1],
+                                 [("a/new", 1, True)])
+                self.assertIn("lookup failed: a/new, where repo id 9 was kept for another lookup; looking it up by id"
+                              if run != "no token" else "a/new, repo id 9, was kept for another lookup; looking it up "
+                              "by id", log.getvalue())
+
+    def test_two_records_of_a_repo_under_names_other_repos_have_share_one_lookup_by_id(self):
+        """Two records of one repo, each under a name another repo has now, are looked up by the repo's id once. Both
+        take the answer, or, if the lookup fails, keep their saved data, which counts as one failed lookup (#44)."""
+        for case, answer, rows, failed in (
+            ("finds the repo", rest_repo(9, "x/moved", stars=400), [("x/moved", 400), ("x/moved", 400)], 0),
+            ("fails", 500, [("a/n1", 50), ("a/n2", 50)], 1),
+        ):
+            with self.subTest(lookup_by_id=case):
+                records = [saved_record(name, id=repo_id, _cached=True)
+                           for name, repo_id in (("a/n1", 9), ("a/n2", 9), ("a/n1", 7), ("a/n2", 8))]
+                table = {"a/n1": gql_node(7, "a/n1"), "a/n2": gql_node(8, "a/n2")}
+                kept, _, ids, log = self.refresh_with_ids(records, table, {9: answer})
+                self.assertEqual(ids, [9])
+                self.assertEqual([(r["full_name"], r["stars"]) for r in kept if r["id"] == 9], rows)
+                self.assertIn(f", {failed} lookups failed (saved data kept).\n", log)
+
+    def test_a_kept_record_whose_repo_the_refresh_followed_is_looked_up_by_its_id_once(self):
+        """GitHub answers a kept record's name with another repo, and has no repo with the record's id any more: the
+        refresh follows the id, once, and drops the record. It isn't looked up again as if GitHub had no repo under the
+        name, counted twice, or kept when a second lookup fails (#44)."""
+        records = [saved_record("a/newer", id=1, _cached=True), saved_record("o/same", id=3, _cached=True),
+                   saved_record("a/new", id=9, _cached=True, saved_under_taken_name=True)]
+        table = {"a/newer": gql_node(1, "a/newer"), "a/new": gql_node(1, "a/newer"), "o/same": gql_node(3, "o/same")}
+        kept, _, ids, log = self.refresh_with_ids(records, table, {9: (404, 500)})
+        self.assertEqual(ids, [9])
+        self.assertEqual([(r["full_name"], r["id"]) for r in kept], [("a/newer", 1), ("o/same", 3)])
+        self.assertIn("1 not found, 0 lookups failed (saved data kept).\n", log)
+        self.assertNotIn("::warning::Metadata refresh failed", log)
+        self.assertNotIn("was kept for another lookup", log)
+
     def test_the_warning_counts_only_the_lookups_whose_records_kept_their_saved_data(self):
         """The refresh warns when lookups fail, as their records keep their saved data. Not for a failed lookup whose
         record took a curated name's answer instead, as a record of the curated repo does: it kept no saved data. That
         holds for the lookup of the record's name, and for its lookup by id, as for a record saved under a name beside
-        the record of the repo found under it. A record saved without an id under the name keeps its saved data, so the
-        name's failed lookup counts (#44)."""
+        the record of the repo found under it. Nor for the failed lookup of a curated name no record has any more, when
+        its repo's record, under the repo's new name, was refreshed. A record saved without an id under the name keeps
+        its saved data, so the name's failed lookup counts, and so does that of a curated repo no record of which took
+        an answer. A record looked up by its id counts by that lookup alone (#44)."""
         curated = gql_node(1, "zz/tool", stars=500)
         mine = saved_record("zz/tool", id=1, _cached=True, stars=10, stargazers_count=10)
         failing = {"aa/tool": curated, "zz/tool": "ERROR", "owner/gone": "ERROR"}
@@ -478,6 +538,46 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertIn(line, log)
                 if "::warning::" not in line:
                     self.assertNotIn("::warning::", log)
+
+    def test_a_failed_lookup_of_a_curated_name_counts_only_if_its_repo_went_without_an_answer(self):
+        """A renamed curated repo's entry can keep the old name, which no record of the repo is saved under. If that
+        name's lookup fails, or its follow by the curated id does, and the repo's record, under its new name, is
+        refreshed, no saved data was kept for the name. Another repo's kept record under the name is looked up by its
+        id: that lookup counts if it fails, and the name doesn't count again (#44)."""
+        curated_record = saved_record("a/new", id=1, _cached=True)
+        same = saved_record("o/same", id=3, _cached=True)
+        other = saved_record("a/old", id=9, _cached=True, saved_under_taken_name=True)
+        answered = {"a/new": gql_node(1, "a/new"), "o/same": gql_node(3, "o/same")}
+        taken = dict(answered, **{"a/old": gql_node(7, "a/old")})
+        failed_name = dict(answered, **{"a/old": "ERROR"})
+        moved = rest_repo(9, "x/moved")
+        also_new = dict(answered, **{"a/new": "ERROR", "a/old": gql_node(1, "a/new")})
+        for case, records, table, answers, ids_curated, failed, *extra in (
+            ("the old name's lookup fails", [curated_record, same], failed_name, {}, {"a/old": 1}, 0),
+            ("and a kept record under it is found by its id", [curated_record, same, other], failed_name, {9: moved},
+             {"a/old": 1}, 0),
+            ("and the kept record's lookup by its id fails", [curated_record, same, other], failed_name, {9: 500},
+             {"a/old": 1}, 1),
+            ("the follow fails, and a kept record under the name is found by its id", [curated_record, same, other],
+             taken, {1: 500, 9: moved}, {"a/old": 1}, 0),
+            ("the follow and the kept record's lookup by its id fail", [curated_record, same, other], taken,
+             {1: 500, 9: 500}, {"a/old": 1}, 1),
+            ("no record of the curated repo is saved", [same], failed_name, {}, {"a/old": 1}, 1),
+            ("the name is curated without an id", [curated_record, same], failed_name, {}, {}, 1),
+            ("the repo's record isn't refreshed either", [curated_record, same],
+             dict(failed_name, **{"a/new": "ERROR"}), {}, {"a/old": 1}, 2),
+            ("the new name is curated too, without an id, and its record took the old name's answer",
+             [curated_record, same], also_new, {}, {"a/old": 1}, 0, "a/new"),
+        ):
+            with self.subTest(case):
+                _, _, ids, log = self.refresh_with_ids([dict(r) for r in records], table, answers,
+                                                       extra_names=["a/old", *extra], curated_ids=ids_curated)
+                self.assertEqual(sorted(ids), sorted(answers))
+                self.assertIn(f", {failed} lookups failed (saved data kept).\n", log)
+                if failed:
+                    self.assertIn(f"::warning::Metadata refresh failed for {failed} of ", log)
+                else:
+                    self.assertNotIn("::warning::Metadata refresh failed", log)
 
     def test_refresh_follows_a_curated_id_when_another_repo_has_the_curated_name(self):
         """A curated name is checked against the id curated for it on every run, so its repo is found when no saved
