@@ -1,4 +1,8 @@
-{
+{  "hadjsaidaissa8-ctrl/hadj-studio-automation-kit": {
+    "category": "LLM / AI Agents for Finance",
+  "id": 1512377651,
+  "notes": "Self-hosted SEC 17a-4, MiFID II RTS 6, and EU DORA trade-surveillance and compliance operating system for quantitative desks (PostgreSQL 16 WORM hash-chained audit logs, FORCE RLS ethical walls, FastAPI wash-trade verification) paired with Remote MCP workflow auditing."
+  },
   "QuantConnect/Lean": {
     "category": "Backtesting",
     "id": 27251463,
