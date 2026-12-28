@@ -578,5 +578,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "R7lab/quant-signal-mcp": {
+    "category": "LLM / AI Agents for Finance",
+    "id": 1515502350,
+    "notes": "Zero-dependency Python stdlib MCP server (MIT) for equities/ETF/crypto multi-factor signals, lagged walk-forward backtesting, and ATR/quarter-Kelly risk sizing using public Yahoo Finance and Binance data (no API key required)."
   }
 }
