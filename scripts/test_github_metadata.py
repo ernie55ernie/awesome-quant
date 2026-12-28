@@ -149,8 +149,10 @@ class FakeRestById:
     def __init__(self, answers):
         self.answers, self.ids = answers, []
 
-    def __call__(self, url, headers=None, timeout=None):
-        if not url.startswith(self.PREFIX):
+    def __call__(self, url, headers=None, timeout=None, **kwargs):
+        # A lookup by id passes nothing else. A GET that does, such as Hugging Face's or SerpApi's with params=, fails
+        # the test like any other GET, not with a TypeError the code's `except Exception` takes for a failed lookup.
+        if not url.startswith(self.PREFIX) or kwargs:
             raise UnexpectedCall(f"unexpected HTTP GET: {url}")
         repo_id = int(url[len(self.PREFIX):])
         self.ids.append(repo_id)
@@ -398,6 +400,84 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertIn(line.format(found=found, other=other), log)
                 self.assertIn(counts, log)
                 self.assertNotIn("  not found: a/new", log)
+
+    def test_each_of_two_records_under_a_name_both_repos_left_gets_its_own_repos_answer(self):
+        """Neither of two records under a name need be the repo's that has it now: both repos can have left it. The
+        name's answer is checked against one of them, and when that repo's lookup by id fails, the other repo is still
+        looked up by its own id. Its record isn't left with its saved data under a name whose link opens the third
+        repo, where it could take the first record's place under the same URL (#44)."""
+        for order in ((1, 2), (2, 1)):
+            with self.subTest(saved_order=order):
+                records = [saved_record("n/name", id=repo_id, _cached=True) for repo_id in order]
+                records.append(saved_record("o/same", id=3))
+                table = {"n/name": gql_node(5, "n/name", description="Another repo"), "o/same": gql_node(3, "o/same")}
+                kept, renamed, ids, log = self.refresh_with_ids(records, table, {1: 500, 2: rest_repo(2, "b/moved")})
+                self.assertEqual((renamed, sorted(ids)), ({}, [1, 2]))
+                self.assertEqual(sorted((r["full_name"], r["id"], bool(r.get("_cached")), r.get("_name_reused"))
+                                        for r in kept),
+                                 [("b/moved", 2, False, None), ("n/name", 1, True, True), ("o/same", 3, False, None)])
+                self.assertIn("reused name: n/name is now repo id 5, not the saved id 2; looking the saved repo up by "
+                              "id", log)
+                self.assertIn("::warning::Metadata refresh failed for 1 of 3 repos", log)
+
+    def test_a_record_kept_for_another_lookup_is_looked_up_by_its_id_when_no_repo_has_its_name(self):
+        """A record update_readme.py kept for another lookup ("saved_under_taken_name") is saved under the name of
+        another repo, which can be deleted or made private since: then GitHub has no repo under the name. The kept
+        record's repo may have moved, so it's looked up by its id, whether or not the other repo's record is saved
+        under the name too, and listed under its new name. An ordinary record under the name, not kept so, isn't: its
+        repo is gone. If GitHub has no repo with the id either, the kept record is dropped; if the lookup fails, it
+        keeps its saved data and its mark, so update_readme.py keeps it again (#44)."""
+        kept_record = saved_record("a/new", id=9, _cached=True, saved_under_taken_name=True)
+        for (case, answer, rows), beside in itertools.product(
+            (("is found", rest_repo(9, "x/moved", stars=400), [("x/moved", 9, False, None, None)]),
+             ("is gone", 404, []),
+             ("fails", 500, [("a/new", 9, True, True, None)])),
+            ((), (saved_record("a/new", id=1, _cached=True),)),
+        ):
+            with self.subTest(lookup_by_id=case, other_repos_record_saved=bool(beside)):
+                records = [dict(kept_record), *(dict(r) for r in beside), saved_record("owner/same", id=3)]
+                table = {"a/new": None, "owner/same": gql_node(3, "owner/same")}
+                kept, renamed, ids, log = self.refresh_with_ids(records, table, {9: answer})
+                self.assertEqual((renamed, ids), ({}, [9]))
+                self.assertEqual(sorted((r["full_name"], r["id"], bool(r.get("_cached")),
+                                         r.get("saved_under_taken_name"), r.get("_name_reused"))
+                                        for r in kept if r["id"] != 3), rows)
+                self.assertIn("not found: a/new, where repo id 9 was kept for another lookup; looking it up by id", log)
+
+    def test_the_warning_counts_only_the_lookups_whose_records_kept_their_saved_data(self):
+        """The refresh warns when lookups fail, as their records keep their saved data. Not for a failed lookup whose
+        record took a curated name's answer instead, as a record of the curated repo does: it kept no saved data. That
+        holds for the lookup of the record's name, and for its lookup by id, as for a record saved under a name beside
+        the record of the repo found under it. A record saved without an id under the name keeps its saved data, so the
+        name's failed lookup counts (#44)."""
+        curated = gql_node(1, "zz/tool", stars=500)
+        mine = saved_record("zz/tool", id=1, _cached=True, stars=10, stargazers_count=10)
+        failing = {"aa/tool": curated, "zz/tool": "ERROR", "owner/gone": "ERROR"}
+        for case, records, table, answers, line in (
+            ("only the curated repo's record", [mine], failing, {},
+             "Refreshed 1 repos: 1 renamed, 0 not found, 0 lookups failed (saved data kept).\n"),
+            ("and another record whose lookup fails", [mine, saved_record("owner/gone", id=4, _cached=True)], failing,
+             {}, "Refreshed 1 repos: 1 renamed, 0 not found, 1 lookups failed (saved data kept).\n"
+             "::warning::Metadata refresh failed for 1 of 3 repos"),
+            ("and a record saved under its name without an id", [mine, saved_record("zz/tool", _cached=True)],
+             failing, {}, "Refreshed 1 repos: 1 renamed, 0 not found, 1 lookups failed (saved data kept).\n"
+             "::warning::Metadata refresh failed for 1 of 2 repos"),
+            ("beside the record of the repo found under its name, and its lookup by id fails",
+             [saved_record("zz/tool", id=2, _cached=True), mine],
+             {"aa/tool": curated, "zz/tool": gql_node(2, "zz/tool", stars=7)}, {1: 500},
+             "Refreshed 2 repos: 1 renamed, 0 not found, 0 lookups failed (saved data kept).\n"),
+        ):
+            with self.subTest(saved=case):
+                kept, renamed, ids, log = self.refresh_with_ids([dict(r) for r in records], table, answers,
+                                                                extra_names=["aa/tool"], curated_ids={"aa/tool": 1})
+                self.assertEqual(renamed, {"aa/tool": "zz/tool"})
+                self.assertEqual([(r["full_name"], r["stars"], bool(r.get("_cached")))
+                                  for r in kept if r.get("id") == 1],
+                                 [("zz/tool", 500, False)])
+                self.assertEqual(ids, list(answers))
+                self.assertIn(line, log)
+                if "::warning::" not in line:
+                    self.assertNotIn("::warning::", log)
 
     def test_refresh_follows_a_curated_id_when_another_repo_has_the_curated_name(self):
         """A curated name is checked against the id curated for it on every run, so its repo is found when no saved
