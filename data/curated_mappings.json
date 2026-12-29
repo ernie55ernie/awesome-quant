@@ -578,5 +578,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "movomarket/hyperliquid-l2-whale-monitor": {
+    "category": "Crypto Quant",
+    "id": 1515967770,
+    "notes": "Zero-dependency Python CLI for live Hyperliquid L2 whale walls, orderbook imbalance %, Open Interest & 1h annualized funding APR"
   }
 }
