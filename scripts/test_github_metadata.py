@@ -305,9 +305,9 @@ class TestMetadataRefresh(unittest.TestCase):
         return kept, renamed, by_id.ids, log.getvalue()
 
     def test_refresh_follows_the_saved_id_when_another_repo_has_the_name(self):
-        """A repo renamed after it was saved, whose old name another repo now has, is found by its id. No other
-        repo is looked up by id: not one found under its saved id, saved without one, not found, or whose lookup
-        failed (#44)."""
+        """A repo renamed after it was saved, whose old name another repo now has, is found by its id. The old name
+        isn't reported as renamed: it's the other repo's now. No other repo is looked up by id: not one found under
+        its saved id, saved without one, not found, or whose lookup failed (#44)."""
         records = [
             saved_record("Foo/Bar", id=1, description="Saved description"),  # GitHub's answers are keyed lower-case
             saved_record("owner/same", id=3),
@@ -325,7 +325,7 @@ class TestMetadataRefresh(unittest.TestCase):
         moved = rest_repo(1, "foo/bar-legacy", stars=900, description="The saved repo, renamed")
         kept, renamed, ids, log = self.refresh_with_ids(records, table, {1: moved})
         self.assertEqual(ids, [1])
-        self.assertEqual(renamed, {"foo/bar": "foo/bar-legacy"})
+        self.assertEqual(renamed, {})
         self.assertEqual([(r["full_name"], r["id"]) for r in kept],
                          [("foo/bar-legacy", 1), ("owner/same", 3), ("owner/no-id", 4), ("blocked/repo", 6)])
         self.assertEqual((kept[0]["html_url"], kept[0]["stars"], kept[0]["description"]),
@@ -749,7 +749,8 @@ class TestMetadataRefresh(unittest.TestCase):
         is another repo's id: it follows both, to the repo with that id. So it warns, on every run until the entry is
         updated: with nothing saved under the curated name, the data test can't catch the mistyped id. A followed
         saved id needs no warning, since its record moves to the new name, and a curated id that no repo has gets
-        none here, since the curated pass warns about that name (#44)."""
+        none here, since the curated pass warns about that name. Of the names followed, only the curated one is
+        reported as renamed: its section goes to the new name (#44)."""
         records = [saved_record("foo/bar", id=1)]
         table = {
             "owner/engine": gql_node(10, "owner/engine"),
@@ -762,7 +763,7 @@ class TestMetadataRefresh(unittest.TestCase):
             records, table, answers, extra_names=["owner/engine", "owner/gone"],
             curated_ids={"owner/engine": 999, "owner/gone": 7})
         self.assertEqual(sorted(ids), [1, 7, 999])
-        self.assertEqual(renamed, {"foo/bar": "foo/bar-legacy", "owner/engine": "someone/todo-app"})
+        self.assertEqual(renamed, {"owner/engine": "someone/todo-app"})
         self.assertIn("reused name: owner/engine is now repo id 10, not the curated id 999", log)
         warnings = [line for line in log.splitlines() if line.startswith("::warning::")]
         self.assertEqual(warnings, [

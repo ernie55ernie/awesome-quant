@@ -418,7 +418,9 @@ def refresh_github_records(
     curated repo found under its curated name or by its curated id gets that answer in each of its
     records, also those that couldn't be looked up, or it's kept as a record of its own if none is
     saved. Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
-    repository that was renamed or transferred.
+    repository that was renamed or transferred. Not of one whose old name another repo has now, unless
+    the name is curated: nothing that has the name, such as a seed list's link, leads to the renamed
+    repo any more.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
     curated_names = {name.strip().lower() for name in extra_names}
@@ -581,4 +583,8 @@ def refresh_github_records(
         print(f"  renamed: {old_name} -> {new_name}", file=sys.stderr)
     for name in missing:
         print(f"  not found: {name}", file=sys.stderr)
-    return kept, renamed
+    # A name another repo has now, whose saved repo was followed by its id (follow_saved_ids()), is that repo's.
+    return kept, {
+        name: new_name for name, new_name in renamed.items()
+        if name in curated_names or found_ids.get(name) == fresh[name].get("id")
+    }
