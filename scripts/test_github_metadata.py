@@ -8,8 +8,9 @@ Tests for github_metadata.py, the GitHub lookups that update_readme.py makes (#4
 3. A saved repo whose name GitHub now gives to another repo is looked up by its saved id: it's refreshed under its
    new name, dropped if no repo has that id any more, and kept as saved if the lookup by id fails, marked as a
    record whose name is another repo's now. A repo looked up by id gets the fields of one looked up by name (#44).
-4. A curated id is checked on every run, as a saved id is, and wins over a saved id for the same name. The run
-   warns when it follows one to a repo under another name (#44).
+4. A curated id is checked on every run, as a saved id is, and wins over a saved id for the same name. It finds the
+   curated repo too when GitHub has no repo under the curated name. The run warns when it follows one to a repo under
+   another name (#44).
 5. GitHub REST requests wait out a rate limit and retry a bounded number of times, and fail at once on any other
    error, including a 403 that isn't a rate limit (#29).
 
@@ -599,6 +600,80 @@ class TestMetadataRefresh(unittest.TestCase):
         self.assertIn("reused name: foo/bar is now repo id 2, not the curated id 1", log)
         self.assertIn("::warning::Curated name foo/bar now belongs to repo id 2, not its curated id 1, so the entry "
                       "follows repo 1, now named foo/bar-legacy.", log)
+
+    def test_refresh_follows_a_curated_id_when_no_repo_has_the_curated_name(self):
+        """GitHub can have no repo under a curated name, as when the repo that took it from the curated repo was deleted
+        since. The curated repo is found by its curated id then, though no record of it is saved, and the run warns
+        that the entry has an old name. It isn't looked up if the refresh found it under another name, or for a name
+        curated without an id. If GitHub has no repo with the id either, a record saved under the name is dropped; if
+        the lookup fails, it keeps its saved data, which counts as a failed lookup. Another repo's record under the
+        name is dropped, whatever that lookup finds: it doesn't take the curated repo's data (#44)."""
+        moved = rest_repo(1, "a/new", description=None)
+        same = saved_record("o/same", id=3, _cached=True)
+        base = {"o/same": gql_node(3, "o/same"), "a/old": None}
+        saved = [("a/new", 1, False, "Saved description")]
+        for case, records, table, answers, ids, rows, failed, warned in (
+            ("nothing is saved, and the id finds the repo", [], {}, {1: moved}, [1], [("a/new", 1, False, None)], 0,
+             True),
+            ("its record is saved under the curated name", [("a/old", 1)], {}, {1: moved}, [1], saved, 0, True),
+            ("its record is saved under a name whose lookup fails", [("a/mid", 1)], {"a/mid": "ERROR"}, {1: moved}, [1],
+             saved, 0, True),
+            ("the refresh finds it under the name it's saved under", [("a/new", 1)],
+             {"a/new": gql_node(1, "a/new", description=None)}, {}, [], saved, 0, True),
+            ("it has the curated name after all", [("a/old", 1)], {}, {1: rest_repo(1, "A/Old", description=None)}, [1],
+             [("A/Old", 1, False, "Saved description")], 0, False),
+            ("another repo's record is saved under the curated name", [("a/old", 9)], {}, {1: moved}, [1],
+             [("a/new", 1, False, None)], 0, True),
+            ("no repo has the id", [("a/old", 1), ("a/old", 9)], {}, {1: 404}, [1], [], 0, False),
+            ("the lookup by id fails", [("a/old", 1)], {}, {1: 500}, [1], [("a/old", 1, True, "Saved description")], 1,
+             False),
+        ):
+            with self.subTest(case):
+                records = [saved_record(name, id=repo_id, _cached=True, description="Saved description")
+                           for name, repo_id in records] + [dict(same)]
+                kept, renamed, looked_up, log = self.refresh_with_ids(
+                    records, dict(base, **table), answers, extra_names=["a/old", "no/id"], curated_ids={"a/old": 1})
+                self.assertEqual(looked_up, ids)
+                self.assertEqual([(r["full_name"], r["id"], bool(r.get("_cached")), r["description"])
+                                  for r in kept if r["id"] != 3], rows)
+                self.assertEqual(renamed, {"a/old": "a/new"} if warned else {})
+                self.assertEqual([line.split(" If that's")[0] for line in log.splitlines()
+                                  if line.startswith("::warning::GitHub has no repo")],
+                                 ["::warning::GitHub has no repo under the curated name a/old any more, so the entry "
+                                  "follows its curated id to repo 1, now named a/new."] if warned else [])
+                gone = ["a/old"] if answers.get(1) == 404 else []
+                self.assertIn(f", {len(gone) + 1} not found, {failed} lookups failed (saved data kept).\n", log)
+                self.assertEqual(re.findall(r"^  not found: (\S+)$", log, re.M), gone + ["no/id"])
+
+    def test_a_curated_repos_own_kept_record_under_a_name_no_repo_has_is_looked_up_once(self):
+        """A record kept for another lookup can be the curated repo's own by now, under its curated name. When no repo
+        has the name, the lookup by the curated id is the record's too: it isn't looked up twice. A kept record of
+        another repo under the name is looked up by its own id (#44)."""
+        for case, mine, rows in (("finds the repo", rest_repo(1, "a/new"), [("a/new", 1, None), ("x/moved", 9, None)]),
+                                 ("finds no repo", 404, [("x/moved", 9, None)]),
+                                 ("fails", 500, [("a/old", 1, True), ("x/moved", 9, None)])):
+            with self.subTest(lookup_by_curated_id=case):
+                records = [saved_record("a/old", id=repo_id, _cached=True, saved_under_taken_name=True)
+                           for repo_id in (1, 9)] + [saved_record("o/same", id=3, _cached=True)]
+                kept, _, ids, _ = self.refresh_with_ids(
+                    records, {"a/old": None, "o/same": gql_node(3, "o/same")}, {1: mine, 9: rest_repo(9, "x/moved")},
+                    extra_names=["a/old"], curated_ids={"a/old": 1})
+                self.assertEqual(ids, [1, 9])
+                self.assertEqual([(r["full_name"], r["id"], r.get("saved_under_taken_name")) for r in kept
+                                  if r["id"] != 3], rows)
+
+    def test_no_curated_repo_is_looked_up_by_its_id_when_too_many_names_are_not_found(self):
+        """A token that sees no repos gets NOT_FOUND for every name. The run stops before it looks each curated repo up
+        by its id (#44)."""
+        names = [f"owner/repo{i}" for i in range(20)]
+        by_id = FakeRestById({})
+        with (
+            mock.patch.object(gm.requests, "get", by_id), contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaisesRegex(RuntimeError, "reported 20 of 20 answered lookups as not found"),
+        ):
+            self.refresh([saved_record(name, id=i + 1) for i, name in enumerate(names)], {}, extra_names=names,
+                         curated_ids={name: i + 1 for i, name in enumerate(names)})
+        self.assertEqual(by_id.ids, [])
 
     def test_a_curated_id_wins_over_a_saved_one_for_the_same_name(self):
         """A record saved under a curated name with another repo's id, as one saved before the id was curated could
