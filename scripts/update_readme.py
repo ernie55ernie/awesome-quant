@@ -1582,11 +1582,12 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
     def list_held_back_records() -> None:
         """List in its entry's section the saved record of each curated repo whose lookup by id failed again, as before
         the refresh could tell, with a warning that its link isn't its own: so a cornerstone renamed upstream
-        doesn't go missing and stop the day's update (#44). Not under a name another listed record has, or one the
-        run curates for another repo: that's the repo that has the name now. A name in `seen` that no listed
-        record has doesn't count: it's an old name, such as one a seed list links. Nor is it listed if the curated pass
-        has listed the repo since, under its new name. This runs once the curated pass is over, as the record's name in
-        `seen` would keep that pass from looking the other repo up."""
+        doesn't go missing and stop the day's update (#44). Not under a name another GitHub repo the README lists has,
+        or one the run curates for another repo: that's the repo that has the name now. A name in `seen` that no listed
+        record has doesn't count: it's an old name, such as one a seed list links. Nor does a repo in Candidates to
+        Review, which the README doesn't show, or a Hugging Face model or dataset with the same name, whose page is
+        another. Nor is it listed if the curated pass has listed the repo since, under its new name. This runs once the
+        curated pass is over, as the record's name in `seen` would keep that pass from looking the other repo up."""
         for repo_id, (subject, holder, section) in lookup_failed.items():
             names = listed_names(repo_id)
             if names:
@@ -1599,7 +1600,8 @@ def collect_repositories(skip_search: bool = False) -> dict[str, list[dict[str, 
             url = record.get("html_url")
             listed = (bool(saved_name and url) and not has_taken_curated_name(record, curated_ids)
                       and not any((each.get("full_name") or "").strip().lower() == saved_name
-                                  for repos in grouped.values() for each in repos.values()))
+                                  for category, repos in grouped.items() if category not in INTERNAL_CATEGORIES
+                                  for each in repos.values() if is_github_record(each)))
             if listed:
                 grouped.setdefault(section, {})[url] = record
                 seen.update({saved_name, url})

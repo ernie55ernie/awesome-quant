@@ -3367,6 +3367,72 @@ class TestMetadataRefreshAndDedupe(unittest.TestCase):
                 self.assertIn(line, log.getvalue())
                 self.assertNotIn("Curated name a/mid", log.getvalue())
 
+    def test_a_held_back_record_is_listed_though_a_model_or_a_candidate_has_its_name(self):
+        """When the run's lookup of a held-back curated repo by its id fails, its saved record is listed, with a
+        warning, though something other than a GitHub repo the README lists has its name: a Hugging Face model, or the
+        repo that has the name now, when it's in Candidates to Review. So a cornerstone renamed upstream isn't missing
+        from the README, which would stop the day's update (#44, #96)."""
+        engine = saved_record("owner/engine", id=5)
+        model = {"full_name": "a/mid", "type": "huggingface", "source": "huggingface", "stars": 50,
+                 "html_url": "https://huggingface.co/a/mid", "description": "A financial time series model",
+                 "stargazers_count": 50, "downloads": 9000, "pushed_at": RECENT_PUSH}
+        unsorted = "Systematic Trading in python"  # no section's
+        holder = gql_node(7, "a/mid", stars=400, description=unsorted)
+        base = {"a/old": "ERROR", "owner/engine": gql_node(5, "owner/engine")}
+        for case, more, candidates, table, rows in (
+            ("a Hugging Face model", {"AI Models & Datasets": [model]}, [],
+             {"a/mid": gql_node(2, "a/mid", description="Another repo, created under the old name")},
+             [("AI Models & Datasets", "a/mid", None)]),
+            ("a repo in Candidates to Review", {},
+             [saved_record("c/seven", id=7, stars=400, stargazers_count=400, description=unsorted)],
+             {"a/mid": "ERROR", "c/seven": holder}, [("Candidates to Review", "a/mid", 7)]),
+        ):
+            with (
+                self.subTest(case),
+                mock.patch.object(ur.requests, "get", FakeRestById({1: 500})),
+                mock.patch.object(ur, "refresh_huggingface_records", lambda records: None),
+                mock.patch.object(ur, "describe_huggingface_entries", lambda grouped: None),
+                contextlib.redirect_stderr(io.StringIO()) as log,
+            ):
+                data = {"Risk Modeling": [saved_record("a/mid", id=1, description=self.ARB_DESC)],
+                        "Backtesting": [engine], **more}
+                final, _ = self.run_collect(data, {"a/old": {"category": "Risk Modeling", "id": 1}}, [],
+                                            self.TOKEN_HEADERS, dict(base, **table), rest={"a/old": None},
+                                            candidates=candidates)
+                ur.save_data(final)
+                self.assertEqual(sorted((cat, r["full_name"], r.get("id")) for cat, repos in final.items()
+                                        for r in repos),
+                                 sorted(rows + [("Backtesting", "owner/engine", 5), ("Risk Modeling", "a/mid", 1)]))
+                self.assertEqual(log.getvalue().count("failed, so its saved record is listed, with a link that opens "
+                                                      "another repo, until a run finds it."), 1)
+                self.assertEqual(missing_cornerstones(["a/old"], ur.generate_readme(final), {"a/old": 1},
+                                                      ur.load_saved_records(ur.DATA_PATH)), [])
+
+    def test_a_deleted_curated_repos_saved_record_isnt_listed_when_its_own_lookup_fails(self):
+        """The refresh can find that GitHub has no repo with a curated repo's id, while its lookup of the name the
+        repo's record is saved under fails. The record isn't listed, or saved, however many stars it has: its link
+        opens nothing. The run warns that the entry needs updating or removing if another repo has its name (#44)."""
+        entry = {"a/old": {"category": "Risk Modeling", "id": 1}}
+        for (case, node, answer, ids), stars in itertools.product(
+            (("no repo has the entry's name", None, None, [1]),
+             ("another repo has the entry's name", gql_node(2, "a/old"), rest_repo(2, "a/old"), [1, 1])), (15, 400),
+        ):
+            by_id = FakeRestById({1: 404})
+            with self.subTest(case, stars=stars):
+                listed, _, log = self.collect_with_discovery(
+                    {"Risk Modeling": [saved_record("a/new", id=1, stars=stars, stargazers_count=stars,
+                                                    description=self.ARB_DESC)],
+                     "Backtesting": [saved_record("owner/engine", id=5)]},
+                    entry, {"a/old": node, "a/new": "ERROR", "owner/engine": gql_node(5, "owner/engine")},
+                    {"a/old": answer}, by_id=by_id, save=True)
+                self.assertEqual(listed, [("Backtesting", "owner/engine", 5)])
+                self.assertEqual([r["id"] for r in ur.load_saved_records(ur.DATA_PATH)
+                                  + ur.load_saved_records(ur.CANDIDATES_JSON_PATH)], [5])
+                self.assertEqual(by_id.ids, ids)
+                self.assertEqual("::warning::Curated name a/old now belongs to repo id 2, and GitHub has no repo with "
+                                 "the curated id 1 any more, so the curated repo isn't listed. Update or remove the "
+                                 "entry for a/old in data/curated_mappings.json." in log, answer is not None)
+
     def test_a_held_back_record_doesnt_keep_out_a_curated_repo_renamed_to_its_name(self):
         """A held-back curated repo's lookup by id can fail again while the curated pass is still to look up another
         curated repo, one that renamed itself to the name the record was saved under. The record isn't listed: that

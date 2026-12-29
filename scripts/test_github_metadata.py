@@ -662,6 +662,40 @@ class TestMetadataRefresh(unittest.TestCase):
                 self.assertEqual([(r["full_name"], r["id"], r.get("saved_under_taken_name")) for r in kept
                                   if r["id"] != 3], rows)
 
+    def test_a_curated_repos_record_is_dropped_when_github_has_no_repo_with_its_curated_id(self):
+        """The lookup of a curated repo by its id can find that GitHub has no repo with it, when none has its entry's
+        name, or another repo does. Its saved record is dropped then under any name, also one whose own lookup failed,
+        or that another repo has now. The record stays if the lookup of its name finds the repo after all, or if the
+        lookup by id fails. Another repo's record under the name stays too (#44)."""
+        same = saved_record("o/same", id=3, _cached=True)
+        no_repo, other = {"a/old": None}, {"a/old": gql_node(5, "a/old")}
+        gone, kept_too = "  not found: repo id 1, saved as a/new\n", [("a/new", 9, True)]
+        for case, table, answer, saved, rows, logged, counts in (
+            ("no repo has the entry's name", dict(no_repo, **{"a/new": "ERROR"}), 404, [1], [], True, (1, 0)),
+            ("another repo has the entry's name", dict(other, **{"a/new": "ERROR"}), 404, [1], [], True, (1, 0)),
+            # The log names a/new among the names not found, so it doesn't name the id too.
+            ("no repo has the record's name either", dict(no_repo, **{"a/new": None}), 404, [1], [], False, (2, 0)),
+            # The refresh looks id 1 up for the record's name first, then for the entry's.
+            ("another repo has the record's name too", dict(other, **{"a/new": gql_node(7, "a/new")}), (500, 404), [1],
+             [], True, (1, 0)),
+            ("another repo's record is saved under the name", dict(no_repo, **{"a/new": "ERROR"}), 404, [1, 9],
+             kept_too, True, (1, 1)),
+            ("the name's lookup finds the repo after all", dict(other, **{"a/new": gql_node(1, "a/new")}), 404, [1],
+             [("a/new", 1, False)], False, (1, 0)),
+            ("the lookup by id fails", dict(no_repo, **{"a/new": "ERROR"}), 500, [1], [("a/new", 1, True)], False,
+             (0, 2)),
+        ):
+            with self.subTest(case):
+                records = [saved_record("a/new", id=repo_id, _cached=True) for repo_id in saved] + [dict(same)]
+                kept, _, ids, log = self.refresh_with_ids(
+                    records, dict(table, **{"o/same": gql_node(3, "o/same")}), {1: answer}, extra_names=["a/old"],
+                    curated_ids={"a/old": 1})
+                self.assertEqual(ids, [1] * (len(answer) if isinstance(answer, tuple) else 1))
+                self.assertEqual([(r["full_name"], r["id"], bool(r.get("_cached"))) for r in kept if r["id"] != 3],
+                                 rows)
+                self.assertEqual(gone in log, logged)
+                self.assertIn(", {} not found, {} lookups failed (saved data kept).\n".format(*counts), log)
+
     def test_no_curated_repo_is_looked_up_by_its_id_when_too_many_names_are_not_found(self):
         """A token that sees no repos gets NOT_FOUND for every name. The run stops before it looks each curated repo up
         by its id (#44)."""

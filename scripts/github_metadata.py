@@ -417,10 +417,11 @@ def refresh_github_records(
     (see follow_missing_names). When the run follows an id to a repo under another name, it warns. A
     curated repo found under its curated name or by its curated id gets that answer in each of its
     records, also those that couldn't be looked up, or it's kept as a record of its own if none is
-    saved. Returns the records to keep and a {old_name: new_name} map (lower-case) of every looked-up
-    repository that was renamed or transferred. Not of one whose old name another repo has now, unless
-    the name is curated: nothing that has the name, such as a seed list's link, leads to the renamed
-    repo any more.
+    saved. If GitHub has no repo with the curated id, its records are dropped, also those that couldn't
+    be looked up. Returns the records to keep and a {old_name: new_name} map (lower-case) of every
+    looked-up repository that was renamed or transferred. Not of one whose old name another repo has
+    now, unless the name is curated: nothing that has the name, such as a seed list's link, leads to the
+    renamed repo any more.
     """
     record_names = {(r.get("full_name") or "").strip().lower() for r in records if is_github_record(r)}
     curated_names = {name.strip().lower() for name in extra_names}
@@ -468,6 +469,9 @@ def refresh_github_records(
     missing_curated = [name for name in missing if name in curated_ids and name not in found_ids]
     follow_missing_names(missing_curated, fresh, headers, curated_ids)
     missing = sorted(name for name, meta in fresh.items() if meta is None)
+    # The curated ids GitHub has no repo with: the answer for a name curated with an id is None now only if the lookup
+    # by that id found none.
+    gone_curated = {curated_ids[name] for name in missing if name in curated_ids}
     renamed = {
         name: meta["full_name"].lower()
         for name, meta in fresh.items()
@@ -494,6 +498,12 @@ def refresh_github_records(
     for repo in records:
         name = (repo.get("full_name") or "").strip().lower()
         has_id = is_github_record(repo) and github_id_key(repo) is not None
+        if has_id and repo["id"] in gone_curated and found_ids.get(name) != repo["id"]:
+            # A curated repo that's gone. Its record goes too, also if the lookup of the name it's saved under failed:
+            # kept, it would be listed in its entry's section by its id, with a link that opens nothing (#44).
+            if name not in missing:
+                print(f"  not found: repo id {repo['id']}, saved as {name}", file=sys.stderr)
+            continue
         # Another repo's record under the name: neither the repo found under it nor the one it was checked against. It
         # gets its own repo's answer, also when the follow of the checked id failed and took the name's answer away.
         other_repo = has_id and name in found_ids and repo["id"] not in (found_ids[name], checked_ids.get(name))
