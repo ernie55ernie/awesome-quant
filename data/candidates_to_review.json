@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19797,
-    "stargazers_count": 19797,
-    "forks": 1783,
-    "forks_count": 1783,
-    "pushed_at": "2026-12-29T08:10:42Z",
+    "stars": 19820,
+    "stargazers_count": 19820,
+    "forks": 1789,
+    "forks_count": 1789,
+    "pushed_at": "2026-12-30T09:16:01Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -25,10 +25,10 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10296,
-    "stargazers_count": 10296,
-    "forks": 3066,
-    "forks_count": 3066,
+    "stars": 10297,
+    "stargazers_count": 10297,
+    "forks": 3065,
+    "forks_count": 3065,
     "pushed_at": "2026-10-16T13:58:19Z",
     "license": null,
     "seed_sources": [
@@ -50,11 +50,11 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 11381,
-    "stargazers_count": 11381,
-    "forks": 1581,
-    "forks_count": 1581,
-    "pushed_at": "2026-12-29T04:54:30Z",
+    "stars": 11442,
+    "stargazers_count": 11442,
+    "forks": 1598,
+    "forks_count": 1598,
+    "pushed_at": "2026-12-29T22:49:09Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -79,10 +79,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9654,
-    "stargazers_count": 9654,
-    "forks": 1842,
-    "forks_count": 1842,
+    "stars": 9680,
+    "stargazers_count": 9680,
+    "forks": 1844,
+    "forks_count": 1844,
     "pushed_at": "2026-12-21T08:09:45Z",
     "license": null,
     "seed_sources": [
@@ -117,11 +117,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9916,
-    "stargazers_count": 9916,
-    "forks": 1479,
-    "forks_count": 1479,
-    "pushed_at": "2026-12-29T09:19:22Z",
+    "stars": 9925,
+    "stargazers_count": 9925,
+    "forks": 1484,
+    "forks_count": 1484,
+    "pushed_at": "2026-12-30T09:16:28Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -143,8 +143,8 @@
       "quant"
     ],
     "language": "C",
-    "stars": 8512,
-    "stargazers_count": 8512,
+    "stars": 8515,
+    "stargazers_count": 8515,
     "forks": 1915,
     "forks_count": 1915,
     "pushed_at": "2026-02-28T05:15:31Z",
@@ -166,11 +166,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 10106,
-    "stargazers_count": 10106,
-    "forks": 926,
-    "forks_count": 926,
-    "pushed_at": "2026-12-26T01:57:58Z",
+    "stars": 10123,
+    "stargazers_count": 10123,
+    "forks": 937,
+    "forks_count": 937,
+    "pushed_at": "2026-12-29T22:39:33Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -184,8 +184,8 @@
     "description": "quantitative trading with Javascript, Python, C++, PineScript, Blockly, MyLanguage(麦语言)",
     "topics": [],
     "language": null,
-    "stars": 6092,
-    "stargazers_count": 6092,
+    "stars": 6091,
+    "stargazers_count": 6091,
     "forks": 1901,
     "forks_count": 1901,
     "pushed_at": "2025-04-30T04:08:14Z",
@@ -221,11 +221,11 @@
       "ai"
     ],
     "language": "C++",
-    "stars": 3004,
-    "stargazers_count": 3004,
-    "forks": 363,
-    "forks_count": 363,
-    "pushed_at": "2026-12-28T16:57:52Z",
+    "stars": 3005,
+    "stargazers_count": 3005,
+    "forks": 365,
+    "forks_count": 365,
+    "pushed_at": "2026-12-29T16:38:50Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -247,11 +247,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2967,
-    "stargazers_count": 2967,
+    "stars": 2968,
+    "stargazers_count": 2968,
     "forks": 230,
     "forks_count": 230,
-    "pushed_at": "2026-12-29T08:56:25Z",
+    "pushed_at": "2026-12-30T09:17:13Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -286,10 +286,10 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1711,
-    "stargazers_count": 1711,
-    "forks": 854,
-    "forks_count": 854,
+    "stars": 1713,
+    "stargazers_count": 1713,
+    "forks": 855,
+    "forks_count": 855,
     "pushed_at": "2026-11-30T06:37:35Z",
     "license": null,
     "seed_sources": [
@@ -334,8 +334,8 @@
       "fund"
     ],
     "language": "Go",
-    "stars": 2311,
-    "stargazers_count": 2311,
+    "stars": 2310,
+    "stargazers_count": 2310,
     "forks": 468,
     "forks_count": 468,
     "pushed_at": "2025-06-07T10:41:01Z",
@@ -352,8 +352,8 @@
     "description": "基于python的量化交易平台",
     "topics": [],
     "language": "Python",
-    "stars": 1844,
-    "stargazers_count": 1844,
+    "stars": 1843,
+    "stargazers_count": 1843,
     "forks": 651,
     "forks_count": 651,
     "pushed_at": "2020-05-02T09:52:06Z",
@@ -426,8 +426,8 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 1252,
-    "stargazers_count": 1252,
+    "stars": 1251,
+    "stargazers_count": 1251,
     "forks": 364,
     "forks_count": 364,
     "pushed_at": "2025-02-05T08:11:17Z",
@@ -528,11 +528,11 @@
       "calendar"
     ],
     "language": "Python",
-    "stars": 1027,
-    "stargazers_count": 1027,
-    "forks": 259,
-    "forks_count": 259,
-    "pushed_at": "2026-12-28T16:32:18Z",
+    "stars": 1028,
+    "stargazers_count": 1028,
+    "forks": 261,
+    "forks_count": 261,
+    "pushed_at": "2026-12-30T01:17:59Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -582,8 +582,8 @@
     "description": "Fundamentally a swig/python wrapper around Peter Jaeckel's lets_be_rational.  lets_be_rational focuses exclusively on Black76, while Vollib extends this to add support for Black-Scholes and Black-Scholes-Merton.",
     "topics": [],
     "language": "Python",
-    "stars": 1052,
-    "stargazers_count": 1052,
+    "stars": 1053,
+    "stargazers_count": 1053,
     "forks": 141,
     "forks_count": 141,
     "pushed_at": "2023-06-05T12:27:02Z",
@@ -665,8 +665,8 @@
     "description": "掘金策略集锦",
     "topics": [],
     "language": "Python",
-    "stars": 959,
-    "stargazers_count": 959,
+    "stars": 960,
+    "stargazers_count": 960,
     "forks": 397,
     "forks_count": 397,
     "pushed_at": "2017-07-11T09:57:16Z",
@@ -694,8 +694,8 @@
       "stock-market"
     ],
     "language": "Python",
-    "stars": 928,
-    "stargazers_count": 928,
+    "stars": 929,
+    "stargazers_count": 929,
     "forks": 150,
     "forks_count": 150,
     "pushed_at": "2026-12-19T11:05:39Z",
@@ -748,8 +748,8 @@
     "description": "Top training materials in quantitative finance",
     "topics": [],
     "language": "Jupyter Notebook",
-    "stars": 668,
-    "stargazers_count": 668,
+    "stars": 669,
+    "stargazers_count": 669,
     "forks": 173,
     "forks_count": 173,
     "pushed_at": "2025-09-02T12:11:48Z",
@@ -831,14 +831,43 @@
       "model-context-protocol-server"
     ],
     "language": "Python",
-    "stars": 399,
-    "stargazers_count": 399,
+    "stars": 400,
+    "stargazers_count": 400,
     "forks": 104,
     "forks_count": 104,
     "pushed_at": "2026-11-01T10:09:28Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "georgezouq/awesome-ai-in-finance"
+    ]
+  },
+  {
+    "id": 1112772354,
+    "full_name": "DresdenGman/EPSILON-trading-simulator",
+    "type": "github",
+    "html_url": "https://github.com/DresdenGman/EPSILON-trading-simulator",
+    "description": "Open-source quantitative decision lab: test market assumptions, preserve negative results, and reproduce evidence.",
+    "topics": [
+      "fastapi",
+      "fintech",
+      "nextjs",
+      "python",
+      "typescript",
+      "open-source",
+      "backtesting",
+      "decision-science",
+      "quantitative-research",
+      "reproducible-research"
+    ],
+    "language": "TypeScript",
+    "stars": 304,
+    "stargazers_count": 304,
+    "forks": 64,
+    "forks_count": 64,
+    "pushed_at": "2026-12-30T04:01:18Z",
+    "license": "MIT",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -913,35 +942,6 @@
     "license": "Apache-2.0",
     "seed_sources": [
       "je-suis-tm/quant-trading"
-    ]
-  },
-  {
-    "id": 1112772354,
-    "full_name": "DresdenGman/EPSILON-trading-simulator",
-    "type": "github",
-    "html_url": "https://github.com/DresdenGman/EPSILON-trading-simulator",
-    "description": "Open-source quantitative decision lab: test market assumptions, preserve negative results, and reproduce evidence.",
-    "topics": [
-      "fastapi",
-      "fintech",
-      "nextjs",
-      "python",
-      "typescript",
-      "open-source",
-      "backtesting",
-      "decision-science",
-      "quantitative-research",
-      "reproducible-research"
-    ],
-    "language": "TypeScript",
-    "stars": 302,
-    "stargazers_count": 302,
-    "forks": 47,
-    "forks_count": 47,
-    "pushed_at": "2026-12-29T06:23:36Z",
-    "license": "MIT",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
     ]
   },
   {
@@ -1030,11 +1030,11 @@
       "monte-carlo-simulation"
     ],
     "language": "Python",
-    "stars": 245,
-    "stargazers_count": 245,
+    "stars": 246,
+    "stargazers_count": 246,
     "forks": 53,
     "forks_count": 53,
-    "pushed_at": "2026-12-29T08:26:37Z",
+    "pushed_at": "2026-12-29T22:39:36Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1079,7 +1079,7 @@
     "stargazers_count": 247,
     "forks": 30,
     "forks_count": 30,
-    "pushed_at": "2026-12-29T04:22:10Z",
+    "pushed_at": "2026-12-30T04:22:15Z",
     "license": "Apache-2.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1173,8 +1173,8 @@
       "python-3"
     ],
     "language": "Python",
-    "stars": 559,
-    "stargazers_count": 559,
+    "stars": 560,
+    "stargazers_count": 560,
     "forks": 78,
     "forks_count": 78,
     "pushed_at": "2017-11-20T07:31:20Z",
@@ -1319,7 +1319,7 @@
     "stargazers_count": 140,
     "forks": 35,
     "forks_count": 35,
-    "pushed_at": "2026-12-29T05:51:44Z",
+    "pushed_at": "2026-12-30T06:56:21Z",
     "license": "LGPL-3.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1377,7 +1377,7 @@
     "stargazers_count": 135,
     "forks": 26,
     "forks_count": 26,
-    "pushed_at": "2026-12-28T22:50:12Z",
+    "pushed_at": "2026-12-29T20:21:11Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1481,8 +1481,8 @@
       "websocket"
     ],
     "language": "Python",
-    "stars": 137,
-    "stargazers_count": 137,
+    "stars": 138,
+    "stargazers_count": 138,
     "forks": 29,
     "forks_count": 29,
     "pushed_at": "2026-07-29T06:07:06Z",
@@ -1562,8 +1562,8 @@
       "quantitative-finance"
     ],
     "language": null,
-    "stars": 94,
-    "stargazers_count": 94,
+    "stars": 95,
+    "stargazers_count": 95,
     "forks": 34,
     "forks_count": 34,
     "pushed_at": "2026-10-26T19:34:55Z",
@@ -1622,8 +1622,8 @@
     "language": "TypeScript",
     "stars": 106,
     "stargazers_count": 106,
-    "forks": 18,
-    "forks_count": 18,
+    "forks": 19,
+    "forks_count": 19,
     "pushed_at": "2026-12-11T10:45:55Z",
     "license": "MPL-2.0",
     "seed_sources": [
@@ -2014,7 +2014,7 @@
     "stargazers_count": 36,
     "forks": 8,
     "forks_count": 8,
-    "pushed_at": "2026-12-28T03:27:56Z",
+    "pushed_at": "2026-12-29T16:43:43Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2204,11 +2204,11 @@
       "zero-dependency"
     ],
     "language": "Python",
-    "stars": 26,
-    "stargazers_count": 26,
+    "stars": 27,
+    "stargazers_count": 27,
     "forks": 0,
     "forks_count": 0,
-    "pushed_at": "2026-12-29T06:05:46Z",
+    "pushed_at": "2026-12-30T05:49:07Z",
     "license": "MIT",
     "seed_sources": [
       "thuquant/awesome-quant"
@@ -2310,10 +2310,10 @@
     "description": "获取经典的量化多因子模型数据",
     "topics": [],
     "language": "Python",
-    "stars": 102,
-    "stargazers_count": 102,
-    "forks": 43,
-    "forks_count": 43,
+    "stars": 103,
+    "stargazers_count": 103,
+    "forks": 44,
+    "forks_count": 44,
     "pushed_at": "2021-10-13T12:28:33Z",
     "license": null,
     "seed_sources": [
