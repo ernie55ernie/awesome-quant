@@ -578,5 +578,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "GribStream/python-client": {
+    "category": "Alternative Data & Web Scraping",
+    "id": 857954246,
+    "notes": "MIT-licensed Python client for current and archived weather forecasts. Its day-ahead backtest sets a delivery delay, and the DuckDB example keeps successive forecasts for the same hour. Researchers can use these weather revisions as inputs to power and gas demand models."
   }
 }
