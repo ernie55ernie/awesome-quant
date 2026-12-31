@@ -578,5 +578,10 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "sardaukardsb/preddata-sdk": {
+    "category": "Data and Feeds",
+    "id": 1515858761,
+    "notes": "MIT-licensed Python client and deterministic multi-venue L2 order book replayers for Parquet market data across Polymarket Global/US, Kalshi, Hyperliquid (HIP-4, HIP-3, Perps, Spot), and PopDEX; local replay and 1st-of-month samples need no API key, most hosted archives are paid"
   }
 }
