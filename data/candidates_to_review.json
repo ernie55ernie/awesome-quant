@@ -7,11 +7,11 @@
     "description": "The personal finance app for everyone (by everyone)",
     "topics": [],
     "language": "Ruby",
-    "stars": 19853,
-    "stargazers_count": 19853,
-    "forks": 1802,
-    "forks_count": 1802,
-    "pushed_at": "2027-01-01T09:29:52Z",
+    "stars": 19881,
+    "stargazers_count": 19881,
+    "forks": 1812,
+    "forks_count": 1812,
+    "pushed_at": "2027-01-02T08:41:41Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -25,10 +25,10 @@
     "description": "提供同花顺客户端/miniqmt/雪球的股票量化交易，支持跟踪 joinquant /ricequant 模拟交易 和 实盘雪球组合",
     "topics": [],
     "language": "Python",
-    "stars": 10299,
-    "stargazers_count": 10299,
-    "forks": 3065,
-    "forks_count": 3065,
+    "stars": 10297,
+    "stargazers_count": 10297,
+    "forks": 3064,
+    "forks_count": 3064,
     "pushed_at": "2026-10-16T13:58:19Z",
     "license": null,
     "seed_sources": [
@@ -50,11 +50,11 @@
       "trading"
     ],
     "language": "Python",
-    "stars": 11530,
-    "stargazers_count": 11530,
-    "forks": 1607,
-    "forks_count": 1607,
-    "pushed_at": "2027-01-01T05:49:26Z",
+    "stars": 11557,
+    "stargazers_count": 11557,
+    "forks": 1615,
+    "forks_count": 1615,
+    "pushed_at": "2027-01-01T20:11:09Z",
     "license": "MIT",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -79,10 +79,10 @@
       "tickflow"
     ],
     "language": "Python",
-    "stars": 9705,
-    "stargazers_count": 9705,
-    "forks": 1854,
-    "forks_count": 1854,
+    "stars": 9725,
+    "stargazers_count": 9725,
+    "forks": 1856,
+    "forks_count": 1856,
     "pushed_at": "2026-12-21T08:09:45Z",
     "license": null,
     "seed_sources": [
@@ -117,11 +117,11 @@
       "ghostfolio"
     ],
     "language": "TypeScript",
-    "stars": 9937,
-    "stargazers_count": 9937,
+    "stars": 9940,
+    "stargazers_count": 9940,
     "forks": 1489,
     "forks_count": 1489,
-    "pushed_at": "2027-01-01T08:48:49Z",
+    "pushed_at": "2027-01-02T08:38:34Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "dmltquant/dmltresearch",
@@ -143,10 +143,10 @@
       "quant"
     ],
     "language": "C",
-    "stars": 8516,
-    "stargazers_count": 8516,
-    "forks": 1916,
-    "forks_count": 1916,
+    "stars": 8517,
+    "stargazers_count": 8517,
+    "forks": 1914,
+    "forks_count": 1914,
     "pushed_at": "2026-02-28T05:15:31Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -166,11 +166,11 @@
       "self-hosted"
     ],
     "language": "Rust",
-    "stars": 10148,
-    "stargazers_count": 10148,
-    "forks": 943,
-    "forks_count": 943,
-    "pushed_at": "2026-12-31T23:42:31Z",
+    "stars": 10162,
+    "stargazers_count": 10162,
+    "forks": 945,
+    "forks_count": 945,
+    "pushed_at": "2027-01-02T06:17:59Z",
     "license": "AGPL-3.0",
     "seed_sources": [
       "mrtnrocks/awesome-developer-finance"
@@ -186,8 +186,8 @@
     "language": null,
     "stars": 6092,
     "stargazers_count": 6092,
-    "forks": 1901,
-    "forks_count": 1901,
+    "forks": 1900,
+    "forks_count": 1900,
     "pushed_at": "2025-04-30T04:08:14Z",
     "license": null,
     "seed_sources": [
@@ -221,11 +221,11 @@
       "ai"
     ],
     "language": "C++",
-    "stars": 3005,
-    "stargazers_count": 3005,
+    "stars": 3004,
+    "stargazers_count": 3004,
     "forks": 364,
     "forks_count": 364,
-    "pushed_at": "2026-12-31T16:39:13Z",
+    "pushed_at": "2027-01-01T16:18:40Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -247,11 +247,11 @@
       "tui"
     ],
     "language": "TypeScript",
-    "stars": 2970,
-    "stargazers_count": 2970,
-    "forks": 231,
-    "forks_count": 231,
-    "pushed_at": "2027-01-01T09:39:54Z",
+    "stars": 2972,
+    "stargazers_count": 2972,
+    "forks": 232,
+    "forks_count": 232,
+    "pushed_at": "2027-01-02T09:04:42Z",
     "license": "MIT",
     "seed_sources": [
       "paperswithbacktest/awesome-systematic-trading",
@@ -287,8 +287,8 @@
       "mcp"
     ],
     "language": "Python",
-    "stars": 1716,
-    "stargazers_count": 1716,
+    "stars": 1718,
+    "stargazers_count": 1718,
     "forks": 854,
     "forks_count": 854,
     "pushed_at": "2026-11-30T06:37:35Z",
@@ -315,8 +315,8 @@
     "language": "Python",
     "stars": 2268,
     "stargazers_count": 2268,
-    "forks": 518,
-    "forks_count": 518,
+    "forks": 519,
+    "forks_count": 519,
     "pushed_at": "2026-12-03T15:44:26Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -335,8 +335,8 @@
       "fund"
     ],
     "language": "Go",
-    "stars": 2311,
-    "stargazers_count": 2311,
+    "stars": 2310,
+    "stargazers_count": 2310,
     "forks": 468,
     "forks_count": 468,
     "pushed_at": "2025-06-07T10:41:01Z",
@@ -427,8 +427,8 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 1251,
-    "stargazers_count": 1251,
+    "stars": 1250,
+    "stargazers_count": 1250,
     "forks": 364,
     "forks_count": 364,
     "pushed_at": "2025-02-05T08:11:17Z",
@@ -487,8 +487,8 @@
     "description": "Realtime Data From National Stock Exchange (India)",
     "topics": [],
     "language": "Python",
-    "stars": 915,
-    "stargazers_count": 915,
+    "stars": 916,
+    "stargazers_count": 916,
     "forks": 433,
     "forks_count": 433,
     "pushed_at": "2025-03-18T11:22:56Z",
@@ -529,8 +529,8 @@
       "calendar"
     ],
     "language": "Python",
-    "stars": 1030,
-    "stargazers_count": 1030,
+    "stars": 1032,
+    "stargazers_count": 1032,
     "forks": 263,
     "forks_count": 263,
     "pushed_at": "2026-12-30T01:17:59Z",
@@ -666,8 +666,8 @@
     "description": "掘金策略集锦",
     "topics": [],
     "language": "Python",
-    "stars": 960,
-    "stargazers_count": 960,
+    "stars": 961,
+    "stargazers_count": 961,
     "forks": 397,
     "forks_count": 397,
     "pushed_at": "2017-07-11T09:57:16Z",
@@ -782,7 +782,7 @@
     "stargazers_count": 443,
     "forks": 67,
     "forks_count": 67,
-    "pushed_at": "2026-12-31T17:18:03Z",
+    "pushed_at": "2027-01-02T04:35:23Z",
     "license": "Apache-2.0",
     "seed_sources": [
       "georgezouq/awesome-ai-in-finance",
@@ -832,10 +832,10 @@
       "model-context-protocol-server"
     ],
     "language": "Python",
-    "stars": 400,
-    "stargazers_count": 400,
-    "forks": 104,
-    "forks_count": 104,
+    "stars": 401,
+    "stargazers_count": 401,
+    "forks": 105,
+    "forks_count": 105,
     "pushed_at": "2026-11-01T10:09:28Z",
     "license": "AGPL-3.0",
     "seed_sources": [
@@ -861,11 +861,11 @@
       "reproducible-research"
     ],
     "language": "TypeScript",
-    "stars": 304,
-    "stargazers_count": 304,
-    "forks": 66,
-    "forks_count": 66,
-    "pushed_at": "2026-12-31T14:27:54Z",
+    "stars": 305,
+    "stargazers_count": 305,
+    "forks": 67,
+    "forks_count": 67,
+    "pushed_at": "2027-01-01T14:54:42Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -896,8 +896,8 @@
       "trade"
     ],
     "language": "Python",
-    "stars": 332,
-    "stargazers_count": 332,
+    "stars": 331,
+    "stargazers_count": 331,
     "forks": 37,
     "forks_count": 37,
     "pushed_at": "2026-12-31T12:18:16Z",
@@ -937,8 +937,8 @@
     "language": "Jupyter Notebook",
     "stars": 440,
     "stargazers_count": 440,
-    "forks": 97,
-    "forks_count": 97,
+    "forks": 98,
+    "forks_count": 98,
     "pushed_at": "2022-04-29T20:05:46Z",
     "license": "Apache-2.0",
     "seed_sources": [
@@ -1031,11 +1031,11 @@
       "monte-carlo-simulation"
     ],
     "language": "Python",
-    "stars": 245,
-    "stargazers_count": 245,
+    "stars": 246,
+    "stargazers_count": 246,
     "forks": 54,
     "forks_count": 54,
-    "pushed_at": "2027-01-01T09:12:56Z",
+    "pushed_at": "2027-01-01T18:09:56Z",
     "license": "MIT",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -1113,8 +1113,8 @@
       "streamlit"
     ],
     "language": "Python",
-    "stars": 236,
-    "stargazers_count": 236,
+    "stars": 235,
+    "stargazers_count": 235,
     "forks": 62,
     "forks_count": 62,
     "pushed_at": "2025-08-10T15:00:18Z",
@@ -1135,7 +1135,7 @@
     "stargazers_count": 234,
     "forks": 23,
     "forks_count": 23,
-    "pushed_at": "2026-12-25T06:48:13Z",
+    "pushed_at": "2027-01-02T05:01:25Z",
     "license": "GPL-3.0",
     "seed_sources": [
       "thuquant/awesome-quant"
@@ -1176,8 +1176,8 @@
     "language": "Python",
     "stars": 561,
     "stargazers_count": 561,
-    "forks": 78,
-    "forks_count": 78,
+    "forks": 77,
+    "forks_count": 77,
     "pushed_at": "2017-11-20T07:31:20Z",
     "license": null,
     "seed_sources": [
@@ -1214,6 +1214,29 @@
     ]
   },
   {
+    "id": 511609924,
+    "full_name": "auto-differentiation/QuantLibAAD",
+    "type": "github",
+    "html_url": "https://github.com/auto-differentiation/QuantLibAAD",
+    "description": "QuantLib with AAD",
+    "topics": [
+      "algorithmic-differentiation",
+      "quantitative-finance",
+      "risk-analysis"
+    ],
+    "language": "C++",
+    "stars": 44,
+    "stargazers_count": 44,
+    "forks": 16,
+    "forks_count": 16,
+    "pushed_at": "2026-11-28T13:13:16Z",
+    "license": null,
+    "seed_sources": [
+      "thuquant/awesome-quant",
+      "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
     "id": 1112053481,
     "full_name": "PIYUSH-KUMAR1809/order-matching-engine",
     "type": "github",
@@ -1235,8 +1258,8 @@
     "language": "C++",
     "stars": 173,
     "stargazers_count": 173,
-    "forks": 25,
-    "forks_count": 25,
+    "forks": 24,
+    "forks_count": 24,
     "pushed_at": "2026-12-26T16:25:17Z",
     "license": "MIT",
     "seed_sources": [
@@ -1244,25 +1267,33 @@
     ]
   },
   {
-    "id": 511609924,
-    "full_name": "auto-differentiation/QuantLibAAD",
+    "id": 103847434,
+    "full_name": "fumitoh/modelx",
     "type": "github",
-    "html_url": "https://github.com/auto-differentiation/QuantLibAAD",
-    "description": "QuantLib with AAD",
+    "html_url": "https://github.com/fumitoh/modelx",
+    "description": "Use Python like a spreadsheet!",
     "topics": [
-      "algorithmic-differentiation",
+      "python",
+      "modeling",
+      "actuarial",
+      "actuary",
+      "finance",
       "quantitative-finance",
-      "risk-analysis"
+      "risk-management",
+      "monte-carlo",
+      "time-series",
+      "cache",
+      "memoization",
+      "recursion"
     ],
-    "language": "C++",
-    "stars": 44,
-    "stargazers_count": 44,
-    "forks": 16,
-    "forks_count": 16,
-    "pushed_at": "2026-11-28T13:13:16Z",
-    "license": null,
+    "language": "Python",
+    "stars": 140,
+    "stargazers_count": 140,
+    "forks": 36,
+    "forks_count": 36,
+    "pushed_at": "2027-01-01T18:16:25Z",
+    "license": "LGPL-3.0",
     "seed_sources": [
-      "thuquant/awesome-quant",
       "wilsonfreitas/awesome-quant"
     ]
   },
@@ -1296,37 +1327,6 @@
     ]
   },
   {
-    "id": 103847434,
-    "full_name": "fumitoh/modelx",
-    "type": "github",
-    "html_url": "https://github.com/fumitoh/modelx",
-    "description": "Use Python like a spreadsheet!",
-    "topics": [
-      "python",
-      "modeling",
-      "actuarial",
-      "actuary",
-      "finance",
-      "quantitative-finance",
-      "risk-management",
-      "monte-carlo",
-      "time-series",
-      "cache",
-      "memoization",
-      "recursion"
-    ],
-    "language": "Python",
-    "stars": 140,
-    "stargazers_count": 140,
-    "forks": 35,
-    "forks_count": 35,
-    "pushed_at": "2027-01-01T09:31:21Z",
-    "license": "LGPL-3.0",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
     "id": 885493492,
     "full_name": "rundef/async_rithmic",
     "type": "github",
@@ -1349,10 +1349,10 @@
       "rithmic"
     ],
     "language": "Python",
-    "stars": 140,
-    "stargazers_count": 140,
-    "forks": 29,
-    "forks_count": 29,
+    "stars": 141,
+    "stargazers_count": 141,
+    "forks": 30,
+    "forks_count": 30,
     "pushed_at": "2026-12-31T18:48:35Z",
     "license": "MIT",
     "seed_sources": [
@@ -1376,8 +1376,8 @@
     "language": "Jupyter Notebook",
     "stars": 135,
     "stargazers_count": 135,
-    "forks": 26,
-    "forks_count": 26,
+    "forks": 27,
+    "forks_count": 27,
     "pushed_at": "2026-12-29T20:21:11Z",
     "license": "MIT",
     "seed_sources": [
@@ -1396,7 +1396,7 @@
     "stargazers_count": 125,
     "forks": 28,
     "forks_count": 28,
-    "pushed_at": "2026-12-31T18:39:49Z",
+    "pushed_at": "2027-01-01T21:00:36Z",
     "license": "BSD-3-Clause",
     "seed_sources": [
       "wangzhe3224/awesome-systematic-trading"
@@ -1839,8 +1839,8 @@
     "description": "Quant DSL",
     "topics": [],
     "language": "Python",
-    "stars": 385,
-    "stargazers_count": 385,
+    "stars": 387,
+    "stargazers_count": 387,
     "forks": 72,
     "forks_count": 72,
     "pushed_at": "2018-04-14T19:44:54Z",
@@ -1939,10 +1939,41 @@
     "language": "Python",
     "stars": 96,
     "stargazers_count": 96,
-    "forks": 22,
-    "forks_count": 22,
+    "forks": 21,
+    "forks_count": 21,
     "pushed_at": "2025-07-02T23:01:13Z",
     "license": "LGPL-2.1",
+    "seed_sources": [
+      "wilsonfreitas/awesome-quant"
+    ]
+  },
+  {
+    "id": 55919005,
+    "full_name": "enricoschumann/NMOF",
+    "type": "github",
+    "html_url": "https://github.com/enricoschumann/NMOF",
+    "description": "Functions, examples and data from the first and the second edition of \"Numerical Methods and Optimization in Finance\" by M. Gilli, D. Maringer and E. Schumann   (2019, ISBN:978-0128150658). This repository mirrors https://gitlab.com/NMOF/NMOF .",
+    "topics": [
+      "optimization",
+      "heuristics",
+      "simulated-annealing",
+      "genetic-algorithm",
+      "differential-evolution",
+      "threshold-accepting",
+      "r",
+      "particle-swarm-optimization",
+      "local-search",
+      "grid-search",
+      "black-scholes",
+      "implied-volatility"
+    ],
+    "language": "R",
+    "stars": 39,
+    "stargazers_count": 39,
+    "forks": 9,
+    "forks_count": 9,
+    "pushed_at": "2027-01-01T20:24:12Z",
+    "license": "NOASSERTION",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
@@ -1986,7 +2017,7 @@
     "stargazers_count": 35,
     "forks": 9,
     "forks_count": 9,
-    "pushed_at": "2026-12-26T08:45:40Z",
+    "pushed_at": "2027-01-02T07:04:54Z",
     "license": "CC0-1.0",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
@@ -2017,37 +2048,6 @@
     "forks_count": 8,
     "pushed_at": "2027-01-01T08:13:29Z",
     "license": "MIT",
-    "seed_sources": [
-      "wilsonfreitas/awesome-quant"
-    ]
-  },
-  {
-    "id": 55919005,
-    "full_name": "enricoschumann/NMOF",
-    "type": "github",
-    "html_url": "https://github.com/enricoschumann/NMOF",
-    "description": "Functions, examples and data from the first and the second edition of \"Numerical Methods and Optimization in Finance\" by M. Gilli, D. Maringer and E. Schumann   (2019, ISBN:978-0128150658). This repository mirrors https://gitlab.com/NMOF/NMOF .",
-    "topics": [
-      "optimization",
-      "heuristics",
-      "simulated-annealing",
-      "genetic-algorithm",
-      "differential-evolution",
-      "threshold-accepting",
-      "r",
-      "particle-swarm-optimization",
-      "local-search",
-      "grid-search",
-      "black-scholes",
-      "implied-volatility"
-    ],
-    "language": "R",
-    "stars": 39,
-    "stargazers_count": 39,
-    "forks": 9,
-    "forks_count": 9,
-    "pushed_at": "2026-10-25T09:27:21Z",
-    "license": "NOASSERTION",
     "seed_sources": [
       "wilsonfreitas/awesome-quant"
     ]
@@ -2255,8 +2255,8 @@
       "trading-strategies"
     ],
     "language": "Python",
-    "stars": 102,
-    "stargazers_count": 102,
+    "stars": 104,
+    "stargazers_count": 104,
     "forks": 17,
     "forks_count": 17,
     "pushed_at": "2026-10-24T10:23:57Z",
@@ -2727,8 +2727,8 @@
       "trading"
     ],
     "language": "JavaScript",
-    "stars": 1451,
-    "stargazers_count": 1451,
+    "stars": 1452,
+    "stargazers_count": 1452,
     "forks": 395,
     "forks_count": 395,
     "pushed_at": "2020-01-09T12:04:14Z",
@@ -2773,8 +2773,8 @@
       "market-data"
     ],
     "language": "JavaScript",
-    "stars": 532,
-    "stargazers_count": 532,
+    "stars": 533,
+    "stargazers_count": 533,
     "forks": 112,
     "forks_count": 112,
     "pushed_at": "2021-03-09T13:43:14Z",
@@ -2830,8 +2830,8 @@
       "quant"
     ],
     "language": "Jupyter Notebook",
-    "stars": 1754,
-    "stargazers_count": 1754,
+    "stars": 1753,
+    "stargazers_count": 1753,
     "forks": 461,
     "forks_count": 461,
     "pushed_at": "2021-12-17T07:17:49Z",
