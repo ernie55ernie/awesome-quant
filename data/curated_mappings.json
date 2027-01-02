@@ -578,5 +578,25 @@
     "category": "Financial Visualization & Dashboards",
     "id": 1421226339,
     "notes": "MIT-licensed charting app for crypto, stocks and forex that runs in the browser, with indicators, scripted strategy backtests, bar replay and an MCP server so coding agents can read and draw on the chart"
+  },
+  "rsheftel/pandas_market_calendars": {
+    "category": "Time-Series Databases & Data Infrastructure",
+    "id": 75791177,
+    "notes": "Python exchange calendars for pandas: open and close times, holidays, early closes and lunch breaks of 50+ stock and futures markets, which backtests and data pipelines need; curated as actively maintained (release 5.7.3 is from 2026-12-25), since no section rule files it (#15)"
+  },
+  "FinHackCN/finhack": {
+    "category": "Research Frameworks",
+    "id": 568591662,
+    "notes": "Quant research framework for Chinese A-shares: data collection, Alpha101 and Alpha191 factors, factor mining and analysis, LightGBM training, backtests that follow the market's trading rules, and paper trading; installed from source, as its PyPI release is from 2024; curated since its description is in Chinese and no section rule files it (#15)"
+  },
+  "hosseinmoein/DataFrame": {
+    "category": "Time-Series Databases & Data Infrastructure",
+    "id": 108669343,
+    "notes": "C++ DataFrame library for time-series and tabular data, with about 80 financial algorithms built in, such as range-based volatility estimators, value at risk, Amihud illiquidity, the Corwin-Schultz spread and pairs spreads; curated since no section rule files it (#15)"
+  },
+  "gloom-sh/gloomberb": {
+    "category": "Financial Visualization & Dashboards",
+    "id": 1191195886,
+    "notes": "MIT-licensed market research workspace for the terminal, desktop and browser: option chains, SVI volatility surfaces, yield curves, correlations and bond analytics, with documented formulas and JSON or CSV output; most of its market data comes from the vendor's closed hosted service, which a plugin or broker can replace; curated since no section rule files it (#15)"
   }
 }
