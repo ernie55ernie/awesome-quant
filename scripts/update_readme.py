@@ -980,6 +980,19 @@ BLACKLISTED_REPOS = {
     "ernie55ernie/awesome-quant",
     # A Website for Engineering Trade Studies, Filed Under Execution and HFT by "Execution" in Its Name
     "stephengineer/trade-study-execution-and-analysis",
+    # Judged and Left Out of Candidates to Review, Where No Section Rule Files Them (#15):
+    # Sends Each Day's Stock Picks From 7 Fixed Rules to a Chat Group, and Never Tests the Rules on Past Data
+    "sngyai/sequoia-x",
+    # One Trader's Live Futures System, Tied to Its Own Database, Not a Framework for Researching Strategies
+    "timercrack/trader",
+    # A Personal Web App That Screens Stocks and Funds by Fixed Rules, Without Testing Them on Past Data
+    "axiaoxin-com/investool",
+    # Its Release Is From 2019, and Its Tick and Bar Handling Calls DataFrame.append(), Which pandas 2 Removed
+    "ranaroussi/qtpylib",
+    # Its README Says It's No Longer Maintained. Last Pushed in 2020
+    "quantfans/quantdigger",
+    # A Client for One Company's Windows Service That Operates Brokers' Trading Apps, and of No Use Without It
+    "sinall/strategyease-python-sdk",
 }
 
 # GitHub ids of repos to leave out under any name. When GitHub renames or transfers a repo, a search finds it under its

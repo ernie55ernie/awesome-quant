@@ -146,6 +146,8 @@ Test suite to verify that update_readme.py matches the intended Phase 1 behavior
     Source Lists, and stephengineer/Trade-Study-Execution-and-Analysis, a website for engineering trade studies
     that "Execution" in its name files under Execution and HFT. The list is blacklisted by its GitHub id too, so a
     rename or a transfer doesn't bring it back.
+49. Ten repos that no section rule files, each with over 1,000 stars, were judged by hand: four are curated, and six
+    are blacklisted, so they leave Candidates to Review (#15).
 
 The GitHub lookups the run makes are tested on their own in test_github_metadata.py: the metadata refresh, with
 the lookups by saved or curated id (items 10, 26, 32 and 33), and GitHub REST requests' rate limits (item 13).
@@ -423,6 +425,35 @@ class TestUpdateReadme(unittest.TestCase):
         for full_name, description, stars, days_since_push in found:
             pushed_at = (now - dt.timedelta(days=days_since_push)).strftime("%Y-%m-%dT%H:%M:%SZ")
             repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": [],
+                    "pushed_at": pushed_at}
+            with self.subTest(repo=full_name):
+                self.assertTrue(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
+                without_it = ur.BLACKLISTED_REPOS - {full_name.lower()}
+                with mock.patch.object(ur, "BLACKLISTED_REPOS", without_it):
+                    self.assertFalse(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
+
+    def test_candidates_judged_and_left_out_are_blacklisted(self):
+        """No section rule files these six, and every other filter lets them through, so each run would put them in
+        Candidates to Review again. They were judged by hand and left out, and the blacklist gives each one's reason
+        (#15)."""
+        judged = [
+            ("sngyai/Sequoia-X", "A股自动选股系统 — 多种技术形态自动扫描，收盘后自动运行并推送飞书", 9725,
+             ["ta-lib", "python", "turtle-trade", "a-shares", "pandas", "akshare", "baostock", "stock-screening",
+              "trading", "tickflow"]),
+            ("timercrack/trader", "期货自动交易", 8517, ["trade", "ctp", "algorithm", "futures", "stock", "quant"]),
+            ("axiaoxin-com/investool",
+             "Golang实现财报分析、个股基本面检测、基本面选股、4433法则基金筛选与检测、基金持仓相似度、股票选基、基金经理筛选",
+             2310, ["stock", "eastmoney", "fund"]),
+            ("ranaroussi/qtpylib", "QTPyLib, Pythonic Algorithmic Trading ", 2268,
+             ["algotrading", "quantitative-finance", "interactivebrokers", "backtester", "algo-trading",
+              "interactive-brokers", "algorithmic-trading"]),
+            ("QuantFans/quantdigger", "基于python的量化交易平台", 1843, []),
+            ("sinall/StrategyEase-Python-SDK", "策略易（StrategyEase）Python SDK，策略自动化交易 API 及量化平台。", 1250,
+             ["quant", "trade"]),
+        ]
+        pushed_at = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for full_name, description, stars, topics in judged:
+            repo = {"full_name": full_name, "description": description, "stargazers_count": stars, "topics": topics,
                     "pushed_at": pushed_at}
             with self.subTest(repo=full_name):
                 self.assertTrue(ur.is_bad_repo(repo, self.cat_map, self.curated_ids))
@@ -1098,6 +1129,16 @@ class TestRulesWithCuratedMappingsAndSearches(unittest.TestCase):
         self.assertEqual(curated.get("nofxaios/nofx"), "LLM / AI Agents for Finance")
         self.assertEqual(curated.get("stocksharp/stocksharp"), "Research Frameworks")  # a trading platform, like vnpy
         self.assertEqual(curated.get("jerbouma/financedatabase"), "Data and Feeds")
+
+    def test_candidates_judged_and_accepted_are_curated(self):
+        """No section rule files these four either, so only their curated entries list them (#15)."""
+        curated, _, _ = ur.load_curated_mappings()
+        for name, section in (("rsheftel/pandas_market_calendars", "Time-Series Databases & Data Infrastructure"),
+                              ("finhackcn/finhack", "Research Frameworks"),
+                              ("hosseinmoein/dataframe", "Time-Series Databases & Data Infrastructure"),
+                              ("gloom-sh/gloomberb", "Financial Visualization & Dashboards")):
+            with self.subTest(name=name):
+                self.assertEqual(curated.get(name), section)
 
     def test_lists_that_move_to_source_lists_are_curated(self):
         """The six lists the scores move to Source Lists are curated, so its limit never cuts them (#51)."""
